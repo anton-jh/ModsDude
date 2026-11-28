@@ -1,3 +1,4 @@
+using ModsDude.Client.Core.Exceptions;
 using ModsDude.Client.Core.Imagery;
 using ModsDude.Client.Core.ModsDudeServer.Generated;
 using ModsDude.Client.Core.Users;
@@ -22,11 +23,18 @@ public class UserAccountService(
         return usersClient.GetAccountV1Async(cancellationToken);
     }
 
-    public Task<CurrentUserDto> SetDisplayName(string displayName, CancellationToken cancellationToken)
+    public async Task<CurrentUserDto> SetDisplayName(string displayName, CancellationToken cancellationToken)
     {
-        return currentUser.WriteAsync(
-            ct => usersClient.SetDisplayNameV1Async(new SetDisplayNameRequest { DisplayName = displayName }, ct),
-            cancellationToken);
+        try
+        {
+            return await currentUser.WriteAsync(
+                ct => usersClient.SetDisplayNameV1Async(new SetDisplayNameRequest { DisplayName = displayName }, ct),
+                cancellationToken);
+        }
+        catch (ApiException<CustomProblemDetails> exception) when (exception.Result.Type is ProblemType.NoFreeTag)
+        {
+            throw NameTaken(exception);
+        }
     }
 
     public async Task<CurrentUserDto> SetAvatar(byte[] picture, string contentType, CancellationToken cancellationToken)
@@ -56,4 +64,8 @@ public class UserAccountService(
     {
         return currentUser.WriteAsync(usersClient.RemoveAvatarV1Async, cancellationToken);
     }
+
+
+    private static UserFriendlyException NameTaken(Exception inner)
+        => new("Too many people have this name", inner: inner) { Hint = "Choose another name." };
 }

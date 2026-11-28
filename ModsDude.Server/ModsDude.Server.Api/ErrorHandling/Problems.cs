@@ -248,6 +248,21 @@ public static class Problems
         Detail = "You cannot demote the only admin of the repo."
     };
 
+    public static CustomProblemDetails UnconfirmedCannotBeAdmin => new()
+    {
+        Type = ProblemType.UnconfirmedCannotBeAdmin,
+        Title = "Email not confirmed",
+        Detail = "Only a user who has confirmed their email can be an admin."
+    };
+
+    /// <summary>Every tag under the name is taken, by other users or by other repos.</summary>
+    public static CustomProblemDetails NoFreeTag => new()
+    {
+        Type = ProblemType.NoFreeTag,
+        Title = "Name taken",
+        Detail = "Too many have this name. Choose another."
+    };
+
     public static CustomProblemDetails CannotKickOnlyAdmin => new()
     {
         Type = ProblemType.CannotKickOnlyAdmin,
@@ -696,6 +711,14 @@ public static class Problems
         [EnumMember(Value = _typeBaseUri + "cannot-demote-only-admin")]
         [JsonStringEnumMemberName(_typeBaseUri + "cannot-demote-only-admin")]
         CannotDemoteOnlyAdmin,
+
+        [EnumMember(Value = _typeBaseUri + "unconfirmed-cannot-be-admin")]
+        [JsonStringEnumMemberName(_typeBaseUri + "unconfirmed-cannot-be-admin")]
+        UnconfirmedCannotBeAdmin,
+
+        [EnumMember(Value = _typeBaseUri + "no-free-tag")]
+        [JsonStringEnumMemberName(_typeBaseUri + "no-free-tag")]
+        NoFreeTag,
 
         [EnumMember(Value = _typeBaseUri + "already-exists")]
         [JsonStringEnumMemberName(_typeBaseUri + "already-exists")]

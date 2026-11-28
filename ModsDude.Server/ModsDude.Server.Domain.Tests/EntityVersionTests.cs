@@ -51,7 +51,7 @@ public class EntityVersionTests
         var joining = new User(new UserId("joining"), new DisplayName("Joining"), _now);
         var membersBefore = repo.MembersVersion;
 
-        repo.AddMember(joining, RepoMembershipLevel.Member);
+        repo.AddMember(joining, RepoMembershipLevel.Member, isConfirmed: true);
         repo.Rename(new RepoName("renamed"));
 
         Assert.Equal(1, repo.Version);

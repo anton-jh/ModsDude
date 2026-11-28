@@ -9,6 +9,7 @@ using ModsDude.Server.Persistence.Accounts;
 using ModsDude.Server.Persistence.DbContexts;
 using ModsDude.Server.Persistence.EntityTypeConfigurations;
 using ModsDude.Server.Persistence.Extensions;
+using ModsDude.Server.Persistence.Tags;
 
 namespace ModsDude.Server.Api.Accounts.SignUp;
 
@@ -63,7 +64,8 @@ public class AccountSignUp(
         var email = form.Email.Trim();
 
         // Tracked but not saved yet: the password rules find the user, and its name, in the change tracker.
-        dbContext.Users.Add(UserSignUp.Create(userId, displayName, timeService.Now(), trustCode, invites));
+        var user = UserSignUp.Create(userId, displayName, timeService.Now(), trustCode, invites);
+        dbContext.Users.Add(user);
 
         var account = new UserAccount
         {
@@ -88,7 +90,13 @@ public class AccountSignUp(
 
         try
         {
-            await dbContext.SaveChangesAsync(cancellationToken);
+            if (!await dbContext.SaveWithFreeTagAsync(user, logger, cancellationToken))
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                dbContext.ChangeTracker.Clear();
+
+                return new SignUpOutcome.Refused([new(SignUpField.DisplayName, "Too many people have this name. Choose another.")]);
+            }
 
             var created = await userManager.CreateAsync(account);
             if (!created.Succeeded)

@@ -13,11 +13,20 @@ takes a trust code, at least one repo invite, or both, and redeems every one of 
 to the same repo are refused. The display name is typed at sign-up and changed in the app afterwards.
 
 Joining a repo by invite goes through `Repo.Join`, which judges the invite against its inviter's current
-level in the repo. Sign-up and the in-app invite redemption both use it.
+level in the repo and records the invite on the membership (`RepoMembership.InviteId`). Sign-up and the
+in-app invite redemption both use it.
 
-Display names are not unique. Where one list shows two users with the same name, each gets a four-digit
-`UserTag` derived from their ID. Repos get a `RepoTag` the same way. The tag belongs to the list, not to
-the person, so it only shows when there is something to tell apart.
+A sign-up's codes are held until its email is confirmed. A user whose email is still unconfirmed 7 days
+after sign-up is removed, and `Repo.UndoJoin`, `RepoInvite.Release` and `TrustCode.Release` give back the
+invite uses and the trust code it redeemed. An expired or revoked invite stays that way. An unconfirmed
+user can't be an Admin: promoting them, or adding them as one, is refused.
+
+Display names are not unique. Each user has a stored four-digit `FourDigitTag`, unique per `NameKey`
+(the name compatibility-normalized and upper-cased). It starts as the digits derived from the user's ID.
+A rename keeps the tag if it is free under the new name, otherwise the first free one of a fixed
+sequence derived from the ID. Repos have tags the same way. Clients show a tag only where one list holds
+two names with the same key, and group by the same key, so those two always have different tags. A
+user's avatar colour is seeded from their ID, not their tag.
 
 A user also has two flags that an operator controls:
 
@@ -197,7 +206,8 @@ the outcome asked for.
 ## Decisions
 
 **Names are not unique; tags tell duplicates apart.** Two groups can both call their repo "Farm". Making
-names unique would have forced the second to invent a name, and gained nothing.
+names unique would have forced the second to invent a name, and gained nothing. Tags are stored and unique
+per name key, so two of the same name never also share a tag.
 
 **Joining is the joiner's act.** Invite codes mean nobody can be added by a stranger who guessed their
 name, and nobody can list users. The limits on a code make up for codes travelling further than meant.

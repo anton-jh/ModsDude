@@ -22,14 +22,8 @@ rows if usage changes between requests.
 
 ## Risks and traps
 
-**A sign-up holds its codes before its email is confirmed.** The invite uses and the trust code are
-redeemed at sign-up. An account whose email is never confirmed keeps them anyway.
-
 **Token certificates are replaced by hand.** The server warns 60 days before they expire, but replacing
 them signs every user out.
-
-**User tags can collide.** `UserTag` is four digits derived from the ID, so two users with the same name
-can, rarely, also share a tag.
 
 **Invite codes are stored in plain text.** Only their creator can read them, but anyone with database
 access can too. Accepted for now, because codes are revocable and can be limited by time and uses.

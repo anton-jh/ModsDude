@@ -78,7 +78,13 @@ public class UpdateMembershipV1Endpoint : IEndpoint
             return TypedResults.BadRequest(Problems.CannotDemoteOnlyAdmin);
         }
 
-        repo.UpdateMembershipLevel(new UserId(userId), request.NewLevel);
+        var isConfirmed = await dbContext.UserAccounts.IsConfirmedAsync(new UserId(userId), cancellationToken);
+        if (request.NewLevel >= RepoMembershipLevel.Admin && !isConfirmed)
+        {
+            return TypedResults.BadRequest(Problems.UnconfirmedCannotBeAdmin);
+        }
+
+        repo.UpdateMembershipLevel(new UserId(userId), request.NewLevel, isConfirmed);
 
         try
         {

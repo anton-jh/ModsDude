@@ -116,7 +116,7 @@ public class RepoChangesTests(DatabaseFixture fixture)
             var repo = (await dbContext.Repos.GetAsync(repoId, CancellationToken.None))!;
             var user = (await dbContext.Users.GetAsync(joining, CancellationToken.None))!;
 
-            repo.AddMember(user, RepoMembershipLevel.Member);
+            repo.AddMember(user, RepoMembershipLevel.Member, isConfirmed: true);
 
             await dbContext.SaveChangesAsync(CancellationToken.None);
         }

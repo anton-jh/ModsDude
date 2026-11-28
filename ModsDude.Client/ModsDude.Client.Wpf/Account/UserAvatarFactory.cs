@@ -23,9 +23,9 @@ public class UserAvatarFactory(
     private const int _drawnSize = ModImageRenditions.ThumbnailMaxEdge;
 
 
-    public AvatarViewModel Create(string tag, string displayName, string? avatarHash)
+    public AvatarViewModel Create(string userId, string displayName, string? avatarHash)
     {
-        var avatar = new AvatarViewModel(UserDisplay.ColorFor(tag), UserDisplay.InitialFor(displayName));
+        var avatar = new AvatarViewModel(UserDisplay.ColorFor(userId), UserDisplay.InitialFor(displayName));
 
         if (ModImageHashing.IsValidHash(avatarHash))
         {

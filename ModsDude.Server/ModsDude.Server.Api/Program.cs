@@ -367,6 +367,7 @@ if (!isDescribingOnly)
     StorageMaintenanceJob.Register(recurringJobs, app.Services.GetRequiredService<IOptions<StorageMaintenanceOptions>>().Value);
     StorageStatisticsJob.Register(recurringJobs, app.Services.GetRequiredService<IOptions<StorageStatisticsOptions>>().Value);
     TokenPruningJob.Register(recurringJobs);
+    UnconfirmedAccountPruningJob.Register(recurringJobs);
     ModHubCrawlJob.Register(recurringJobs, app.Services.GetRequiredService<IOptions<ModHubOptions>>().Value, app.Logger);
 }
 

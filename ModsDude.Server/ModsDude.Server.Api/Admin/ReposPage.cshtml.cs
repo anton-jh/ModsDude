@@ -12,6 +12,7 @@ using ModsDude.Server.Persistence.DbContexts;
 using ModsDude.Server.Persistence.Extensions.EntityExtensions;
 using ModsDude.Server.Persistence.Invites;
 using ModsDude.Server.Persistence.Retention;
+using ModsDude.Server.Persistence.Tags;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -28,6 +29,7 @@ public class ReposPageModel(
 {
     private const string _repoGone = "That repo no longer exists.";
     private const string _repoChanged = "The repo changed. Check it again.";
+    private const string _noFreeTag = "Every tag under that name is taken. Choose another name.";
     private static readonly JsonSerializerOptions _indented = new() { WriteIndented = true };
 
 
@@ -64,7 +66,7 @@ public class ReposPageModel(
             .Where(x => !x.IsBlocked)
             .OrderBy(x => x.DisplayName.Value, StringComparer.OrdinalIgnoreCase)
             .ThenBy(x => x.Id.Value, StringComparer.Ordinal)
-            .Select(x => new UserOption(x.Id.Value, AdminFormat.User(x.Id, x.DisplayName)))
+            .Select(x => new UserOption(x.Id.Value, AdminFormat.User(x.DisplayName, x.Tag)))
             .ToList();
 
         var membershipsByRepo = (await dbContext.RepoMemberships
@@ -121,7 +123,7 @@ public class ReposPageModel(
                     .ThenBy(x => x.UserId.Value, StringComparer.Ordinal)
                     .Select(x => new MemberRow(
                         x.UserId.Value,
-                        AdminFormat.User(x.UserId, users[x.UserId].DisplayName),
+                        AdminFormat.User(users[x.UserId].DisplayName, users[x.UserId].Tag),
                         x.Level,
                         users[x.UserId].IsBlocked))
                     .ToList();
@@ -130,7 +132,7 @@ public class ReposPageModel(
 
                 return new RepoRow(
                     repo.Id.Value,
-                    AdminFormat.Repo(repo.Id, repo.Name),
+                    AdminFormat.Repo(repo.Name, repo.Tag),
                     repo.Name.Value,
                     repo.AdapterData.Id.Value,
                     BaseSettings(repo.Id, repo.AdapterData.Configuration),
@@ -181,15 +183,24 @@ public class ReposPageModel(
         var previous = repo.Name;
         repo.Rename(new RepoName(trimmed));
 
-        if (await CommitAsync(repoId, cancellationToken) is false)
+        try
         {
+            if (!await dbContext.SaveWithFreeTagAsync(repo, logger, cancellationToken))
+            {
+                return ShowError(repoId, _noFreeTag);
+            }
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            logger.LogInformation(exception, "An admin rename of repo {RepoId} lost to a concurrent change.", repoId);
+
             return ShowError(repoId, _repoChanged);
         }
 
         logger.LogInformation("Admin {Operator} renamed repo {RepoId} from {Previous} to {Name}.",
             User.OperatorName(), repoId, previous.Value, trimmed);
 
-        return ShowNotice(repoId, $"Renamed to {AdminFormat.Repo(repo.Id, repo.Name)}.");
+        return ShowNotice(repoId, $"Renamed to {AdminFormat.Repo(repo.Name, repo.Tag)}.");
     }
 
     public async Task<IActionResult> OnPostArchiveAsync(Guid repoId, CancellationToken cancellationToken)
@@ -208,7 +219,7 @@ public class ReposPageModel(
 
         logger.LogInformation("Admin {Operator} archived repo {RepoId}.", User.OperatorName(), repoId);
 
-        return ShowNotice(repoId, $"{AdminFormat.Repo(repo.Id, repo.Name)} is archived.");
+        return ShowNotice(repoId, $"{AdminFormat.Repo(repo.Name, repo.Tag)} is archived.");
     }
 
     public async Task<IActionResult> OnPostRestoreAsync(Guid repoId, CancellationToken cancellationToken)
@@ -227,7 +238,7 @@ public class ReposPageModel(
 
         logger.LogInformation("Admin {Operator} restored repo {RepoId}.", User.OperatorName(), repoId);
 
-        return ShowNotice(repoId, $"{AdminFormat.Repo(repo.Id, repo.Name)} is restored.");
+        return ShowNotice(repoId, $"{AdminFormat.Repo(repo.Name, repo.Tag)} is restored.");
     }
 
     /// <summary>
@@ -248,7 +259,7 @@ public class ReposPageModel(
             return ShowError(repoId, "Archive the repo before deleting it.");
         }
 
-        var description = AdminFormat.Repo(repo.Id, repo.Name);
+        var description = AdminFormat.Repo(repo.Name, repo.Tag);
 
         try
         {

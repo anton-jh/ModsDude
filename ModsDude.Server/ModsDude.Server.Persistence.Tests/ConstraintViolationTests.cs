@@ -90,8 +90,9 @@ public class ConstraintViolationTests(DatabaseFixture fixture)
         {
             var repo = (await dbContext.Repos.GetAsync(repoId, CancellationToken.None))!;
             var other = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("Other"), DateTime.UtcNow);
+            other.AssignTag(TestTags.Next());
             dbContext.Users.Add(other);
-            repo.AddMember(other, RepoMembershipLevel.Admin);
+            repo.AddMember(other, RepoMembershipLevel.Admin, isConfirmed: true);
             other.Block(DateTime.UtcNow);
 
             await dbContext.SaveChangesAsync(CancellationToken.None);
@@ -143,6 +144,7 @@ public class ConstraintViolationTests(DatabaseFixture fixture)
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
         var user = new User(userId, new DisplayName("Admin"), DateTime.UtcNow);
+        user.AssignTag(TestTags.Next());
         var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))

@@ -88,8 +88,8 @@ The server is its own sign-in provider. Everything for it lives in `Api/Accounts
   on the window (`Shared/_CardLayout.cshtml`). It is down, like `/download`, while a deploy has the API
   stopped.
   Sign-up (`AccountSignUp`) needs a trust code or an invite, checks each code before anything is written,
-  and saves the user, the account and every redemption in one transaction. A resubmit with the same
-  request ID and password gets the original outcome.
+  and saves the user, the account and every redemption in one transaction, with a tag free under the
+  name. A resubmit with the same request ID and password gets the original outcome.
 - **Rules.** An email must be confirmed before the account can sign in. Passwords are 12 to 256
   characters, may not contain the email's name or the display name, and are refused when Pwned Passwords
   lists them (the check is skipped, and logged, when that service can't be reached). Five wrong passwords
@@ -101,7 +101,11 @@ The server is its own sign-in provider. Everything for it lives in `Api/Accounts
 - **Keys.** Data Protection keys, which the account pages' cookies and antiforgery tokens depend on, are
   stored in the database, encrypted with the token encryption certificate in production.
 - **Pruning.** `TokenPruningJob` deletes tokens and authorizations that can no longer be used, once they
-  are 45 days old.
+  are 45 days old. `UnconfirmedAccountPruningJob` removes users whose email is still unconfirmed 7 days
+  after sign-up, with their account, and gives back the invite uses and trust code they redeemed
+  (`UnconfirmedAccountPruner`). Each removal is one save guarded by the account's concurrency stamp, so a
+  confirmation that lands first wins. A user it can't remove, such as one left as a repo's only Admin, is
+  logged and tried again the next day.
 
 `UserLoadingMiddleware` runs for `/api` only. It loads the caller named by the token, answers 401
 `NotAuthenticated` when no such user exists and 403 `UserBlocked` when they are blocked. A blocked user
@@ -182,6 +186,8 @@ its Hangfire class only reads the options.
 | `retention-schedule` | 05:00 Stockholm | Dates rows that [retention](domain.md#retention) made eligible, clears dates that no longer apply |
 | `retention-delete` | 06:00 Stockholm | Deletes rows that are due and still eligible for the reason they were dated |
 | `storage-statistics` | 03:30 UTC | Records stored bytes and blob counts per container and repo, replacing that day's earlier sample. Retried by Hangfire |
+| `token-pruning` | 04:30 UTC | Deletes unusable tokens and authorizations (see Authentication and users) |
+| `unconfirmed-account-pruning` | 04:45 UTC | Removes unconfirmed sign-ups after 7 days and gives their codes back (see Authentication and users) |
 | `modhub-crawl` | 19:00 Stockholm | Crawls ModHub (see below) |
 
 ### Storage maintenance

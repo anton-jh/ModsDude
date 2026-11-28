@@ -211,6 +211,8 @@ namespace ModsDude.Server.Persistence.Migrations
                             t.HasCheckConstraint("CK_RepoInvites_ExpiresAfterCreated", "\"ExpiresAt\" > \"Created\"");
 
                             t.HasCheckConstraint("CK_RepoInvites_GrantedLevel", "\"GrantedLevel\" IN ('Admin', 'Guest', 'Member')");
+
+                            t.HasCheckConstraint("CK_RepoInvites_UsesNotNegative", "\"Uses\" >= 0");
                         });
                 });
 
@@ -593,11 +595,16 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<Guid>("RepoId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("InviteId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Level")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.HasKey("UserId", "RepoId");
+
+                    b.HasIndex("InviteId");
 
                     b.HasIndex("RepoId");
 
@@ -627,6 +634,15 @@ namespace ModsDude.Server.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Tag")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
+
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("integer");
@@ -645,6 +661,10 @@ namespace ModsDude.Server.Persistence.Migrations
                         });
 
                     b.HasKey("Id");
+
+                    b.HasIndex("NameKey", "Tag")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Repos_NameKey_Tag");
 
                     b.ToTable("Repos");
                 });
@@ -1204,13 +1224,26 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<DateTime>("LastSeen")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("ProfileLastUpdated")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Tag")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
 
                     b.Property<int>("TrustEpoch")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("NameKey", "Tag")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Users_NameKey_Tag");
 
                     b.ToTable("Users");
                 });
@@ -1794,6 +1827,11 @@ namespace ModsDude.Server.Persistence.Migrations
 
             modelBuilder.Entity("ModsDude.Server.Domain.RepoMemberships.RepoMembership", b =>
                 {
+                    b.HasOne("ModsDude.Server.Domain.Invites.RepoInvite", null)
+                        .WithMany()
+                        .HasForeignKey("InviteId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("ModsDude.Server.Domain.Repos.Repo", null)
                         .WithMany("_memberships")
                         .HasForeignKey("RepoId")

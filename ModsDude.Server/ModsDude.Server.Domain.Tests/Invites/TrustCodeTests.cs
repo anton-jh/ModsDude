@@ -205,6 +205,42 @@ public class TrustCodeTests
     }
 
 
+    [Fact]
+    public void Releasing_makes_a_redeemed_code_active_again()
+    {
+        var code = CreateCode();
+        code.Redeem(CreateUser("user"), _created);
+        var version = code.Version;
+
+        code.Release();
+
+        Assert.Null(code.RedeemedBy);
+        Assert.Null(code.RedeemedAt);
+        Assert.Null(code.RedeemedTrustEpoch);
+        Assert.Equal(version + 1, code.Version);
+        Assert.Equal(TrustCodeStatus.Active, code.GetStatus(_created));
+    }
+
+    [Fact]
+    public void A_released_code_that_has_expired_meanwhile_is_expired()
+    {
+        var code = CreateCode();
+        code.Redeem(CreateUser("user"), _created);
+
+        code.Release();
+
+        Assert.Equal(TrustCodeStatus.Expired, code.GetStatus(_expiresAt));
+    }
+
+    [Fact]
+    public void A_code_that_is_not_redeemed_cannot_be_released()
+    {
+        var code = CreateCode();
+
+        Assert.Throws<DomainValidationException>(code.Release);
+    }
+
+
     private static TrustCode CreateCode()
     {
         return new TrustCode(InviteCodes.Generate(), new TrustCodeRequestId(Guid.NewGuid()), _created, _expiresAt);

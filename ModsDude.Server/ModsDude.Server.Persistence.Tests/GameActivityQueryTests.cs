@@ -179,7 +179,7 @@ public class GameActivityQueryTests(DatabaseFixture fixture)
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
 
-        repo.AddMember(memberUser, RepoMembershipLevel.Member);
+        repo.AddMember(memberUser, RepoMembershipLevel.Member, isConfirmed: true);
 
         var profile = new Profile(repo.Id, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
         var revision = profile.CreateRevision([], [], admin, DateTime.UtcNow, origin: ProfileRevisionOrigin.Created);

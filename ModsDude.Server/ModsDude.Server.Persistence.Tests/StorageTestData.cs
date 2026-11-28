@@ -20,6 +20,7 @@ internal static class StorageTestData
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
         var user = new User(userId, new DisplayName("Åsa"), DateTime.UtcNow);
+        user.AssignTag(TestTags.Next());
         var repo = new Repo(new RepoName($"Gården {Guid.NewGuid()}"), DateTime.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))

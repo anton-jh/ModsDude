@@ -227,6 +227,53 @@ public class RepoInviteTests
     }
 
 
+    [Fact]
+    public void Releasing_gives_a_use_back()
+    {
+        var invite = CreateInvite(maximumUses: 1);
+        invite.Redeem(_created, CreatorLevel);
+        var version = invite.Version;
+
+        invite.Release();
+
+        Assert.Equal(0, invite.Uses);
+        Assert.Equal(version + 1, invite.Version);
+        Assert.Equal(InviteStatus.Active, invite.GetStatus(_created, CreatorLevel));
+    }
+
+    [Fact]
+    public void An_expired_invite_stays_expired_when_released()
+    {
+        var invite = CreateInvite(expiresAt: _created.AddHours(1));
+        invite.Redeem(_created, CreatorLevel);
+
+        invite.Release();
+
+        Assert.Equal(InviteStatus.Expired, invite.GetStatus(_created.AddHours(2), CreatorLevel));
+    }
+
+    [Fact]
+    public void A_revoked_invite_stays_revoked_when_released()
+    {
+        var invite = CreateInvite();
+        invite.Redeem(_created, CreatorLevel);
+        invite.Revoke(_created);
+
+        invite.Release();
+
+        Assert.Equal(InviteStatus.Revoked, invite.GetStatus(_created, CreatorLevel));
+    }
+
+    [Fact]
+    public void An_unused_invite_has_nothing_to_release()
+    {
+        var invite = CreateInvite();
+
+        Assert.Throws<DomainValidationException>(invite.Release);
+        Assert.Equal(0, invite.Uses);
+    }
+
+
     private static RepoInvite CreateInvite(int? maximumUses = null, DateTime? expiresAt = null, RepoMembershipLevel level = RepoMembershipLevel.Member)
     {
         return new RepoInvite(

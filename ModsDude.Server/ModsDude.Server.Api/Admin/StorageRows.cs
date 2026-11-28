@@ -120,9 +120,9 @@ public class StorageRows(ApplicationDbContext dbContext)
                 .AsNoTracking()
                 .IgnoreAutoIncludes()
                 .Where(x => ids.Contains(x.Id))
-                .Select(x => new { x.Id, x.Name, Game = x.AdapterData.Id })
+                .Select(x => new { x.Id, x.Name, x.Tag, Game = x.AdapterData.Id })
                 .ToListAsync(cancellationToken))
-            .ToDictionary(x => x.Id, x => new CurrentRepo(AdminFormat.Repo(x.Id, x.Name), x.Game.Value));
+            .ToDictionary(x => x.Id, x => new CurrentRepo(AdminFormat.Repo(x.Name, x.Tag), x.Game.Value));
     }
 
     private async Task<Dictionary<UserId, string>> UserNamesAsync(IEnumerable<UserId?> userIds, CancellationToken cancellationToken)
@@ -133,9 +133,9 @@ public class StorageRows(ApplicationDbContext dbContext)
                 .AsNoTracking()
                 .IgnoreAutoIncludes()
                 .Where(x => ids.Contains(x.Id))
-                .Select(x => new { x.Id, x.DisplayName })
+                .Select(x => new { x.Id, x.DisplayName, x.Tag })
                 .ToListAsync(cancellationToken))
-            .ToDictionary(x => x.Id, x => AdminFormat.User(x.Id, x.DisplayName));
+            .ToDictionary(x => x.Id, x => AdminFormat.User(x.DisplayName, x.Tag));
     }
 
     private QueueCell QueueCell(BlobDeletionCandidate candidate, IReadOnlyDictionary<UserId, string> users)

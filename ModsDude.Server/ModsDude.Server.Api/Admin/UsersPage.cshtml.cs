@@ -8,6 +8,7 @@ using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Users;
 using ModsDude.Server.Persistence.DbContexts;
 using ModsDude.Server.Persistence.Extensions.EntityExtensions;
+using ModsDude.Server.Persistence.Tags;
 
 namespace ModsDude.Server.Api.Admin;
 
@@ -44,7 +45,7 @@ public class UsersPageModel(
         var repoOptions = repos.Values
             .OrderBy(x => x.Name.Value, StringComparer.OrdinalIgnoreCase)
             .ThenBy(x => x.Id.Value)
-            .Select(x => new RepoOption(x.Id.Value, AdminFormat.Repo(x.Id, x.Name)))
+            .Select(x => new RepoOption(x.Id.Value, AdminFormat.Repo(x.Name, x.Tag)))
             .ToList();
 
         var membershipsByUser = (await dbContext.RepoMemberships
@@ -66,7 +67,7 @@ public class UsersPageModel(
                     .ThenBy(x => x.RepoId.Value)
                     .Select(x => new MembershipRow(
                         x.RepoId.Value,
-                        AdminFormat.Repo(x.RepoId, repos[x.RepoId].Name),
+                        AdminFormat.Repo(repos[x.RepoId].Name, repos[x.RepoId].Tag),
                         x.Level,
                         repos[x.RepoId].MembersVersion,
                         TrafficRow.DownloadedBytesOf(trafficPerRepo[(user.Id, x.RepoId)]),
@@ -77,7 +78,7 @@ public class UsersPageModel(
 
                 return new UserRow(
                     user.Id.Value,
-                    AdminFormat.User(user.Id, user.DisplayName),
+                    AdminFormat.User(user.DisplayName, user.Tag),
                     user.DisplayName.Value,
                     user.AvatarHash is not null,
                     user.Created,
@@ -161,7 +162,12 @@ public class UsersPageModel(
 
         var previous = user.DisplayName;
         user.Rename(displayName, timeService.Now());
-        await unitOfWork.CommitAsync(cancellationToken);
+
+        if (!await dbContext.SaveWithFreeTagAsync(user, logger, cancellationToken))
+        {
+            return ShowError(userId, "Every tag under that name is taken. Choose another name.");
+        }
+
         logger.LogInformation("Admin {Operator} renamed user {UserId} from {Previous} to {Name}.",
             User.OperatorName(), userId, previous.Value, displayName.Value);
 
@@ -232,7 +238,7 @@ public class UsersPageModel(
         return RedirectToPage(null, null, new { open = userId }, RowAnchor(userId));
     }
 
-    private static string Describe(User user) => AdminFormat.User(user.Id, user.DisplayName);
+    private static string Describe(User user) => AdminFormat.User(user.DisplayName, user.Tag);
 
 
     public static string RowAnchor(string userId) => $"user-{userId}";

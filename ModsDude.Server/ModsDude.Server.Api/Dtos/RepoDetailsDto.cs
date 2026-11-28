@@ -20,7 +20,7 @@ public record RepoDetailsDto(
         return new(
             repo.Id.Value,
             repo.Name.Value,
-            RepoTag.For(repo.Id),
+            repo.Tag.Value,
             repo.AdapterData.Id.Value,
             repo.AdapterData.Configuration.Value,
             members.Select(x => RepoMemberDto.FromModel(x.User, x.Membership)).ToList(),

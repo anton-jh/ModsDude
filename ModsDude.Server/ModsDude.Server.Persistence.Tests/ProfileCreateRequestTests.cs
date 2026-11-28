@@ -53,6 +53,8 @@ public class ProfileCreateRequestTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var user = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("user"), DateTime.UtcNow);
+
+        user.AssignTag(TestTags.Next());
         var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))

@@ -198,7 +198,7 @@ public class TrustCodesPageModel(
         private static string DescribeUser(UserId userId, IReadOnlyDictionary<UserId, UserNameplate> nameplates)
         {
             return nameplates.TryGetValue(userId, out var nameplate)
-                ? AdminFormat.User(userId, nameplate.DisplayName)
+                ? AdminFormat.User(nameplate.DisplayName, nameplate.Tag)
                 : userId.Value;
         }
     }

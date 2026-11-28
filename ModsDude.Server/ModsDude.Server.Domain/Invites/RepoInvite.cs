@@ -175,6 +175,21 @@ public class RepoInvite
     }
 
     /// <summary>
+    /// Gives back a use whose join was undone. Changes nothing else, so an expired or revoked invite
+    /// stays that way.
+    /// </summary>
+    public void Release()
+    {
+        if (Uses <= 0)
+        {
+            throw new DomainValidationException($"Invite '{Id.Value}' has no use to give back.");
+        }
+
+        Uses--;
+        Version++;
+    }
+
+    /// <summary>
     /// Irreversible on purpose. An invite is a secret that has been out in the world, and one that
     /// could be switched back on would be a secret nobody could ever finish retiring. Takes it off
     /// the list at the same time - see <see cref="DismissedAt"/>.

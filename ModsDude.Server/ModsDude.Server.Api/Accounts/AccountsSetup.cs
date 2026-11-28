@@ -184,6 +184,7 @@ public static class AccountsSetup
         services.AddScoped<IAccountSessions, AccountSessions>();
         services.AddScoped<IInviteCodeLookup, InviteCodeLookup>();
         services.AddScoped<ITokenPruner, TokenPruner>();
+        services.AddScoped<IUnconfirmedAccountPruner, UnconfirmedAccountPruner>();
         services.AddSingleton(certificates?.Status() ?? TokenCertificateStatus.None);
 
         return builder;

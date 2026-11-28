@@ -16,6 +16,6 @@ public record CurrentUserDto(string Id, string DisplayName, string Tag, string? 
 {
     public static CurrentUserDto FromModel(User user)
     {
-        return new(user.Id.Value, user.DisplayName.Value, UserTag.For(user.Id), user.AvatarHash, user.IsTrusted);
+        return new(user.Id.Value, user.DisplayName.Value, user.Tag.Value, user.AvatarHash, user.IsTrusted);
     }
 }

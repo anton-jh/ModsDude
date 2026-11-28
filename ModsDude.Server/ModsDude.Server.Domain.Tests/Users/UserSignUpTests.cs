@@ -90,7 +90,7 @@ public class UserSignUpTests
     {
         var repo = CreateRepo();
         var inviter = new User(new UserId("inviter"), new DisplayName("Inviter"), _now);
-        repo.AddMember(inviter, RepoMembershipLevel.Guest);
+        repo.AddMember(inviter, RepoMembershipLevel.Guest, isConfirmed: true);
         var invite = new RepoInvite(repo.Id, InviteCodes.Generate(), new RepoInviteRequestId(Guid.NewGuid()), RepoMembershipLevel.Guest, inviter.Id, _now, _now.AddDays(7), null);
 
         Assert.Equal(InviteStatus.InviterLostAccess, repo.GetInviteStatus(invite, _now));

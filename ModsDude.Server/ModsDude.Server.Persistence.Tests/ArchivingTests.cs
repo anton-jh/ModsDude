@@ -197,7 +197,7 @@ public class ArchivingTests(DatabaseFixture fixture)
 
         // The whole point of allowing it: they are still told apart, by something neither of them
         // had to be renamed for.
-        Assert.NotEqual(RepoTag.For(both[0].Id), RepoTag.For(both[1].Id));
+        Assert.NotEqual(both[0].Tag, both[1].Tag);
         Assert.Contains(both, x => x.Id == first);
     }
 
@@ -255,6 +255,8 @@ public class ArchivingTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var user = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("user"), DateTime.UtcNow);
+
+        user.AssignTag(TestTags.Next());
         var repo = NewRepo(user, name);
 
         dbContext.Users.Add(user);
@@ -273,6 +275,7 @@ public class ArchivingTests(DatabaseFixture fixture)
     private static Repo AddRepo(DbContexts.ApplicationDbContext dbContext, string? name = null)
     {
         var user = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("user"), DateTime.UtcNow);
+        user.AssignTag(TestTags.Next());
         var repo = NewRepo(user, name);
 
         dbContext.Users.Add(user);

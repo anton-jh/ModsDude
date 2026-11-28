@@ -135,6 +135,8 @@ public class CodeIssuingTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var user = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("user"), _now);
+
+        user.AssignTag(TestTags.Next());
         var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), _now, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))

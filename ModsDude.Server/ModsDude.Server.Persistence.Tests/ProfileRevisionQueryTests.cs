@@ -216,7 +216,7 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
 
         using (var dbContext = fixture.CreateDbContext())
         {
-            dbContext.Users.Add(new User(userId, new DisplayName("Anton"), DateTime.UtcNow));
+            dbContext.Users.Add(TestTags.WithTestTag(new User(userId, new DisplayName("Anton"), DateTime.UtcNow)));
 
             await dbContext.SaveChangesAsync(CancellationToken.None);
         }

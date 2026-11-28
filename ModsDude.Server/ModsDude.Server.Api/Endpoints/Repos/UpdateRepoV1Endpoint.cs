@@ -3,11 +3,11 @@ using Microsoft.EntityFrameworkCore;
 using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
-using ModsDude.Server.Application.Dependencies;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Persistence.DbContexts;
 using ModsDude.Server.Persistence.Extensions.EntityExtensions;
+using ModsDude.Server.Persistence.Tags;
 
 namespace ModsDude.Server.Api.Endpoints.Repos;
 
@@ -24,8 +24,8 @@ public class UpdateRepoV1Endpoint : IEndpoint
     private static async Task<Results<Ok<RepoDto>, BadRequest<CustomProblemDetails>>> UpdateRepo(
         Guid repoId,
         UpdateRepoRequest request,
-        IUnitOfWork unitOfWork,
         ApplicationDbContext dbContext,
+        ILogger<UpdateRepoV1Endpoint> logger,
         CancellationToken cancellationToken)
     {
         if (RequestChecks.Name(request.Name) is { } invalid)
@@ -58,7 +58,10 @@ public class UpdateRepoV1Endpoint : IEndpoint
 
         try
         {
-            await unitOfWork.CommitAsync(cancellationToken);
+            if (!await dbContext.SaveWithFreeTagAsync(repo, logger, cancellationToken))
+            {
+                return TypedResults.BadRequest(Problems.NoFreeTag);
+            }
         }
         catch (DbUpdateConcurrencyException)
         {

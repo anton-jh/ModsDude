@@ -172,7 +172,7 @@ public class OverviewPageModel(
         var repos = await dbContext.Repos
             .AsNoTracking()
             .IgnoreAutoIncludes()
-            .ToDictionaryAsync(x => x.Id, x => AdminFormat.Repo(x.Id, x.Name), cancellationToken);
+            .ToDictionaryAsync(x => x.Id, x => AdminFormat.Repo(x.Name, x.Tag), cancellationToken);
 
         var versions = await dbContext.ModVersions
             .AsNoTracking()

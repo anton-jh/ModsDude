@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ModsDude.Server.Domain.Invites;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Persistence.ValueConverters;
 
@@ -14,5 +15,7 @@ internal class RepoMembershipEntityTypeConfiguration : IEntityTypeConfiguration<
             .HasConversion<RepoMembershipLevelValueConverter>();
 
         builder.ToTable(x => x.HasCheckConstraint("CK_RepoMemberships_Level", RepoMembershipLevelValueConverter.CheckConstraintSql("Level")));
+
+        builder.HasOne<RepoInvite>().WithMany().HasForeignKey(x => x.InviteId).OnDelete(DeleteBehavior.SetNull);
     }
 }

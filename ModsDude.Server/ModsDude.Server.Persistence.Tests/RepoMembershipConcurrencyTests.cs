@@ -25,8 +25,8 @@ public class RepoMembershipConcurrencyTests(DatabaseFixture fixture)
         var firstView = (await firstRequest.Repos.GetAsync(repoId, CancellationToken.None))!;
         var secondView = (await secondRequest.Repos.GetAsync(repoId, CancellationToken.None))!;
 
-        firstView.UpdateMembershipLevel(first, RepoMembershipLevel.Member);
-        secondView.UpdateMembershipLevel(second, RepoMembershipLevel.Member);
+        firstView.UpdateMembershipLevel(first, RepoMembershipLevel.Member, isConfirmed: true);
+        secondView.UpdateMembershipLevel(second, RepoMembershipLevel.Member, isConfirmed: true);
 
         await firstRequest.SaveChangesAsync(CancellationToken.None);
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => secondRequest.SaveChangesAsync(CancellationToken.None));
@@ -73,7 +73,7 @@ public class RepoMembershipConcurrencyTests(DatabaseFixture fixture)
             var repo = (await dbContext.Repos.GetAsync(repoId, CancellationToken.None))!;
             before = repo.MembersVersion;
 
-            repo.UpdateMembershipLevel(first, RepoMembershipLevel.Guest);
+            repo.UpdateMembershipLevel(first, RepoMembershipLevel.Guest, isConfirmed: true);
             await dbContext.SaveChangesAsync(CancellationToken.None);
         }
 
@@ -88,13 +88,16 @@ public class RepoMembershipConcurrencyTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var first = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("First"), DateTime.UtcNow);
+
+        first.AssignTag(TestTags.Next());
         var second = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("Second"), DateTime.UtcNow);
+        second.AssignTag(TestTags.Next());
 
         var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, first)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
-        repo.AddMember(second, RepoMembershipLevel.Admin);
+        repo.AddMember(second, RepoMembershipLevel.Admin, isConfirmed: true);
 
         dbContext.Users.AddRange(first, second);
         dbContext.Repos.Add(repo);

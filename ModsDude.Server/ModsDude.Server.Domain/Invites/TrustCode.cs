@@ -85,6 +85,24 @@ public class TrustCode
         user.GrantTrust();
     }
 
+    /// <summary>
+    /// Gives the code back from a redeemer who is being removed: it is unredeemed again, and active
+    /// again unless it has expired meanwhile. The redeemer is removed with it, so their trust is not
+    /// touched here.
+    /// </summary>
+    public void Release()
+    {
+        if (RedeemedAt is null)
+        {
+            throw new DomainValidationException($"Trust code '{Id.Value}' has not been redeemed.");
+        }
+
+        RedeemedBy = null;
+        RedeemedAt = null;
+        RedeemedTrustEpoch = null;
+        Version++;
+    }
+
     /// <summary>Also brings an expired code back. A redeemed or revoked one is done with.</summary>
     public void ChangeExpiry(DateTime expiresAt, DateTime now)
     {

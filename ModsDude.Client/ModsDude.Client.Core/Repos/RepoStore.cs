@@ -147,30 +147,35 @@ public class RepoStore(
             AdapterConfiguration = baseSettings.Serialize(),
         };
 
-        // No name to lose the race for: repo names are not unique, so the only reason this could
-        // come back a failure is one the error reporter can say better than a catch here.
-        await _loads.WriteAsync(
-            default,
-            ct => repoClient.CreateRepoV1Async(request, ct),
-            repo =>
-            {
-                // A read that crossed this write may have brought it in already.
-                if (IsListed(repo.Id) is false)
+        try
+        {
+            await _loads.WriteAsync(
+                default,
+                ct => repoClient.CreateRepoV1Async(request, ct),
+                repo =>
                 {
-                    // The creator is the repo's first Admin, so the response carries everything the list needs.
-                    AddFromServer(new RepoMembershipDto()
+                    // A read that crossed this write may have brought it in already.
+                    if (IsListed(repo.Id) is false)
                     {
-                        Repo = repo,
-                        MembershipLevel = RepoMembershipLevel.Admin
-                    });
-                }
+                        // The creator is the repo's first Admin, so the response carries everything the list needs.
+                        AddFromServer(new RepoMembershipDto()
+                        {
+                            Repo = repo,
+                            MembershipLevel = RepoMembershipLevel.Admin
+                        });
+                    }
 
-                if (FindRepo(repo.Id) is not null)
-                {
-                    RepoCreated?.Invoke(repo.Id);
-                }
-            },
-            cancellationToken);
+                    if (FindRepo(repo.Id) is not null)
+                    {
+                        RepoCreated?.Invoke(repo.Id);
+                    }
+                },
+                cancellationToken);
+        }
+        catch (ApiException<CustomProblemDetails> exception) when (exception.Result.Type is ProblemType.NoFreeTag)
+        {
+            throw NameTaken(exception);
+        }
     }
 
     public Task<RepoMembershipDto> Join(Func<CancellationToken, Task<RepoMembershipDto>> redeem, CancellationToken cancellationToken)
@@ -219,7 +224,14 @@ public class RepoStore(
 
             throw new UserFriendlyException("Somebody else changed this repo", inner: exception) { Hint = "Reload and try again." };
         }
+        catch (ApiException<CustomProblemDetails> exception) when (exception.Result.Type is ProblemType.NoFreeTag)
+        {
+            throw NameTaken(exception);
+        }
     }
+
+    private static UserFriendlyException NameTaken(Exception inner)
+        => new("Too many repos have this name", inner: inner) { Hint = "Choose another name." };
 
     /// <summary>
     /// Every repo here came out of one account's memberships, so a different user starts from an
