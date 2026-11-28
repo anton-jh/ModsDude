@@ -15,12 +15,14 @@ namespace ModsDude.Server.Api.Accounts;
 /// <summary>
 /// The OpenID Connect endpoints OpenIddict hands to this code once it has validated the request:
 /// <c>/connect/authorize</c>, which signs the browser in through the account pages, and
-/// <c>/connect/token</c>, which issues tokens for a code or a refresh token.
+/// <c>/connect/token</c>, which issues tokens for a code or a refresh token. OpenIddict answers
+/// <c>/connect/revoke</c> by itself.
 /// </summary>
 public static class ConnectEndpoints
 {
     public const string AuthorizePath = "/connect/authorize";
     public const string TokenPath = "/connect/token";
+    public const string RevokePath = "/connect/revoke";
 
 
     public static IEndpointRouteBuilder MapConnect(this IEndpointRouteBuilder builder)

@@ -115,7 +115,8 @@ public static class AccountsSetup
             {
                 options
                     .SetAuthorizationEndpointUris(ConnectEndpoints.AuthorizePath.TrimStart('/'))
-                    .SetTokenEndpointUris(ConnectEndpoints.TokenPath.TrimStart('/'));
+                    .SetTokenEndpointUris(ConnectEndpoints.TokenPath.TrimStart('/'))
+                    .SetRevocationEndpointUris(ConnectEndpoints.RevokePath.TrimStart('/'));
 
                 options
                     .AllowAuthorizationCodeFlow()
@@ -183,6 +184,7 @@ public static class AccountsSetup
         services.AddScoped<IAccountSessions, AccountSessions>();
         services.AddScoped<IInviteCodeLookup, InviteCodeLookup>();
         services.AddScoped<ITokenPruner, TokenPruner>();
+        services.AddSingleton(certificates?.Status() ?? TokenCertificateStatus.None);
 
         return builder;
     }
@@ -224,5 +226,12 @@ public static class AccountsSetup
     }
 
 
-    private sealed record TokenCertificates(X509Certificate2 Signing, X509Certificate2 Encryption);
+    private sealed record TokenCertificates(X509Certificate2 Signing, X509Certificate2 Encryption)
+    {
+        public TokenCertificateStatus Status() => new(
+        [
+            new("Signing", Signing.NotAfter.ToUniversalTime()),
+            new("Encryption", Encryption.NotAfter.ToUniversalTime())
+        ]);
+    }
 }

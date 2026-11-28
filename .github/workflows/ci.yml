@@ -64,6 +64,9 @@ jobs:
       - name: Domain tests
         run: dotnet test ModsDude.Server/ModsDude.Server.Domain.Tests/ModsDude.Server.Domain.Tests.csproj
 
+      - name: API tests
+        run: dotnet test ModsDude.Server/ModsDude.Server.Api.Tests/ModsDude.Server.Api.Tests.csproj
+
       # Against pages saved from ModHub, so nothing here reaches the site.
       - name: ModHub parser tests
         run: dotnet test ModsDude.Server/ModsDude.Server.ModHub.Tests/ModsDude.Server.ModHub.Tests.csproj

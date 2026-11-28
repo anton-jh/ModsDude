@@ -27,6 +27,8 @@ public sealed class AccountSwitcher(
         if (authentication.CurrentAccount is SignedInAccount current && current.Id != signIn.Account.Id
             && await EndSessionAsync() is false)
         {
+            await authentication.DiscardAsync(signIn);
+
             return false;
         }
 

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using ModsDude.Server.Api.Accounts;
 using ModsDude.Server.Application.Dependencies;
 using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Backups;
@@ -15,6 +16,7 @@ namespace ModsDude.Server.Api.Admin;
 public class OverviewPageModel(
     ApplicationDbContext dbContext,
     IBackupStorageService backupStorage,
+    TokenCertificateStatus tokenCertificates,
     ITimeService timeService)
     : PageModel
 {
@@ -49,11 +51,16 @@ public class OverviewPageModel(
     public IReadOnlyList<string> StorageRefusals { get; private set; } = [];
     public int MissingBlobCount { get; private set; }
 
+    public IReadOnlyList<TokenCertificateExpiry> ExpiringTokenCertificates { get; private set; } = [];
+    public DateTime TokenCertificatesCheckedAt { get; private set; }
+
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
         var now = timeService.Now();
 
+        ExpiringTokenCertificates = tokenCertificates.ExpiringBy(now);
+        TokenCertificatesCheckedAt = now;
         await LoadUsersAndReposAsync(now, cancellationToken);
         await LoadStorageAsync(cancellationToken);
         await LoadBackupsAsync(now, cancellationToken);

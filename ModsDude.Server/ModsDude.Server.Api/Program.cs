@@ -308,6 +308,14 @@ if (!app.Services.GetRequiredService<IOptions<DeployOptions>>().Value.IsConfigur
     app.Logger.LogInformation("No deploy token is configured, so CI cannot announce updates to clients.");
 }
 
+foreach (var certificate in app.Services.GetRequiredService<TokenCertificateStatus>().ExpiringBy(app.Services.GetRequiredService<ITimeService>().Now()))
+{
+    app.Logger.LogWarning(
+        "The token {Certificate} certificate runs out at {NotAfter:u}. Replace both with scripts/new-token-certificates.ps1.",
+        certificate.Name.ToLowerInvariant(),
+        certificate.NotAfter);
+}
+
 
 if (!isDescribingOnly)
 {
