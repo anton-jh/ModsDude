@@ -27,6 +27,19 @@
     </div>
 }
 
+@if (Model.UnknownAdapters is { Count: > 0 } unknownAdapters)
+{
+    <div class="notice error">
+        <strong>Repos use unknown game adapters</strong>
+        <ul>
+            @foreach (var adapter in unknownAdapters)
+            {
+                <li class="code">@adapter.AdapterId</li>
+            }
+        </ul>
+    </div>
+}
+
 <section class="card">
     <h2>Users and repos</h2>
     <div class="tiles">
@@ -39,6 +52,40 @@
         <div class="tile well"><div class="label">Archived repos</div><div class="value">@AdminFormat.Count(Model.ArchivedRepoCount)</div></div>
         <div class="tile well"><div class="label">Open invites</div><div class="value">@AdminFormat.Count(Model.OpenInviteCount)</div></div>
     </div>
+</section>
+
+<section class="card">
+    <h2>Game adapters</h2>
+    @if (Model.Adapters.Count == 0)
+    {
+        <p class="muted">No repos yet.</p>
+    }
+    else
+    {
+        <div class="well table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Adapter ID</th>
+                        <th>Status</th>
+                        <th class="number">Repos</th>
+                        <th class="number">Archived repos</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var adapter in Model.Adapters)
+                    {
+                        <tr>
+                            <td class="code">@adapter.AdapterId</td>
+                            <td>@if (adapter.IsKnown is false) { <span class="badge critical">Unknown</span> }</td>
+                            <td class="number">@AdminFormat.Count(adapter.RepoCount)</td>
+                            <td class="number">@AdminFormat.Count(adapter.ArchivedRepoCount)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 </section>
 
 <section class="card">

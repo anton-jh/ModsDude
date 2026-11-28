@@ -95,9 +95,10 @@ of re-reading it.
 ## Decisions
 
 **Game knowledge lives on the client.** Adapters are compiled into the client, so a new game ships
-without a server deploy, and the server never needs to understand a game's files. The cost is that a
-client build without a repo's adapter can't open that repo. The server stores the adapter ID without
-checking it, so dropping an old adapter version strands its repos.
+without a server deploy, and the server never needs to understand a game's files. The server keeps only
+the list of adapter IDs the client has, and refuses a repo with any other. A client build without a
+repo's adapter lists the repo as unsupported and can't open it; the admin Overview flags repos on an
+adapter the server doesn't know.
 
 **The server checks structure; correctness is checked where it matters.** The server enforces
 authorization, unique names, a unique position for each version, and that an uploaded blob exists with

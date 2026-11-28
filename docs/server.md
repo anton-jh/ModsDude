@@ -311,13 +311,14 @@ section, and tables and expandable rows in inset wells.
 
 | Page | Shows and does |
 | --- | --- |
-| Overview | Users, storage trend, traffic, backups, largest items |
+| Overview | Users, game adapters in use, storage trend, traffic, backups, largest items |
 | Repos | Rename, archive, restore, delete, prune, invites, members and their levels |
 | Users | Rename, remove avatar, block and unblock, grant and revoke trust, memberships |
 | Trust codes | Issue, change expiry, revoke |
 | Storage | Binding, markers and soft delete; run maintenance; bind by hand; unreferenced, missing and unrecognised blobs from the last audit with their labels; choose unreferenced blobs to delete; the queue; deleted blobs |
 
-The Overview shows a notice while blobs are missing or the last maintenance run deleted nothing.
+The Overview shows a notice while blobs are missing or the last maintenance run deleted nothing, and
+one while repos use an adapter ID that isn't in `KnownAdapters`.
 
 The Hangfire dashboard is at `/admin/jobs`.
 

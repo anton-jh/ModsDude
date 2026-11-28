@@ -342,6 +342,10 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
                 "A savegame still uses it",
                 $"Savegames still use '{item.Name}'. Archive or delete them first."));
         }
+        catch (ApiException<CustomProblemDetails> exception) when (exception.Result.Type is ProblemType.ProfileChanged)
+        {
+            await RefuseChangedAsync(item);
+        }
         catch (Exception exception)
         {
             await _errorReporter.ShowAsync(exception, "deleting an archived profile");
@@ -369,6 +373,10 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
 
             await ReloadAsync();
         }
+        catch (ApiException<CustomProblemDetails> exception) when (exception.Result.Type is ProblemType.SavegameChanged)
+        {
+            await RefuseChangedAsync(item);
+        }
         catch (Exception exception)
         {
             await _errorReporter.ShowAsync(exception, "deleting an archived savegame");
@@ -377,6 +385,16 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
         {
             IsWorking = false;
         }
+    }
+
+    /// <summary>Somebody else changed it while it was being deleted, so it is shown again as it is now.</summary>
+    private async Task RefuseChangedAsync(ArchivedItemViewModel item)
+    {
+        await _modalService.Show(ConfirmationModalViewModel.Refusal(
+            "Not deleted",
+            $"Somebody else changed '{item.Name}' at the same time."));
+
+        await ReloadAsync();
     }
 
     private async Task<bool> ConfirmDeleteAsync(ArchivedItemViewModel item)

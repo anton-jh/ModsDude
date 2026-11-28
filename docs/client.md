@@ -158,6 +158,7 @@ combines:
 | `ConnectionRetry` | Sign-in retries |
 | `BackgroundProblemSource` | Background failures (image upload, image display, rows) |
 | `UpdateNotice`, `UpdateAnnouncementNotice` | An update ready, the server about to move on |
+| `UnsupportedRepoNotice` | A repo this build can't open |
 | `FriendActivityRules` | Friend activity |
 
 The column shows up to six cards, with the rest behind "N more":
@@ -236,6 +237,10 @@ visible, and not while offline. It re-reads only the loaded stores whose counter
 read failed keeps the old counters, so the next poll tries again. It also reads the profiles and
 savegames that local drift checks depend on, even when no page holds them. That is how a user hears that
 their save was taken over.
+
+`RepoStore` lists a repo whose adapter this build doesn't have, or whose base settings it can't read, in
+`UnsupportedRepos` instead of `Repos`. It can't be opened, and it still counts as a repo this account is
+in, so its local state isn't treated as belonging to a gone repo.
 
 `ObservableCollectionSynchronizer` updates bound collections in place, so selection and scroll survive
 a refresh. `LatestLoad` drops results from superseded selection-driven loads.

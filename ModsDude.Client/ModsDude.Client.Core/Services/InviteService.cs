@@ -78,6 +78,14 @@ public class InviteService(
         {
             throw new UserFriendlyException("You cannot manage this repo's invites", ex.Result.Detail, ex);
         }
+        catch (ApiException<CustomProblemDetails> ex) when (ex.Result.Type == ProblemType.InviteChanged)
+        {
+            throw new UserFriendlyException("The invite changed", ex.Result.Detail, ex) { Hint = "Reload and try again." };
+        }
+        catch (ApiException<CustomProblemDetails> ex) when (ex.Result.Type == ProblemType.NotFound)
+        {
+            throw new UserFriendlyException("No such invite", ex.Result.Detail, ex);
+        }
     }
 
     public Task<RepoMembershipDto> RedeemInvite(string code, CancellationToken cancellationToken)

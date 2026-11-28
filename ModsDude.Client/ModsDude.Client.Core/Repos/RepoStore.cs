@@ -25,11 +25,13 @@ public class RepoStore(
 
     public ObservableCollection<Repo> Repos { get; } = [];
 
+    public ObservableCollection<UnsupportedRepo> UnsupportedRepos { get; } = [];
+
     public bool HasLoaded { get; private set; }
 
     /// <summary>
-    /// The ids in <see cref="Repos"/>, or null before the list has been read. A snapshot replaced
-    /// whole, because <see cref="IsGone"/> is asked off the UI thread while the collection is not
+    /// The ids in <see cref="Repos"/> and <see cref="UnsupportedRepos"/>, or null before the list has
+    /// been read. A snapshot replaced whole, because <see cref="IsGone"/> is asked off the UI thread while the collection is not
     /// safe to read there.
     /// </summary>
     private volatile FrozenSet<Guid>? _knownIds;
@@ -56,16 +58,35 @@ public class RepoStore(
             }
         }
 
+        List<UnsupportedRepo> unsupported = [];
+        List<Repo> demoted = [];
+
         foreach (var dto in reposFromApi)
         {
             if (FindRepo(dto.Repo.Id) is Repo existing)
             {
-                existing.Apply(dto);
+                if (TryApply(existing, dto) is false)
+                {
+                    demoted.Add(existing);
+                    unsupported.Add(UnsupportedRepo.From(dto.Repo));
+                }
+            }
+            else if (MapRepoModel(dto) is Repo mapped)
+            {
+                Add(mapped);
             }
             else
             {
-                Add(MapRepoModel(dto));
+                unsupported.Add(UnsupportedRepo.From(dto.Repo));
             }
+        }
+
+        // Listed as unsupported before leaving the list, so a demoted repo is never briefly gone.
+        SyncUnsupported(unsupported);
+
+        foreach (var repo in demoted)
+        {
+            Remove(repo);
         }
 
         foreach (var repo in Repos)
@@ -134,22 +155,20 @@ public class RepoStore(
             repo =>
             {
                 // A read that crossed this write may have brought it in already.
-                if (FindRepo(repo.Id) is null)
+                if (IsListed(repo.Id) is false)
                 {
                     // The creator is the repo's first Admin, so the response carries everything the list needs.
-                    var created = MapRepoModel(new RepoMembershipDto()
+                    AddFromServer(new RepoMembershipDto()
                     {
                         Repo = repo,
                         MembershipLevel = RepoMembershipLevel.Admin
                     });
-
-                    Add(created);
-
-                    // Before the shell navigates to it, so it opens with its game already there.
-                    CatchUpGame(created);
                 }
 
-                RepoCreated?.Invoke(repo.Id);
+                if (FindRepo(repo.Id) is not null)
+                {
+                    RepoCreated?.Invoke(repo.Id);
+                }
             },
             cancellationToken);
     }
@@ -160,16 +179,15 @@ public class RepoStore(
             redeem,
             membership =>
             {
-                if (FindRepo(membership.Repo.Id) is not null)
+                if (IsListed(membership.Repo.Id))
                 {
                     return;
                 }
 
-                var joined = MapRepoModel(membership);
-
-                Add(joined);
-                CatchUpGame(joined);
-                RepoCreated?.Invoke(membership.Repo.Id);
+                if (AddFromServer(membership) is not null)
+                {
+                    RepoCreated?.Invoke(membership.Repo.Id);
+                }
             },
             cancellationToken);
 
@@ -216,6 +234,8 @@ public class RepoStore(
             Remove(Repos[i]);
         }
 
+        UnsupportedRepos.Clear();
+
         // Back to "not asked yet", which is what this now is: the new account's repos are unknown
         // rather than known to be none, and a notice reading the difference must not answer for the
         // account that just left.
@@ -250,11 +270,80 @@ public class RepoStore(
         return Repos.FirstOrDefault(x => x.Id == id);
     }
 
+    private bool IsListed(Guid id)
+    {
+        return FindRepo(id) is not null || UnsupportedRepos.Any(x => x.Id == id);
+    }
+
     private void RemoveIfHeld(Guid id)
     {
         if (FindRepo(id) is Repo held)
         {
             Remove(held);
+        }
+
+        if (UnsupportedRepos.FirstOrDefault(x => x.Id == id) is UnsupportedRepo unsupported)
+        {
+            UnsupportedRepos.Remove(unsupported);
+            PublishKnownIds();
+        }
+    }
+
+    /// <summary>
+    /// Lists a repo the server has just answered with, as a <see cref="Repo"/> where this build can
+    /// build its adapter and as an <see cref="UnsupportedRepo"/> where it can't.
+    /// </summary>
+    private Repo? AddFromServer(RepoMembershipDto membership)
+    {
+        if (MapRepoModel(membership) is not Repo repo)
+        {
+            UnsupportedRepos.Add(UnsupportedRepo.From(membership.Repo));
+            PublishKnownIds();
+
+            return null;
+        }
+
+        Add(repo);
+
+        // Before the shell navigates to it, so it opens with its game already there.
+        CatchUpGame(repo);
+
+        return repo;
+    }
+
+    /// <summary>
+    /// Folds a read into a listed repo. False, changing nothing, where its base settings changed into
+    /// something this build can't read.
+    /// </summary>
+    private bool TryApply(Repo existing, RepoMembershipDto dto)
+    {
+        if (existing.AdapterConfiguration != dto.Repo.AdapterConfiguration && ResolveAdapter(dto.Repo) is null)
+        {
+            return false;
+        }
+
+        existing.Apply(dto);
+
+        return true;
+    }
+
+    private void SyncUnsupported(List<UnsupportedRepo> unsupported)
+    {
+        var sorted = unsupported
+            .OrderBy(x => x.Name, NaturalOrder.Comparer)
+            .ThenBy(x => x.Id)
+            .ToList();
+
+        if (UnsupportedRepos.SequenceEqual(sorted))
+        {
+            return;
+        }
+
+        UnsupportedRepos.Clear();
+
+        foreach (var repo in sorted)
+        {
+            UnsupportedRepos.Add(repo);
         }
     }
 
@@ -271,13 +360,51 @@ public class RepoStore(
         PublishKnownIds();
     }
 
+    /// <summary>
+    /// Unsupported repos count as known: their local state, such as a held savegame, still belongs to a
+    /// repo this account is in.
+    /// </summary>
     private void PublishKnownIds()
     {
-        _knownIds = HasLoaded ? Repos.Select(x => x.Id).ToFrozenSet() : null;
+        _knownIds = HasLoaded ? Repos.Select(x => x.Id).Concat(UnsupportedRepos.Select(x => x.Id)).ToFrozenSet() : null;
     }
 
-    private Repo MapRepoModel(RepoMembershipDto repoMembership)
+    private Repo? MapRepoModel(RepoMembershipDto repoMembership)
     {
-        return new Repo(repoMembership, gameAdapterIndex, this, gameRepository);
+        return ResolveAdapter(repoMembership.Repo) is IBaseGameAdapter adapter
+            ? new Repo(repoMembership, adapter, this, gameRepository)
+            : null;
+    }
+
+    /// <remarks>
+    /// Logged only the first time a repo turns out unsupported, since every later read finds the same.
+    /// </remarks>
+    private IBaseGameAdapter? ResolveAdapter(RepoDto repo)
+    {
+        var alreadyUnsupported = UnsupportedRepos.Any(x => x.Id == repo.Id);
+
+        if (GameAdapterId.TryParse(repo.AdapterId, out var id) is false || gameAdapterIndex.Find(id) is not IGameAdapter adapter)
+        {
+            if (alreadyUnsupported is false)
+            {
+                logger.LogWarning("Repo {Repo} uses game adapter {Adapter}, which this build does not have.", repo.Id, repo.AdapterId);
+            }
+
+            return null;
+        }
+
+        try
+        {
+            return adapter.WithBaseSettings(repo.AdapterConfiguration);
+        }
+        catch (Exception exception)
+        {
+            if (alreadyUnsupported is false)
+            {
+                logger.LogWarning(exception, "Could not read the base settings of repo {Repo} for game adapter {Adapter}.", repo.Id, repo.AdapterId);
+            }
+
+            return null;
+        }
     }
 }

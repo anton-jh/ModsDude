@@ -83,9 +83,6 @@ public class UserAccountServiceTests
         public string? AvatarSetTo { get; private set; }
 
 
-        public Task<ICollection<UserDto>> GetUsersV1Async(CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
         public Task<AccountDto> GetAccountV1Async(CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
 

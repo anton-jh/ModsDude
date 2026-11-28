@@ -1083,6 +1083,7 @@
           "https://server.modsdude.com/api/problems/invite-not-usable",
           "https://server.modsdude.com/api/problems/invite-code-not-yours",
           "https://server.modsdude.com/api/problems/invite-redemption-conflict",
+          "https://server.modsdude.com/api/problems/invite-changed",
           "https://server.modsdude.com/api/problems/invalid-invite-limits",
           "https://server.modsdude.com/api/problems/invite-cannot-grant-admin",
           "https://server.modsdude.com/api/problems/profile-revision-stale",
@@ -1112,6 +1113,7 @@
           "https://server.modsdude.com/api/problems/invalid-name",
           "https://server.modsdude.com/api/problems/invalid-label",
           "https://server.modsdude.com/api/problems/invalid-game-key",
+          "https://server.modsdude.com/api/problems/unknown-adapter",
           "https://server.modsdude.com/api/problems/invalid-request",
           "https://server.modsdude.com/api/problems/unexpected"
         ],
@@ -1150,6 +1152,7 @@
           "InviteNotUsable",
           "InviteCodeNotYours",
           "InviteRedemptionConflict",
+          "InviteChanged",
           "InvalidInviteLimits",
           "InviteCannotGrantAdmin",
           "ProfileRevisionStale",
@@ -1179,6 +1182,7 @@
           "InvalidName",
           "InvalidLabel",
           "InvalidGameKey",
+          "UnknownAdapter",
           "InvalidRequest",
           "Unexpected"
         ]
@@ -8770,74 +8774,6 @@
         ],
         "tags": [
           "TrustCodes"
-        ]
-      }
-    },
-    "/api/v1/users": {
-      "get": {
-        "operationId": "GetUsersV1",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/UserDto"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": ""
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          },
-          "412": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "ModsDude": []
-          }
-        ],
-        "tags": [
-          "Users"
         ]
       }
     },

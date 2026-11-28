@@ -116,6 +116,128 @@ public class RepoStoreTests
     }
 
 
+    [Fact]
+    public async Task A_repo_with_an_unknown_adapter_is_unsupported_and_the_others_still_load()
+    {
+        using var fixture = new Fixture();
+        var supported = fixture.Server.Add();
+        var unknown = fixture.Server.Add(adapterId: "_dropped@1");
+
+        await fixture.Repos.RefreshRepos(CancellationToken.None);
+
+        Assert.Equal(supported, Assert.Single(fixture.Repos.Repos).Id);
+        Assert.Equal(unknown, Assert.Single(fixture.Repos.UnsupportedRepos).Id);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("no-version")]
+    [InlineData("_fake@one")]
+    [InlineData("a@1@2")]
+    public async Task A_repo_with_a_malformed_adapter_id_is_unsupported(string adapterId)
+    {
+        using var fixture = new Fixture();
+        var malformed = fixture.Server.Add(adapterId: adapterId);
+
+        await fixture.Repos.RefreshRepos(CancellationToken.None);
+
+        Assert.Empty(fixture.Repos.Repos);
+        Assert.Equal(malformed, Assert.Single(fixture.Repos.UnsupportedRepos).Id);
+    }
+
+    [Fact]
+    public async Task A_repo_whose_base_settings_cannot_be_read_is_unsupported()
+    {
+        using var fixture = new Fixture();
+        var unreadable = fixture.Server.Add(configuration: "not json");
+
+        await fixture.Repos.RefreshRepos(CancellationToken.None);
+
+        Assert.Empty(fixture.Repos.Repos);
+        Assert.Equal(unreadable, Assert.Single(fixture.Repos.UnsupportedRepos).Id);
+    }
+
+    [Fact]
+    public async Task A_repo_whose_base_settings_become_unreadable_moves_to_unsupported()
+    {
+        using var fixture = new Fixture();
+        var repoId = fixture.Server.Add();
+        await fixture.Repos.RefreshRepos(CancellationToken.None);
+
+        fixture.Server.Memberships.Single().Repo.AdapterConfiguration = "not json";
+        await fixture.Repos.RefreshRepos(CancellationToken.None);
+
+        Assert.Empty(fixture.Repos.Repos);
+        Assert.Equal(repoId, Assert.Single(fixture.Repos.UnsupportedRepos).Id);
+        Assert.False(fixture.Repos.IsGone(repoId));
+    }
+
+    /// <summary>A gone repo lets go of local state such as held savegames, which an unsupported one keeps.</summary>
+    [Fact]
+    public async Task An_unsupported_repo_is_not_gone()
+    {
+        using var fixture = new Fixture();
+        var unknown = fixture.Server.Add(adapterId: "_dropped@1");
+
+        await fixture.Repos.RefreshRepos(CancellationToken.None);
+
+        Assert.False(fixture.Repos.IsGone(unknown));
+    }
+
+    [Fact]
+    public async Task An_unsupported_repo_that_leaves_the_list_is_gone()
+    {
+        using var fixture = new Fixture();
+        var unknown = fixture.Server.Add(adapterId: "_dropped@1");
+
+        await fixture.Repos.RefreshRepos(CancellationToken.None);
+        fixture.Server.Memberships.Clear();
+        await fixture.Repos.RefreshRepos(CancellationToken.None);
+
+        Assert.Empty(fixture.Repos.UnsupportedRepos);
+        Assert.True(fixture.Repos.IsGone(unknown));
+    }
+
+    [Fact]
+    public async Task Joining_a_repo_with_an_unknown_adapter_lists_it_as_unsupported_without_opening_it()
+    {
+        using var fixture = new Fixture();
+        var opened = new List<Guid>();
+        fixture.Repos.RepoCreated += opened.Add;
+        var joined = fixture.Server.Add(adapterId: "_dropped@1");
+
+        await fixture.Repos.Join(_ => Task.FromResult(fixture.Server.Memberships.Single()), CancellationToken.None);
+        await fixture.Repos.Join(_ => Task.FromResult(fixture.Server.Memberships.Single()), CancellationToken.None);
+
+        Assert.Empty(fixture.Repos.Repos);
+        Assert.Equal(joined, Assert.Single(fixture.Repos.UnsupportedRepos).Id);
+        Assert.Empty(opened);
+    }
+
+    [Fact]
+    public async Task Unsupported_repos_are_sorted_by_name()
+    {
+        using var fixture = new Fixture();
+        fixture.Server.Add(adapterId: "_dropped@1", name: "Repo 10");
+        fixture.Server.Add(adapterId: "_dropped@1", name: "Repo 9");
+
+        await fixture.Repos.RefreshRepos(CancellationToken.None);
+
+        Assert.Equal(["Repo 9", "Repo 10"], fixture.Repos.UnsupportedRepos.Select(x => x.Name));
+    }
+
+    [Fact]
+    public async Task Changing_user_forgets_unsupported_repos()
+    {
+        using var fixture = new Fixture();
+        fixture.Server.Add(adapterId: "_dropped@1");
+        await fixture.Repos.RefreshRepos(CancellationToken.None);
+
+        fixture.Repos.ClearUserState();
+
+        Assert.Empty(fixture.Repos.UnsupportedRepos);
+    }
+
     private sealed class Fixture : IDisposable
     {
         private readonly TempDirectory _manifests = new("repo-repository-manifests");
@@ -154,7 +276,7 @@ public class RepoStoreTests
         public List<RepoMembershipDto> Memberships { get; } = [];
 
 
-        public Guid Add()
+        public Guid Add(string? adapterId = null, string configuration = "{}", string name = "Repo")
         {
             var id = Guid.NewGuid();
 
@@ -164,10 +286,10 @@ public class RepoStoreTests
                 Repo = new RepoDto
                 {
                     Id = id,
-                    Name = "Repo",
+                    Name = name,
                     Tag = "0001",
-                    AdapterId = new FakeMultiTargetGameAdapter().Id.ToString(),
-                    AdapterConfiguration = "{}"
+                    AdapterId = adapterId ?? new FakeMultiTargetGameAdapter().Id.ToString(),
+                    AdapterConfiguration = configuration
                 }
             });
 

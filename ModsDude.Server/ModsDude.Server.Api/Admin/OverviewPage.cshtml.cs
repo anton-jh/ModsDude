@@ -4,6 +4,7 @@ using ModsDude.Server.Application.Dependencies;
 using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Backups;
 using ModsDude.Server.Domain.Invites;
+using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Statistics;
 using ModsDude.Server.Domain.Storage;
 using ModsDude.Server.Domain.Users;
@@ -30,6 +31,9 @@ public class OverviewPageModel(
     public int ArchivedRepoCount { get; private set; }
     public int OpenInviteCount { get; private set; }
 
+    public IReadOnlyList<AdapterRow> Adapters { get; private set; } = [];
+    public IReadOnlyList<AdapterRow> UnknownAdapters => [.. Adapters.Where(x => x.IsKnown is false)];
+
     public DateOnly? StorageSampledOn { get; private set; }
     public IReadOnlyList<ContainerRow> Containers { get; private set; } = [];
     public long ScheduledModBytes { get; private set; }
@@ -55,6 +59,7 @@ public class OverviewPageModel(
         var now = timeService.Now();
 
         await LoadUsersAndReposAsync(now, cancellationToken);
+        await LoadAdaptersAsync(cancellationToken);
         await LoadStorageAsync(cancellationToken);
         await LoadBackupsAsync(now, cancellationToken);
         await LoadTrafficAsync(now, cancellationToken);
@@ -96,6 +101,24 @@ public class OverviewPageModel(
             now,
             x.CreatedBy is UserId inviter && levels.TryGetValue((x.RepoId, inviter), out var level) ? level : null)
             is InviteStatus.Active);
+    }
+
+    private async Task LoadAdaptersAsync(CancellationToken cancellationToken)
+    {
+        var repos = await dbContext.Repos
+            .AsNoTracking()
+            .IgnoreAutoIncludes()
+            .Select(x => new { x.AdapterData.Id, IsArchived = x.ArchivedAt != null })
+            .ToListAsync(cancellationToken);
+
+        Adapters = [.. repos
+            .GroupBy(x => x.Id)
+            .OrderBy(x => x.Key.Value, StringComparer.Ordinal)
+            .Select(x => new AdapterRow(
+                x.Key.Value,
+                KnownAdapters.IsKnown(x.Key),
+                x.Count(y => y.IsArchived is false),
+                x.Count(y => y.IsArchived)))];
     }
 
     private async Task LoadStorageAsync(CancellationToken cancellationToken)
@@ -183,6 +206,8 @@ public class OverviewPageModel(
 
     /// <param name="RegisteredBytes">What the database accounts for, or <c>null</c> where it does not record sizes.</param>
     public record ContainerRow(StorageContainer Container, long StoredBytes, int BlobCount, long? RegisteredBytes);
+
+    public record AdapterRow(string AdapterId, bool IsKnown, int RepoCount, int ArchivedRepoCount);
 
     public record LargestModVersionRow(string Repo, string Mod, string Version, long SizeBytes);
 

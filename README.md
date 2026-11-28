@@ -167,12 +167,18 @@ checked-in OpenAPI document. Never edit it by hand. After a change to the API:
 
 ```bash
 pwsh scripts/openapi.ps1 -Update
-cd ModsDude.Client/ModsDude.Client.Core
-nswag run nswag-config.nswag
 ```
 
-The script builds the API to write the document. Nothing needs to be running. CI fails when
-`openapi/v1.json` doesn't match the API.
+The script builds the API to write the document, then regenerates `Generated.cs` with the nswag version
+pinned in `.config/dotnet-tools.json`. Nothing needs to be running. To regenerate `Generated.cs` alone:
+
+```bash
+dotnet tool restore
+cd ModsDude.Client/ModsDude.Client.Core
+dotnet nswag run nswag-config.nswag
+```
+
+CI fails when `openapi/v1.json` doesn't match the API, or `Generated.cs` doesn't match the document.
 
 ### Database migrations
 

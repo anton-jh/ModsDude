@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ModsDude.Client.Core\ModsDude.Client.Core.csproj" />
+    <ProjectReference Include="..\..\ModsDude.Server\ModsDude.Server.Domain\ModsDude.Server.Domain.csproj" />
   </ItemGroup>
 
   <ItemGroup>

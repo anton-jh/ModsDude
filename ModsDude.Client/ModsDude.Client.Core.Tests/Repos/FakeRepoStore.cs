@@ -12,6 +12,7 @@ internal sealed class FakeRepoStore : IRepoStore
     public event Action<Guid>? RepoCreated { add { } remove { } }
 
     public ObservableCollection<Repo> Repos { get; } = [];
+    public ObservableCollection<UnsupportedRepo> UnsupportedRepos { get; } = [];
     public bool HasLoaded => true;
     public int Refreshes { get; private set; }
 
