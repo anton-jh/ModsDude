@@ -41,13 +41,20 @@ public class GetSavegameCheckoutsV1Endpoint : IEndpoint
     }
 
 
-    /// <param name="skip">How many of the newest claims to pass over. An offset, as for the snapshots listing.</param>
+    /// <param name="cursor">From a previous response's <c>NextCursor</c>.</param>
     private static async Task<Results<Ok<GetSavegameCheckoutsResponse>, BadRequest<CustomProblemDetails>>> Get(
         Guid repoId, Guid savegameId,
-        int? skip, int? limit,
+        string? cursor, int? limit,
         ApplicationDbContext dbContext,
         CancellationToken cancellationToken)
     {
+        CheckoutCursor? after = null;
+        if (cursor is not null
+            && (PageCursor.TryDecode(cursor, out after) is false || after.TakenAt.Kind != DateTimeKind.Utc))
+        {
+            return TypedResults.BadRequest(Problems.InvalidCursor(cursor));
+        }
+
         var savegame = await dbContext.Savegames.GetAsync(new RepoId(repoId), new SavegameId(savegameId), cancellationToken);
         if (savegame is null)
         {
@@ -55,24 +62,25 @@ public class GetSavegameCheckoutsV1Endpoint : IEndpoint
         }
 
         var pageSize = Math.Clamp(limit ?? _defaultLimit, 1, _maximumLimit);
-        var offset = Math.Max(skip ?? 0, 0);
 
-        var rows = await dbContext.SavegameCheckouts.GetHistoryAsync(
-            savegame.RepoId, savegame.Id, offset, pageSize, cancellationToken);
+        var page = await dbContext.SavegameCheckouts.GetHistoryAsync(
+            savegame.RepoId, savegame.Id,
+            after is null ? null : (after.TakenAt, new SavegameCheckoutId(after.Id)),
+            pageSize,
+            cancellationToken);
 
-        var total = await dbContext.SavegameCheckouts.CountCheckoutsAsync(savegame.RepoId, savegame.Id, cancellationToken);
-
-        var checkouts = await SavegameReads.ToDtosAsync(dbContext, rows, cancellationToken);
+        var checkouts = await SavegameReads.ToDtosAsync(dbContext, page.Items, cancellationToken);
 
         return TypedResults.Ok(new GetSavegameCheckoutsResponse(
             checkouts,
-            offset + checkouts.Count < total));
+            page.HasMore ? PageCursor.Encode(new CheckoutCursor(page.Items[^1].TakenAt, page.Items[^1].Id.Value)) : null));
     }
 
 
-    /// <param name="HasMore">
-    /// Whether older claims remain. Claims arrive at the front, so a page read while somebody is
-    /// taking the save can repeat a row - the same bargain the snapshots listing makes.
-    /// </param>
-    public record GetSavegameCheckoutsResponse(IEnumerable<SavegameCheckoutDto> Checkouts, bool HasMore);
+    /// <param name="NextCursor">Asks for the next older page; <c>null</c> once no older claim remains.</param>
+    public record GetSavegameCheckoutsResponse(IEnumerable<SavegameCheckoutDto> Checkouts, string? NextCursor);
+
+
+    /// <summary>The oldest claim read, with its id to break a tie on the moment it was taken.</summary>
+    private sealed record CheckoutCursor(DateTime TakenAt, Guid Id);
 }

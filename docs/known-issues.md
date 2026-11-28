@@ -14,12 +14,6 @@ with the rule that changes to stored data ship with a backfill.
 **The repo page always shows profiles.** Its profile list and Create button show even when the adapter
 has no mod support, where profiles mean nothing.
 
-**Profile history doesn't page.** The server windows revisions with skip and limit, but the client only
-shows that there are more (`ProfileHistoryPageViewModel`).
-
-**The usage list pages by offset.** `GetModUsage` uses an offset cursor, so a page can skip or repeat
-rows if usage changes between requests.
-
 ## Risks and traps
 
 **Token certificates are replaced by hand.** The server warns 60 days before they expire, but replacing
@@ -29,8 +23,8 @@ them signs every user out.
 access can too. Accepted for now, because codes are revocable and can be limited by time and uses.
 
 **Value objects order in SQL but don't compare.** EF translates `OrderBy` on a value-object column, but
-not `<` or `>` against one. Compare the underlying value, as the mod feed does with its plain `long`
-sequence.
+not `<` or `>` against one. Compare a plain column, as the mod feed does with its `long` sequence, or put
+the comparison in raw SQL, as the keyset listings do (see [Server](server.md#endpoints)).
 
 ## Hygiene
 

@@ -209,6 +209,9 @@ A stale save asks "save mine anyway" or "load theirs". Both are safe, because hi
 
 ### Deleting mods
 
+Usage (`GetModUsage`) is read to the end before the page uses it, since a version missing from it is
+unused. It pages by keyset on `(ModId, VersionId)`, so a profile saved meanwhile can't shift a page.
+
 The repo's Mods page lists every registered version, with usage and deletion schedule. Members can delete
 one or many. A mod's only version can't be deleted on its own; deleting every version deletes the mod.
 A single delete refused because revisions pin the version opens a list of those revisions. A bulk delete

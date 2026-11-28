@@ -125,13 +125,43 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var history = await dbContext.ProfileRevisions.GetHistoryAsync(repoId, profileId, 0, 50, CancellationToken.None);
+        var history = (await dbContext.ProfileRevisions.GetHistoryAsync(repoId, profileId, null, 50, CancellationToken.None)).Items;
 
         Assert.Equal([3, 2, 1], history.Select(x => x.Number.Value));
     }
 
+    /// <summary>
+    /// Pruning leaves gaps in the numbers, so the next page starts below the last number read rather
+    /// than at an offset, and whether more follow is read rather than inferred from the head.
+    /// </summary>
     [Fact]
-    public async Task The_history_is_windowed_so_it_can_be_paged()
+    public async Task The_history_is_read_by_keyset_across_pruned_gaps()
+    {
+        var repoId = await GivenARepoWithAMod("1.0.0", "2.0.0");
+        var profileId = await GivenAProfilePinning(repoId, "1.0.0");
+
+        await GivenAFurtherRevisionPinning(repoId, profileId, "2.0.0");
+        await GivenAFurtherRevisionPinning(repoId, profileId, "1.0.0");
+        await GivenAFurtherRevisionPinning(repoId, profileId, "2.0.0");
+
+        using var dbContext = fixture.CreateDbContext();
+
+        await dbContext.ProfileRevisions.DeleteRevisionsAsync(repoId, profileId, [new RevisionNumber(2)], CancellationToken.None);
+
+        var first = await dbContext.ProfileRevisions.GetHistoryAsync(repoId, profileId, null, 2, CancellationToken.None);
+        var second = await dbContext.ProfileRevisions.GetHistoryAsync(repoId, profileId, first.Items[^1].Number, 2, CancellationToken.None);
+        var whole = await dbContext.ProfileRevisions.GetHistoryAsync(repoId, profileId, null, 3, CancellationToken.None);
+
+        Assert.Equal([4, 3], first.Items.Select(x => x.Number.Value));
+        Assert.True(first.HasMore);
+        Assert.Equal([1], second.Items.Select(x => x.Number.Value));
+        Assert.False(second.HasMore);
+        Assert.Equal([4, 3, 1], whole.Items.Select(x => x.Number.Value));
+        Assert.False(whole.HasMore);
+    }
+
+    [Fact]
+    public async Task A_revision_saved_between_pages_is_not_read_again()
     {
         var repoId = await GivenARepoWithAMod("1.0.0", "2.0.0");
         var profileId = await GivenAProfilePinning(repoId, "1.0.0");
@@ -141,11 +171,14 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var first = await dbContext.ProfileRevisions.GetHistoryAsync(repoId, profileId, 0, 2, CancellationToken.None);
-        var second = await dbContext.ProfileRevisions.GetHistoryAsync(repoId, profileId, 2, 2, CancellationToken.None);
+        var first = await dbContext.ProfileRevisions.GetHistoryAsync(repoId, profileId, null, 2, CancellationToken.None);
 
-        Assert.Equal([3, 2], first.Select(x => x.Number.Value));
-        Assert.Equal([1], second.Select(x => x.Number.Value));
+        await GivenAFurtherRevisionPinning(repoId, profileId, "2.0.0");
+
+        var second = await dbContext.ProfileRevisions.GetHistoryAsync(repoId, profileId, first.Items[^1].Number, 2, CancellationToken.None);
+
+        Assert.Equal([3, 2], first.Items.Select(x => x.Number.Value));
+        Assert.Equal([1], second.Items.Select(x => x.Number.Value));
     }
 
     /// <summary>
@@ -163,7 +196,7 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var history = await dbContext.ProfileRevisions.GetHistoryAsync(repoId, profileId, 0, 50, CancellationToken.None);
+        var history = (await dbContext.ProfileRevisions.GetHistoryAsync(repoId, profileId, null, 50, CancellationToken.None)).Items;
         var latest = history[0];
 
         Assert.Equal("Pre-harvest freeze", latest.Label);
@@ -408,7 +441,7 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
 
         using (var dbContext = fixture.CreateDbContext())
         {
-            var history = await dbContext.ProfileRevisions.GetHistoryAsync(repoId, profileId, 0, 50, CancellationToken.None);
+            var history = (await dbContext.ProfileRevisions.GetHistoryAsync(repoId, profileId, null, 50, CancellationToken.None)).Items;
 
             Assert.Equal([3, 1], history.Select(x => x.Number.Value));
         }

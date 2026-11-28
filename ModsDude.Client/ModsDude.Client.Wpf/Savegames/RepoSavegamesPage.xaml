@@ -433,7 +433,7 @@
                             </StackPanel>
                         </Grid>
 
-                        <Grid Grid.Row="1">
+                        <Grid Grid.Row="1" RowDefinitions="* auto">
                             <ListBox ItemsSource="{Binding Timeline}"
                                      SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
                                      BorderThickness="0"
@@ -465,6 +465,8 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
+
+                            <ContentControl Grid.Row="1" Content="{Binding TimelinePages}" />
 
                             <TextBlock Text="Loading history…"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"

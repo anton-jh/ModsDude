@@ -447,6 +447,21 @@ public class SavegameCheckOutTests
     }
 
     [Fact]
+    public async Task Taking_a_copy_of_a_snapshot_beyond_the_first_page_finds_it()
+    {
+        using var harness = new SavegameHarness();
+        var first = await harness.SeedHeadAsync("a savegame");
+
+        harness.Server.CheckInFromAnotherMachine(await harness.PackedAsync("a savegame, played once"));
+        harness.Server.CheckInFromAnotherMachine(await harness.PackedAsync("a savegame, played twice"));
+        harness.Server.SnapshotPageSize = 1;
+
+        await harness.CheckOut.TakeCopyAsync(harness.Game, harness.Server.Savegame, first.Number, _slot1, CancellationToken.None);
+
+        Assert.Equal("a savegame", harness.ReadSlotFile(_slot1));
+    }
+
+    [Fact]
     public async Task Taking_a_copy_of_a_pruned_snapshot_says_so()
     {
         using var harness = new SavegameHarness();

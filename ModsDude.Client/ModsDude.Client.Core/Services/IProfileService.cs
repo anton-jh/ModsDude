@@ -25,9 +25,10 @@ public interface IProfileService : IProfileRevisionComparer
     Task<ProfileModStatistics> GetModStatistics(Guid repoId, Guid profileId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// The profile's history, newest first, with the number of the revision that is current.
+    /// One page of the profile's history, newest first, with the number of the revision that is current.
     /// </summary>
-    Task<ProfileHistory> GetHistory(Guid repoId, Guid profileId, CancellationToken cancellationToken);
+    /// <param name="cursor">The previous page's <see cref="ProfileHistory.NextCursor"/>, or <c>null</c> for the newest page.</param>
+    Task<ProfileHistory> GetHistory(Guid repoId, Guid profileId, string? cursor, CancellationToken cancellationToken);
 
     /// <summary>
     /// Deletes old revisions, which is how the mod versions they pin stop being undeletable.

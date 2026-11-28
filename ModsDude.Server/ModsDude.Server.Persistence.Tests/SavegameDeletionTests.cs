@@ -70,8 +70,8 @@ public class SavegameDeletionTests(DatabaseFixture fixture)
 
         using var verification = fixture.CreateDbContext();
 
-        Assert.Equal(0, await verification.SavegameSnapshots.CountSnapshotsAsync(repoId, savegameId, CancellationToken.None));
-        Assert.Equal(1, await verification.SavegameSnapshots.CountSnapshotsAsync(repoId, survivor, CancellationToken.None));
+        Assert.Equal(0, await verification.SavegameSnapshots.CountAsync(x => x.RepoId == repoId && x.SavegameId == savegameId, CancellationToken.None));
+        Assert.Equal(1, await verification.SavegameSnapshots.CountAsync(x => x.RepoId == repoId && x.SavegameId == survivor, CancellationToken.None));
     }
 
     /// <summary>
@@ -90,7 +90,7 @@ public class SavegameDeletionTests(DatabaseFixture fixture)
 
         using var verification = fixture.CreateDbContext();
 
-        Assert.Equal(0, await verification.SavegameCheckouts.CountCheckoutsAsync(repoId, savegameId, CancellationToken.None));
+        Assert.Equal(0, await verification.SavegameCheckouts.CountAsync(x => x.RepoId == repoId && x.SavegameId == savegameId, CancellationToken.None));
     }
 
     /// <summary>
@@ -120,8 +120,8 @@ public class SavegameDeletionTests(DatabaseFixture fixture)
         using var verification = fixture.CreateDbContext();
 
         Assert.Empty(await verification.Savegames.GetRowsAsync(repoId, CancellationToken.None));
-        Assert.Equal(0, await verification.SavegameSnapshots.CountSnapshotsAsync(repoId, savegameId, CancellationToken.None));
-        Assert.Equal(0, await verification.SavegameCheckouts.CountCheckoutsAsync(repoId, savegameId, CancellationToken.None));
+        Assert.Equal(0, await verification.SavegameSnapshots.CountAsync(x => x.RepoId == repoId && x.SavegameId == savegameId, CancellationToken.None));
+        Assert.Equal(0, await verification.SavegameCheckouts.CountAsync(x => x.RepoId == repoId && x.SavegameId == savegameId, CancellationToken.None));
     }
 
     /// <summary>

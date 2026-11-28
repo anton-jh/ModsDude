@@ -673,12 +673,13 @@
       "GetProfileRevisionsResponse": {
         "additionalProperties": false,
         "properties": {
-          "hasMore": {
-            "type": "boolean"
-          },
           "headRevision": {
             "format": "int32",
             "type": "integer"
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
           },
           "revisions": {
             "items": {
@@ -698,8 +699,9 @@
             },
             "type": "array"
           },
-          "hasMore": {
-            "type": "boolean"
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "type": "object"
@@ -707,12 +709,13 @@
       "GetSavegameSnapshotsResponse": {
         "additionalProperties": false,
         "properties": {
-          "hasMore": {
-            "type": "boolean"
-          },
           "headSnapshot": {
             "format": "int32",
             "type": "integer"
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
           },
           "snapshots": {
             "items": {
@@ -6659,11 +6662,10 @@
           },
           {
             "in": "query",
-            "name": "skip",
+            "name": "cursor",
             "schema": {
-              "format": "int32",
               "nullable": true,
-              "type": "integer"
+              "type": "string"
             },
             "x-position": 3
           },
@@ -7862,11 +7864,10 @@
           },
           {
             "in": "query",
-            "name": "skip",
+            "name": "cursor",
             "schema": {
-              "format": "int32",
               "nullable": true,
-              "type": "integer"
+              "type": "string"
             },
             "x-position": 3
           },
@@ -8277,11 +8278,10 @@
           },
           {
             "in": "query",
-            "name": "skip",
+            "name": "cursor",
             "schema": {
-              "format": "int32",
               "nullable": true,
-              "type": "integer"
+              "type": "string"
             },
             "x-position": 3
           },

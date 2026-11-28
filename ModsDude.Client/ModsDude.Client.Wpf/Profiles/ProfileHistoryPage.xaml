@@ -242,13 +242,7 @@
                             </ListBox.ItemTemplate>
                         </ListBox>
 
-                        <TextBlock Grid.Row="1"
-                                   Margin="12 8"
-                                   TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                   Style="{DynamicResource CaptionTextBlockStyle}"
-                                   Text="Older revisions not shown"
-                                   Visibility="{Binding HasOlder, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        <ContentControl Grid.Row="1" Content="{Binding History}" />
                     </Grid>
                 </shared:Surface>
 

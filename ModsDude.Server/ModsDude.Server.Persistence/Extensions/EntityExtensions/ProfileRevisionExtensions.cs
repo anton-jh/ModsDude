@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using ModsDude.Server.Domain.Mods;
 using ModsDude.Server.Domain.Profiles;
 using ModsDude.Server.Domain.Repos;
@@ -87,7 +88,8 @@ public static class ProfileRevisionExtensions
     }
 
     /// <summary>
-    /// A profile's history without its mod lists - newest first, windowed by offset.
+    /// A profile's history without its mod lists, newest first, starting just below
+    /// <paramref name="before"/>.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -97,23 +99,25 @@ public static class ProfileRevisionExtensions
     /// the entities and projecting the page is the same query and translates.
     /// </para>
     /// <para>
-    /// An offset rather than a keyset, like the mod usage listing: <see cref="RevisionNumber"/> is a
-    /// value object and a provider cannot translate a comparison on one. Ordering by it is fine -
-    /// that is the stored column - it is <c>&lt;</c> and <c>&gt;</c> that have nowhere to go. New
-    /// revisions arrive at the front, so a page read while somebody is saving can repeat a row.
+    /// The keyset comparison is raw SQL, because <see cref="RevisionNumber"/> is a value object and
+    /// the provider translates ordering by one but not <c>&lt;</c>. Everything else composes on top.
     /// </para>
     /// </remarks>
-    public static Task<List<ProfileRevisionRow>> GetHistoryAsync(
+    /// <param name="before">The oldest revision of the previous page, or <c>null</c> for the newest.</param>
+    public static async Task<KeysetPage<ProfileRevisionRow>> GetHistoryAsync(
         this DbSet<ProfileRevision> dbSet,
         RepoId repoId, ProfileId profileId,
-        int skip, int take,
+        RevisionNumber? before, int limit,
         CancellationToken cancellationToken)
     {
-        return dbSet
+        var source = before is RevisionNumber bound
+            ? dbSet.FromSql($"""SELECT * FROM "ProfileRevisions" WHERE "Number" < {bound.Value}""")
+            : dbSet;
+
+        var rows = await source
             .Where(x => x.RepoId == repoId && x.ProfileId == profileId)
             .OrderByDescending(x => x.Number)
-            .Skip(skip)
-            .Take(take)
+            .Take(limit + 1)
             .Select(x => new ProfileRevisionRow(
                 x.Number,
                 x.Created,
@@ -131,6 +135,8 @@ public static class ProfileRevisionExtensions
                 DeletionReason = x.DeletionReason
             })
             .ToListAsync(cancellationToken);
+
+        return KeysetPage<ProfileRevisionRow>.From(rows, limit);
     }
 
     /// <summary>One revision's entry, or <c>null</c> where the profile has no such revision.</summary>
@@ -312,7 +318,7 @@ public static class ProfileRevisionExtensions
     /// <summary>
     /// How many of the repo's profiles pin each version, split by whether the pin is in the profile's
     /// newest revision or in an older one, for the versions at least one of them pins.
-    /// Ordered by <c>(ModId, VersionId)</c> and windowed, because a repo's pin rows are its
+    /// Ordered by <c>(ModId, VersionId)</c> and read by keyset, because a repo's pin rows are its
     /// profile count times its revision count times its profile sizes - thousands of mods each - and
     /// nothing that renders a catalog may issue a query without a bound.
     /// </summary>
@@ -327,48 +333,58 @@ public static class ProfileRevisionExtensions
     /// <see cref="ModVersionUsage.PastProfileCount"/> is the profiles with an <em>older</em> revision
     /// that pins it, whether or not the newest still does, so a profile that has held a version all
     /// along is in both. Neither is a count of revisions: a profile that pinned a version in ten
-    /// older revisions counts once, which is what the <c>Distinct</c> is for.
+    /// older revisions counts once.
     /// </para>
     /// <para>
     /// A version is unused when both are zero, and only then. A version an older revision holds is a
     /// version the foreign key will not let go of, so reporting it as unused would offer a delete that
     /// is certain to be refused.
     /// </para>
+    /// <para>
+    /// Raw SQL, because the keyset is a row comparison on two value-object columns, which the
+    /// provider does not translate.
+    /// </para>
     /// </remarks>
-    public static Task<List<ModVersionUsage>> GetModUsageAsync(
-        this DbSet<ProfileRevision> dbSet,
-        DbSet<Profile> profiles,
+    /// <param name="after">The last version of the previous page, or <c>null</c> for the first.</param>
+    public static async Task<KeysetPage<ModVersionUsage>> GetModUsageAsync(
+        this DatabaseFacade database,
         RepoId repoId,
-        int skip,
-        int take,
+        (ModId ModId, ModVersionId VersionId)? after,
+        int limit,
         CancellationToken cancellationToken)
     {
-        return dbSet
-            .Where(x => x.RepoId == repoId)
-            .SelectMany(
-                x => x.Pins,
-                (revision, pin) => new
-                {
-                    revision.ProfileId,
-                    pin.ModId,
-                    pin.VersionId,
-                    IsNewest = profiles.Any(profile => profile.RepoId == revision.RepoId
-                        && profile.Id == revision.ProfileId
-                        && profile.HeadRevision == revision.Number)
-                })
-            .Distinct()
-            .GroupBy(x => new { x.ModId, x.VersionId })
-            // A strongly-typed id has no comparison the provider can translate, so the window is an
-            // offset rather than the keyset tuple the ordering would otherwise allow.
-            .OrderBy(x => x.Key.ModId).ThenBy(x => x.Key.VersionId)
-            .Select(x => new ModVersionUsage(
-                x.Key.ModId,
-                x.Key.VersionId,
-                x.Count(row => row.IsNewest),
-                x.Count(row => row.IsNewest == false)))
-            .Skip(skip)
-            .Take(take)
+        var isFirst = after is null;
+        var afterModId = after?.ModId.Value ?? "";
+        var afterVersionId = after?.VersionId.Value ?? "";
+
+        var rows = await database
+            .SqlQuery<ModUsageRow>($"""
+                SELECT pin."ModId",
+                       pin."ModVersionId",
+                       (COUNT(DISTINCT pin."ProfileId") FILTER (WHERE pin."RevisionNumber" = profile."HeadRevision"))::int AS "CurrentProfileCount",
+                       (COUNT(DISTINCT pin."ProfileId") FILTER (WHERE pin."RevisionNumber" <> profile."HeadRevision"))::int AS "PastProfileCount"
+                FROM "ProfileModPin" AS pin
+                JOIN "Profiles" AS profile ON profile."RepoId" = pin."RepoId" AND profile."Id" = pin."ProfileId"
+                WHERE pin."RepoId" = {repoId.Value}
+                  AND ({isFirst} OR (pin."ModId", pin."ModVersionId") > ({afterModId}, {afterVersionId}))
+                GROUP BY pin."ModId", pin."ModVersionId"
+                ORDER BY pin."ModId", pin."ModVersionId"
+                LIMIT {limit + 1}
+                """)
             .ToListAsync(cancellationToken);
+
+        return KeysetPage<ModVersionUsage>.From(
+            [.. rows.Select(x => new ModVersionUsage(new ModId(x.ModId), new ModVersionId(x.ModVersionId), x.CurrentProfileCount, x.PastProfileCount))],
+            limit);
+    }
+
+
+    private sealed class ModUsageRow
+    {
+        public string ModId { get; set; } = "";
+        public string ModVersionId { get; set; } = "";
+        public int CurrentProfileCount { get; set; }
+        public int PastProfileCount { get; set; }
     }
 }
 

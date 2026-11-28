@@ -2,6 +2,7 @@
 using ModsDude.Server.Domain.Profiles;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Users;
+using ModsDude.Server.Persistence.Extensions;
 using ModsDude.Server.Persistence.Extensions.EntityExtensions;
 
 namespace ModsDude.Server.Persistence.Tests;
@@ -29,7 +30,7 @@ public class ModUsageQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var usage = await dbContext.ProfileRevisions.GetModUsageAsync(dbContext.Profiles, repoId, 0, 100, CancellationToken.None);
+        var usage = (await dbContext.Database.GetModUsageAsync(repoId, null, 100, CancellationToken.None)).Items;
 
         Assert.Equal(["1.0.0"], usage.Select(x => x.VersionId.Value));
     }
@@ -43,7 +44,7 @@ public class ModUsageQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var usage = await dbContext.ProfileRevisions.GetModUsageAsync(dbContext.Profiles, repoId, 0, 100, CancellationToken.None);
+        var usage = (await dbContext.Database.GetModUsageAsync(repoId, null, 100, CancellationToken.None)).Items;
 
         Assert.Equal(2, Assert.Single(usage).CurrentProfileCount);
     }
@@ -65,7 +66,7 @@ public class ModUsageQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var usage = await dbContext.ProfileRevisions.GetModUsageAsync(dbContext.Profiles, repoId, 0, 100, CancellationToken.None);
+        var usage = (await dbContext.Database.GetModUsageAsync(repoId, null, 100, CancellationToken.None)).Items;
 
         Assert.Equal(
             [("1.0.0", 1, 1), ("2.0.0", 0, 1)],
@@ -87,7 +88,7 @@ public class ModUsageQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var usage = await dbContext.ProfileRevisions.GetModUsageAsync(dbContext.Profiles, repoId, 0, 100, CancellationToken.None);
+        var usage = (await dbContext.Database.GetModUsageAsync(repoId, null, 100, CancellationToken.None)).Items;
 
         Assert.Equal(
             [("1.0.0", 0, 1), ("2.0.0", 1, 0)],
@@ -104,11 +105,11 @@ public class ModUsageQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        Assert.Empty(await dbContext.ProfileRevisions.GetModUsageAsync(dbContext.Profiles, repoId, 0, 100, CancellationToken.None));
+        Assert.Empty((await dbContext.Database.GetModUsageAsync(repoId, null, 100, CancellationToken.None)).Items);
     }
 
     [Fact]
-    public async Task The_listing_is_ordered_and_windowed_so_it_can_be_paged()
+    public async Task The_listing_is_read_by_keyset_and_says_whether_more_follow()
     {
         var repoId = await GivenARepoWithAMod("A", "1.0.0", "2.0.0");
         await GivenAMod(repoId, "B", "1.0.0");
@@ -118,12 +119,48 @@ public class ModUsageQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var first = await dbContext.ProfileRevisions.GetModUsageAsync(dbContext.Profiles, repoId, 0, 2, CancellationToken.None);
-        var second = await dbContext.ProfileRevisions.GetModUsageAsync(dbContext.Profiles, repoId, 2, 2, CancellationToken.None);
+        var first = await dbContext.Database.GetModUsageAsync(repoId, null, 2, CancellationToken.None);
+        var second = await dbContext.Database.GetModUsageAsync(repoId, Last(first), 2, CancellationToken.None);
+        var whole = await dbContext.Database.GetModUsageAsync(repoId, null, 3, CancellationToken.None);
 
-        Assert.Equal([("A", "1.0.0"), ("A", "2.0.0")], first.Select(x => (x.ModId.Value, x.VersionId.Value)));
-        Assert.Equal([("B", "1.0.0")], second.Select(x => (x.ModId.Value, x.VersionId.Value)));
+        Assert.Equal([("A", "1.0.0"), ("A", "2.0.0")], first.Items.Select(x => (x.ModId.Value, x.VersionId.Value)));
+        Assert.True(first.HasMore);
+        Assert.Equal([("B", "1.0.0")], second.Items.Select(x => (x.ModId.Value, x.VersionId.Value)));
+        Assert.False(second.HasMore);
+        Assert.Equal(3, whole.Items.Count);
+        Assert.False(whole.HasMore);
     }
+
+    /// <summary>
+    /// A profile saved between two pages pins one version before the cursor and one after it. The
+    /// next page picks up from the last row read, so it neither repeats that row nor skips the one
+    /// after it, as an offset would.
+    /// </summary>
+    [Fact]
+    public async Task A_version_pinned_between_pages_neither_repeats_nor_skips_a_row()
+    {
+        var repoId = await GivenARepoWithAMod("A", "1.0.0", "2.0.0");
+        await GivenAMod(repoId, "B", "1.0.0", "2.0.0");
+        await GivenAMod(repoId, "C", "1.0.0");
+
+        await GivenAProfilePinning(repoId, ("A", "1.0.0"), ("B", "1.0.0"), ("C", "1.0.0"));
+
+        using var dbContext = fixture.CreateDbContext();
+
+        var first = await dbContext.Database.GetModUsageAsync(repoId, null, 2, CancellationToken.None);
+
+        await GivenAProfilePinning(repoId, ("A", "2.0.0"), ("B", "2.0.0"));
+
+        var second = await dbContext.Database.GetModUsageAsync(repoId, Last(first), 2, CancellationToken.None);
+
+        Assert.Equal([("A", "1.0.0"), ("B", "1.0.0")], first.Items.Select(x => (x.ModId.Value, x.VersionId.Value)));
+        Assert.Equal([("B", "2.0.0"), ("C", "1.0.0")], second.Items.Select(x => (x.ModId.Value, x.VersionId.Value)));
+        Assert.False(second.HasMore);
+    }
+
+
+    private static (ModId, ModVersionId) Last(KeysetPage<ModVersionUsage> page)
+        => (page.Items[^1].ModId, page.Items[^1].VersionId);
 
 
     private async Task<RepoId> GivenARepoWithAMod(string modId, params string[] versionIds)

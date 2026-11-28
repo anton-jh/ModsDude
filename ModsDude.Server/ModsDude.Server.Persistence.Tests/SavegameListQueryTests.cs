@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ModsDude.Server.Domain.Profiles;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Savegames;
@@ -136,26 +137,32 @@ public class SavegameListQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var history = await dbContext.SavegameSnapshots.GetHistoryAsync(repoId, savegameId, 0, 50, CancellationToken.None);
+        var history = (await dbContext.SavegameSnapshots.GetHistoryAsync(repoId, savegameId, null, 50, CancellationToken.None)).Items;
 
         Assert.Equal([3, 2, 1], history.Select(x => x.Number.Value));
     }
 
     [Fact]
-    public async Task The_snapshot_history_is_windowed_so_it_can_be_paged()
+    public async Task The_snapshot_history_is_read_by_keyset()
     {
         var (repoId, profileId) = await GivenARepoWithAProfile();
         var savegameId = await GivenASavegame(repoId, profileId);
 
-        await GivenSnapshots(repoId, profileId, savegameId, HashOf('1'), HashOf('2'), HashOf('3'), HashOf('4'));
+        await GivenSnapshots(repoId, profileId, savegameId, HashOf('1'), HashOf('2'), HashOf('3'));
 
         using var dbContext = fixture.CreateDbContext();
 
-        var first = await dbContext.SavegameSnapshots.GetHistoryAsync(repoId, savegameId, 0, 2, CancellationToken.None);
-        var second = await dbContext.SavegameSnapshots.GetHistoryAsync(repoId, savegameId, 2, 2, CancellationToken.None);
+        var first = await dbContext.SavegameSnapshots.GetHistoryAsync(repoId, savegameId, null, 2, CancellationToken.None);
 
-        Assert.Equal([4, 3], first.Select(x => x.Number.Value));
-        Assert.Equal([2, 1], second.Select(x => x.Number.Value));
+        // A check-in between pages lands in front of the cursor, so it is not read again.
+        await GivenSnapshots(repoId, profileId, savegameId, HashOf('4'));
+
+        var second = await dbContext.SavegameSnapshots.GetHistoryAsync(repoId, savegameId, first.Items[^1].Number, 2, CancellationToken.None);
+
+        Assert.Equal([3, 2], first.Items.Select(x => x.Number.Value));
+        Assert.True(first.HasMore);
+        Assert.Equal([1], second.Items.Select(x => x.Number.Value));
+        Assert.False(second.HasMore);
     }
 
     /// <summary>
@@ -317,7 +324,7 @@ public class SavegameListQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var history = await dbContext.SavegameCheckouts.GetHistoryAsync(repoId, savegameId, 0, 50, CancellationToken.None);
+        var history = (await dbContext.SavegameCheckouts.GetHistoryAsync(repoId, savegameId, null, 50, CancellationToken.None)).Items;
 
         Assert.Equal(
             [_takenAt.AddDays(2), _takenAt.AddDays(1), _takenAt],
@@ -325,7 +332,7 @@ public class SavegameListQueryTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task The_checkout_history_is_windowed_so_it_can_be_paged()
+    public async Task The_checkout_history_is_read_by_keyset()
     {
         var (repoId, profileId) = await GivenARepoWithAProfile();
         var savegameId = await GivenASavegame(repoId, profileId);
@@ -337,12 +344,41 @@ public class SavegameListQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var first = await dbContext.SavegameCheckouts.GetHistoryAsync(repoId, savegameId, 0, 2, CancellationToken.None);
-        var second = await dbContext.SavegameCheckouts.GetHistoryAsync(repoId, savegameId, 2, 2, CancellationToken.None);
+        var first = await dbContext.SavegameCheckouts.GetHistoryAsync(repoId, savegameId, null, 2, CancellationToken.None);
+        var second = await dbContext.SavegameCheckouts.GetHistoryAsync(repoId, savegameId, KeyOf(first.Items[^1]), 2, CancellationToken.None);
 
-        Assert.Equal([_takenAt.AddDays(3), _takenAt.AddDays(2)], first.Select(x => x.TakenAt));
-        Assert.Equal([_takenAt.AddDays(1), _takenAt], second.Select(x => x.TakenAt));
-        Assert.Equal(4, await dbContext.SavegameCheckouts.CountCheckoutsAsync(repoId, savegameId, CancellationToken.None));
+        Assert.Equal([_takenAt.AddDays(3), _takenAt.AddDays(2)], first.Items.Select(x => x.TakenAt));
+        Assert.True(first.HasMore);
+        Assert.Equal([_takenAt.AddDays(1), _takenAt], second.Items.Select(x => x.TakenAt));
+        Assert.False(second.HasMore);
+    }
+
+    /// <summary>
+    /// Two claims taken at the same moment, split across a page boundary. The id breaks the tie, so
+    /// the second page holds the other one rather than skipping it or repeating the first.
+    /// </summary>
+    [Fact]
+    public async Task Claims_taken_at_the_same_moment_are_paged_by_id()
+    {
+        var (repoId, profileId) = await GivenARepoWithAProfile();
+        var savegameId = await GivenASavegame(repoId, profileId);
+
+        await GivenAnEndedCheckout(repoId, savegameId, _takenAt);
+        await GivenAnEndedCheckout(repoId, savegameId, _takenAt);
+        await GivenAnEndedCheckout(repoId, savegameId, _takenAt.AddDays(-1));
+
+        using var dbContext = fixture.CreateDbContext();
+
+        var first = await dbContext.SavegameCheckouts.GetHistoryAsync(repoId, savegameId, null, 1, CancellationToken.None);
+        var second = await dbContext.SavegameCheckouts.GetHistoryAsync(repoId, savegameId, KeyOf(first.Items[^1]), 1, CancellationToken.None);
+        var third = await dbContext.SavegameCheckouts.GetHistoryAsync(repoId, savegameId, KeyOf(second.Items[^1]), 1, CancellationToken.None);
+        var whole = await dbContext.SavegameCheckouts.GetHistoryAsync(repoId, savegameId, null, 3, CancellationToken.None);
+
+        Assert.Equal(
+            whole.Items.Select(x => x.Id),
+            first.Items.Concat(second.Items).Concat(third.Items).Select(x => x.Id));
+        Assert.Equal(2, whole.Items.Select(x => x.Id).Take(2).Distinct().Count());
+        Assert.False(third.HasMore);
     }
 
     [Fact]
@@ -358,9 +394,9 @@ public class SavegameListQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        Assert.Single(await dbContext.SavegameSnapshots.GetHistoryAsync(repoId, mine, 0, 50, CancellationToken.None));
-        Assert.Equal(1, await dbContext.SavegameSnapshots.CountSnapshotsAsync(repoId, mine, CancellationToken.None));
-        Assert.Empty(await dbContext.SavegameCheckouts.GetHistoryAsync(repoId, mine, 0, 50, CancellationToken.None));
+        Assert.Single((await dbContext.SavegameSnapshots.GetHistoryAsync(repoId, mine, null, 50, CancellationToken.None)).Items);
+        Assert.Equal(1, await dbContext.SavegameSnapshots.CountAsync(x => x.RepoId == repoId && x.SavegameId == mine, CancellationToken.None));
+        Assert.Empty((await dbContext.SavegameCheckouts.GetHistoryAsync(repoId, mine, null, 50, CancellationToken.None)).Items);
     }
 
 
@@ -474,6 +510,8 @@ public class SavegameListQueryTests(DatabaseFixture fixture)
 
         return savegame.Id;
     }
+
+    private static (DateTime, SavegameCheckoutId) KeyOf(SavegameCheckout checkout) => (checkout.TakenAt, checkout.Id);
 
     private async Task GivenSnapshots(RepoId repoId, ProfileId profileId, SavegameId savegameId, params string[] contentHashes)
     {

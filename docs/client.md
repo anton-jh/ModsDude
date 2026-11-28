@@ -245,6 +245,17 @@ in, so its local state isn't treated as belonging to a gone repo.
 `ObservableCollectionSynchronizer` updates bound collections in place, so selection and scroll survive
 a refresh. `LatestLoad` drops results from superseded selection-driven loads.
 
+Histories (a profile's revisions, a savegame's timeline) are read a page at a time, newest first,
+through `OlderPages`. Its "Load older" control (`SharedTemplates.xaml`) sits at the foot of the list:
+
+- Load older adds the next older page below the rows shown. Selection, picks and scroll stay.
+- A reload reads from the top again, down to the depth already read.
+- A link to a profile revision that isn't read yet reads on until it is.
+- Pruning, selecting what's deletable and comparing work on the revisions read so far.
+- The savegame timeline merges two logs, snapshots and checkouts (`SavegameTimeline`). It shows only
+  moments both logs have been read past, so reading further only adds rows older than those shown.
+- `RepoSavegamesPageViewModel.ReloadTimelineAsync` is where the timeline is read.
+
 Server errors are matched by problem type, never by status code.
 
 ### Sessions, quitting and switching user
