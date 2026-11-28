@@ -9,11 +9,6 @@ fixes it.
 attributes have none, and nothing backfills them, so attribute search can't find them. This conflicts
 with the rule that changes to stored data ship with a backfill.
 
-## Unfinished
-
-**The repo page always shows profiles.** Its profile list and Create button show even when the adapter
-has no mod support, where profiles mean nothing.
-
 ## Risks and traps
 
 **Token certificates are replaced by hand.** The server warns 60 days before they expire, but replacing
@@ -28,9 +23,6 @@ the comparison in raw SQL, as the keyset listings do (see [Server](server.md#end
 
 ## Hygiene
 
-- Some pages read detail data straight from the API instead of a store, so the change poll doesn't
-  update it: savegame snapshots and check-outs, mod dependents, the editor's pins and ignore list, and
-  archived profiles.
 - Time types are mixed: `ITimeService` returns `DateTime`, while some entities use `DateTimeOffset`.
 - Several long type comments repeat explanations that now live in these docs, for example on
   `ModImportService` and `ProfileModUpdates`.

@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ModsDude.Client.Core.Exceptions;
+using ModsDude.Client.Core.GameAdapters;
 using ModsDude.Client.Core.Helpers;
 using ModsDude.Client.Core.Models;
 using ModsDude.Client.Core.ModsDudeServer.Generated;
@@ -31,7 +32,6 @@ public partial class RepoPageViewModel
     private readonly ProfilePageViewModel.Factory _profilePageViewModelFactory;
     private readonly IRetainedPages _retainedPages;
     private readonly IProfileStore _profileStore;
-    private readonly IProfileService _profileService;
     private readonly ConnectGamePageViewModel.Factory _connectGamePageViewModelFactory;
     private readonly IModalService _modalService;
     private readonly ILogger<RepoPageViewModel> _logger;
@@ -51,7 +51,8 @@ public partial class RepoPageViewModel
     /// <summary>Which savegame the Saves list should arrive with selected. One-shot, like the others.</summary>
     private Guid? _selectSavegameOnce;
 
-    private readonly ObservableCollectionSynchronizer<Profile, MenuItemViewModel, string> _profilesSynchronizer;
+    /// <summary>Null for a game without profiles.</summary>
+    private readonly ObservableCollectionSynchronizer<Profile, MenuItemViewModel, string>? _profilesSynchronizer;
 
     /// <summary>
     /// Connect game and the game's own page: sub-pages of Overview, reached from its "This machine"
@@ -77,7 +78,6 @@ public partial class RepoPageViewModel
         ISavegameBindingStore bindings,
         IProfileSyncStatusService syncStatus,
         IProfileStore profileStore,
-        IProfileService profileService,
         IGameRepository gameRepository,
         NavigationManager navigationManager,
         IModalService modalService,
@@ -104,7 +104,6 @@ public partial class RepoPageViewModel
         _profilePageViewModelFactory = profilePageViewModelFactory;
         _retainedPages = retainedPages;
         _profileStore = profileStore;
-        _profileService = profileService;
         _connectGamePageViewModelFactory = connectGamePageViewModelFactory;
         NavManager = navigationManager;
 
@@ -165,7 +164,12 @@ public partial class RepoPageViewModel
 
         Profiles = [];
         _profileStore.ProfileCreated += OnProfileCreated;
-        _profilesSynchronizer = new(_profileStore.Live(repo.Id), Profiles, MapProfileToVm, x => x.Title, NaturalOrder.Comparer);
+
+        if (HasProfiles)
+        {
+            _profilesSynchronizer = new(_profileStore.Live(repo.Id), Profiles, MapProfileToVm, x => x.Title, NaturalOrder.Comparer);
+        }
+
         UpdateSavesAttention();
 
         // A repo with nothing connected is a repo nothing works in, so being pushed at the one thing
@@ -220,7 +224,10 @@ public partial class RepoPageViewModel
     public bool ShowConnectGame => NeedsConnecting()
         && ReferenceEquals(NavManager.Current, _connectGameItem) is false;
 
-    public bool CanCreateProfiles => _repo.MembershipLevel >= RepoMembershipLevel.Member;
+    /// <summary>Whether the sidebar lists profiles at all. A game without mods has none.</summary>
+    public bool HasProfiles => _repo.Adapter.HasProfiles;
+
+    public bool CanCreateProfiles => HasProfiles && _repo.MembershipLevel >= RepoMembershipLevel.Member;
 
     public string CreateProfileToolTip => CanCreateProfiles
         ? "Create profile"
@@ -229,7 +236,10 @@ public partial class RepoPageViewModel
 
     protected override void Init()
     {
-        LoadProfilesCommand.Execute(null);
+        if (HasProfiles)
+        {
+            LoadProfilesCommand.Execute(null);
+        }
     }
 
     public void Dispose()
@@ -241,7 +251,7 @@ public partial class RepoPageViewModel
         _bindings.BindingsChanged -= OnBindingsChanged;
         NavManager.PropertyChanged -= OnNavigationChanged;
 
-        _profilesSynchronizer.Dispose();
+        _profilesSynchronizer?.Dispose();
         NavManager.Dispose();
     }
 
@@ -433,11 +443,16 @@ public partial class RepoPageViewModel
     /// has been put away - see <see cref="OpenArchivedProfileAsync"/>.
     /// </summary>
     /// <returns>
-    /// Null where the profile is gone entirely, or where the page in front of the user refused to be
+    /// Null where the game has no profiles, the profile is gone entirely, or where the page in front of the user refused to be
     /// navigated away from.
     /// </returns>
     private async Task<ProfilePageViewModel?> TrySelectProfileAsync(Guid profileId)
     {
+        if (HasProfiles is false)
+        {
+            return null;
+        }
+
         // A repo opened a moment ago has its profile list still on the way, so a deep link arriving
         // first has to wait for it rather than concluding the profile does not exist.
         if (FindProfile(profileId) is null)
@@ -502,8 +517,10 @@ public partial class RepoPageViewModel
 
         try
         {
-            archived = (await _profileService.GetArchivedProfiles(_repo.Id, CancellationToken.None))
-                .FirstOrDefault(x => x.Id == profileId);
+            // Read again rather than taken as held: the link may be to a profile archived a moment ago.
+            await _profileStore.RefreshArchivedAsync(_repo.Id, CancellationToken.None);
+
+            archived = _profileStore.Archived(_repo.Id).FirstOrDefault(x => x.Id == profileId);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

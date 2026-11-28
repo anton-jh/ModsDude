@@ -1,3 +1,4 @@
+using ModsDude.Client.Core.GameAdapters;
 using ModsDude.Client.Core.Models;
 using ModsDude.Client.Core.Profiles.Editor;
 using ModsDude.Client.Core.ModsDudeServer.Generated;
@@ -72,7 +73,7 @@ public sealed class SavegameProfileActivation(
 
     public async Task ActivateCheckedOutAsync(Repo repo, Game game, SavegameDto savegame, CancellationToken cancellationToken)
     {
-        if (repo.Adapter.CanSupportMods is false)
+        if (repo.Adapter.HasProfiles is false)
         {
             return;
         }

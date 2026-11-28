@@ -200,6 +200,121 @@ public class ProfileStoreTests
         Assert.Equal("Season 4 again", restored.Name);
     }
 
+    [Fact]
+    public async Task A_read_moves_the_ignore_list_version_and_announces_it()
+    {
+        var harness = new Harness();
+        var season = harness.Add(_repoId, "Season 4", 3);
+        await harness.Store.RefreshAsync(_repoId, CancellationToken.None);
+        var held = harness.Store.Find(_repoId, season.Id)!;
+        var changed = new List<string?>();
+        held.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        var announced = harness.Announced();
+
+        season.IgnoreListVersion = 2;
+        await harness.Store.RefreshAsync(_repoId, CancellationToken.None);
+
+        Assert.Equal(2, held.IgnoreListVersion);
+        Assert.Equal([nameof(Profile.IgnoreListVersion)], changed);
+        Assert.Equal([_repoId], announced);
+    }
+
+    [Fact]
+    public async Task Archived_profiles_are_read_only_when_asked_for_and_then_kept_up_with()
+    {
+        var harness = new Harness();
+        harness.Add(_repoId, "Season 4", 3);
+        var old = harness.AddArchived(_repoId, "Season 1");
+
+        await harness.Store.RefreshAsync(_repoId, CancellationToken.None);
+
+        Assert.Equal(0, harness.Server.ArchivedReads);
+        Assert.Empty(harness.Store.Archived(_repoId));
+
+        await harness.Store.EnsureArchivedLoadedAsync(_repoId, CancellationToken.None);
+        await harness.Store.EnsureArchivedLoadedAsync(_repoId, CancellationToken.None);
+
+        Assert.Equal(old.Id, Assert.Single(harness.Store.Archived(_repoId)).Id);
+        Assert.Equal(1, harness.Server.ArchivedReads);
+
+        old.Name = "Season one";
+        var announced = harness.Announced();
+        await harness.Store.RefreshAsync(_repoId, CancellationToken.None);
+
+        Assert.Equal("Season one", Assert.Single(harness.Store.Archived(_repoId)).Name);
+        Assert.Equal(2, harness.Server.ArchivedReads);
+        Assert.Equal([_repoId], announced);
+    }
+
+    [Fact]
+    public async Task Archived_profiles_held_follow_an_archive_a_restore_and_a_delete()
+    {
+        var harness = new Harness();
+        var season = harness.Add(_repoId, "Season 4", 3);
+        await harness.Store.RefreshAsync(_repoId, CancellationToken.None);
+        await harness.Store.EnsureArchivedLoadedAsync(_repoId, CancellationToken.None);
+
+        await harness.Store.ArchiveAsync(harness.Store.Find(_repoId, season.Id)!, CancellationToken.None);
+
+        Assert.Equal(season.Id, Assert.Single(harness.Store.Archived(_repoId)).Id);
+
+        await harness.Store.RestoreAsync(_repoId, season.Id, null, CancellationToken.None);
+
+        Assert.Empty(harness.Store.Archived(_repoId));
+
+        await harness.Store.ArchiveAsync(harness.Store.Find(_repoId, season.Id)!, CancellationToken.None);
+        await harness.Store.DeleteAsync(_repoId, season.Id, CancellationToken.None);
+
+        Assert.Empty(harness.Store.Archived(_repoId));
+        Assert.Empty(harness.Store.Live(_repoId));
+    }
+
+    [Fact]
+    public async Task Archived_profiles_not_held_are_not_read_after_a_write()
+    {
+        var harness = new Harness();
+        var season = harness.Add(_repoId, "Season 4", 3);
+        await harness.Store.RefreshAsync(_repoId, CancellationToken.None);
+
+        await harness.Store.ArchiveAsync(harness.Store.Find(_repoId, season.Id)!, CancellationToken.None);
+
+        Assert.Equal(0, harness.Server.ArchivedReads);
+    }
+
+    /// <summary>The archive went through, so a caller told otherwise would not take its own next step.</summary>
+    [Fact]
+    public async Task An_archive_that_landed_succeeds_even_where_the_read_after_it_fails()
+    {
+        var harness = new Harness();
+        var season = harness.Add(_repoId, "Season 4", 3);
+        await harness.Store.RefreshAsync(_repoId, CancellationToken.None);
+        await harness.Store.EnsureArchivedLoadedAsync(_repoId, CancellationToken.None);
+        harness.Server.FailArchivedReads = true;
+
+        await harness.Store.ArchiveAsync(harness.Store.Find(_repoId, season.Id)!, CancellationToken.None);
+
+        Assert.Empty(harness.Store.Live(_repoId));
+        Assert.NotNull(season.ArchivedAt);
+    }
+
+    [Fact]
+    public async Task A_user_change_drops_the_archived_profiles()
+    {
+        var harness = new Harness();
+        harness.AddArchived(_repoId, "Season 1");
+        await harness.Store.EnsureArchivedLoadedAsync(_repoId, CancellationToken.None);
+        var announced = harness.Announced();
+
+        harness.Store.ClearUserState();
+
+        Assert.Empty(harness.Store.Archived(_repoId));
+        Assert.Equal([_repoId], announced);
+
+        await harness.Store.EnsureArchivedLoadedAsync(_repoId, CancellationToken.None);
+
+        Assert.Equal(2, harness.Server.ArchivedReads);
+    }
+
     /// <summary>A history or an ignore list can change while the profile rows stay the same, so pages beside them are told on every read.</summary>
     [Fact]
     public async Task Every_read_of_a_repos_profiles_is_announced_even_when_nothing_changed()
@@ -310,6 +425,14 @@ public class ProfileStoreTests
         {
             var profile = new ProfileDto { Id = Guid.NewGuid(), RepoId = repoId, Name = name, HeadRevision = head };
             Server.Profiles.Add(profile);
+
+            return profile;
+        }
+
+        public ProfileDto AddArchived(Guid repoId, string name)
+        {
+            var profile = Add(repoId, name, 1);
+            profile.ArchivedAt = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
 
             return profile;
         }

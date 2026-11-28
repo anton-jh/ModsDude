@@ -96,8 +96,9 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
     private ProfileEditorState _state;
     private IReadOnlyDictionary<ModKey, SavedPinDate> _savedDates = new Dictionary<ModKey, SavedPinDate>();
     private ModSearchQuery _searchQuery = ModSearchQuery.Empty;
-    private int _basedOn;
-    private int _ignoredVersion;
+
+    /// <summary>What the draft was read from, or null until it has been.</summary>
+    private ProfileEditorBasis? _basis;
     private int _recomposeGeneration;
     private bool _skipApplyOnce;
     private ProfileSaveRun? _markedRun;
@@ -249,6 +250,7 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
     [NotifyPropertyChangedFor(nameof(CanEdit))]
     [NotifyPropertyChangedFor(nameof(IsWaitingForSave))]
     [NotifyPropertyChangedFor(nameof(HasLoadFailed))]
+    [NotifyPropertyChangedFor(nameof(IsChangedElsewhere))]
     private EditorPhase _phase = EditorPhase.Loading;
 
     public bool CanEdit => Phase is EditorPhase.Editing;
@@ -267,6 +269,9 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
     private Game? _applyTarget;
 
     public bool HasUnsavedChanges => _history.Current.Draft.HasChanges;
+
+    /// <summary>Somebody else saved the profile or changed its ignore list while the draft holds unsaved changes.</summary>
+    public bool IsChangedElsewhere => RemoteChange() is ProfileEditorRemoteChange.ShowChangedElsewhere;
 
     public object RetentionKey => new ProfileModsEditorKey(_repo.Id, _profile.Id);
 
@@ -360,6 +365,7 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
         PinnedSelection.Recount();
 
         OnPropertyChanged(nameof(HasUnsavedChanges));
+        OnPropertyChanged(nameof(IsChangedElsewhere));
         OnPropertyChanged(nameof(UndoTooltip));
         OnPropertyChanged(nameof(RedoTooltip));
         OnSaveBlockChanged();
@@ -367,6 +373,9 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
         NotifyCommands();
 
         OnPropertyChanged(nameof(IsWorthRetaining));
+
+        // Posted: an edit back to a clean draft may reload it, which must not start inside this redraw.
+        _ = OnPageAsync(ReloadIfChangedElsewhere);
     }
 
     private ProfileModsEditorSummary Summarize() => new(
@@ -938,6 +947,11 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
     [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task SaveChanges()
     {
+        if (_basis is not ProfileEditorBasis basis)
+        {
+            return;
+        }
+
         var apply = _skipApplyOnce is false;
         _skipApplyOnce = false;
 
@@ -949,7 +963,7 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
             _profile.Id,
             _profile.Name,
             _saveRequestIds.For(new SaveAttempt(draft, VersionDescription)),
-            _basedOn,
+            basis.Revision,
             VersionDescription,
             [.. draft.Saved.Values],
             [.. _state.Pinned.Where(x => x.Pin is not null).Select(x => x.Pin!)],
@@ -957,7 +971,7 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
             [.. draft.IgnoredToWrite],
             [.. draft.SavedDismissed],
             [.. draft.Dismissed],
-            _ignoredVersion,
+            basis.IgnoreListVersion,
             [.. pending.Select(x => x.Version)],
             pending.ToDictionary(x => x.Version.Identity, x => x.Version.Name),
             _catalog,
@@ -1438,8 +1452,7 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
             var modList = await modListRead;
             var ignored = await ignoredRead;
 
-            _basedOn = modList.Revision;
-            _ignoredVersion = ignored.Version;
+            _basis = new ProfileEditorBasis(modList.Revision, ignored.Version);
             _markedRun = null;
             _savedDates = modList.Pins.ToDictionary(
                 x => ModKey.From(x.ModId),
@@ -1470,6 +1483,35 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
         }
 
         await RecomposeAsync();
+    }
+
+    /// <summary>What to do about the profile as the store now holds it. Only a draft being edited reacts.</summary>
+    private ProfileEditorRemoteChange RemoteChange()
+        => CanEdit && _basis is ProfileEditorBasis basis
+            ? basis.RemoteChangeFor(_profile, HasUnsavedChanges)
+            : ProfileEditorRemoteChange.None;
+
+    /// <summary>A clean draft has nothing to lose, so it follows the profile without asking.</summary>
+    private void ReloadIfChangedElsewhere()
+    {
+        if (RemoteChange() is ProfileEditorRemoteChange.Reload)
+        {
+            _ = ReloadAsync();
+        }
+    }
+
+    /// <summary>Replaces unsaved changes with the profile as somebody else left it, once the user agrees.</summary>
+    [RelayCommand(CanExecute = nameof(IsChangedElsewhere))]
+    private async Task ReloadChanged()
+    {
+        var confirmation = ConfirmationModalViewModel.ConfirmReloadChanged(_profile.Name);
+
+        await _modalService.Show(confirmation);
+
+        if (confirmation.Result && IsChangedElsewhere)
+        {
+            await ReloadAsync();
+        }
     }
 
     /// <summary>Runs <paramref name="work"/> on the UI thread, unless the page has been closed by then.</summary>
@@ -1536,9 +1578,20 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
 
     private void OnProfileChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(Profile.Name))
+        switch (e.PropertyName)
         {
-            _ = OnPageAsync(() => OnPropertyChanged(nameof(ProfileName)));
+            case nameof(Profile.Name):
+                _ = OnPageAsync(() => OnPropertyChanged(nameof(ProfileName)));
+                break;
+
+            case nameof(Profile.HeadRevision) or nameof(Profile.IgnoreListVersion):
+                _ = OnPageAsync(() =>
+                {
+                    OnPropertyChanged(nameof(IsChangedElsewhere));
+                    NotifyCommands();
+                    ReloadIfChangedElsewhere();
+                });
+                break;
         }
     }
 

@@ -22,6 +22,8 @@ public sealed class SavegameStore(
 
     public event Action<Guid>? Changed;
 
+    public event Action<Guid>? Reread;
+
 
     public IReadOnlyList<Guid> LoadedRepos
     {
@@ -185,7 +187,11 @@ public sealed class SavegameStore(
             fresh,
             repoId,
             ct => savegamesClient.GetSavegamesV1Async(repoId, ct),
-            savegames => Hold(_live, repoId, savegames),
+            savegames =>
+            {
+                Hold(_live, repoId, savegames);
+                Reread?.Invoke(repoId);
+            },
             cancellationToken);
 
     /// <inheritdoc cref="ReadLiveAsync"/>

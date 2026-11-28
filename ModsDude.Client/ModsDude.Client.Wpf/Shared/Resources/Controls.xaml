@@ -485,6 +485,12 @@
         <Setter Property="TextElement.Foreground" Value="{DynamicResource SuccessTextBrush}" />
     </Style>
 
+    <Style x:Key="CautionStatusChip" TargetType="Border" BasedOn="{StaticResource StatusChip}">
+        <Setter Property="Background" Value="{DynamicResource CautionTintBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CautionBorderBrush}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource CautionTextBrush}" />
+    </Style>
+
     <!-- Where a game's profile stands against its folders, bound to a SyncState of type
          ProfileSyncState on the data context. -->
     <Style x:Key="ProfileSyncChip" TargetType="Border" BasedOn="{StaticResource StatusChip}">

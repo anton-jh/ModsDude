@@ -89,6 +89,16 @@ public partial class ConfirmationModalViewModel(
             "Cancel");
     }
 
+    public static ConfirmationModalViewModel ConfirmReloadChanged(string name)
+    {
+        return new ConfirmationModalViewModel(
+            $"Reload '{name}'?",
+            "Your unsaved changes are lost.",
+            IconKind.Warning,
+            "Reload",
+            "Cancel");
+    }
+
     public static ConfirmationModalViewModel ConfirmDiscardChanges()
     {
         return new ConfirmationModalViewModel(

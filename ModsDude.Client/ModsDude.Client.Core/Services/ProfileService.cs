@@ -23,11 +23,6 @@ public class ProfileService(
         }
     }
 
-    public async Task<IReadOnlyList<ProfileDto>> GetArchivedProfiles(Guid repoId, CancellationToken cancellationToken)
-    {
-        return [.. await profileClient.GetArchivedProfilesV1Async(repoId, cancellationToken)];
-    }
-
     public async Task<ProfileModStatistics> GetModStatistics(Guid repoId, Guid profileId, CancellationToken cancellationToken)
     {
         var response = await pinsClient.GetProfileModPinsV1Async(repoId, profileId, null, cancellationToken);

@@ -30,6 +30,7 @@
                                        Visibility="{Binding HasMemberSummary, Converter={StaticResource BoolToVisibilityConverter}}"
                                        Text="{Binding MemberSummary}" />
                             <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVisibilityConverter}}"
                                        Text="{Binding ProfileSummary}" />
                         </StackPanel>
                     </GroupBox>
@@ -108,7 +109,8 @@
 
                 <!-- Who else is on which of this repo's profiles. Only this repo's: somebody on
                      another repo's profile is not playing this one. -->
-                <shared:Surface Style="{StaticResource Card}" Margin="0 16 0 0">
+                <shared:Surface Style="{StaticResource Card}" Margin="0 16 0 0"
+                                Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVisibilityConverter}}">
                     <GroupBox Header="Members' profiles" Padding="0 16 0 16">
                         <friends:FriendActivityList DataContext="{Binding Friends}" />
                     </GroupBox>

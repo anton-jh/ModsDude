@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ModsDude.Client.Core.GameAdapters;
 using ModsDude.Client.Core.GameProcesses;
 using ModsDude.Client.Core.Helpers;
 using ModsDude.Client.Core.Models;
@@ -408,7 +409,7 @@ public sealed class HomeRepoListViewModel : ObservableObject, IDisposable
         var game = repo.Games.FirstOrDefault();
         var followedId = _syncStatus.ActiveProfileOf(repo);
         var syncState = _syncStatus.StateOf(repo);
-        var canPickProfile = game is not null && repo.Adapter.CanSupportMods;
+        var canPickProfile = game is not null && repo.Adapter.HasProfiles;
 
         var drifted = syncState is ProfileSyncState.Drifted && game is not null ? DriftedReports(game) : [];
         var behind = RevisionGap.Of(drifted);

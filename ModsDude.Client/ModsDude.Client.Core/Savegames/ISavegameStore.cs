@@ -15,6 +15,13 @@ public interface ISavegameStore : IUserScopedState, ISavegameSightings
     /// <summary>Raised on the store's thread with the repo whose live or archived savegames just changed.</summary>
     event Action<Guid>? Changed;
 
+    /// <summary>
+    /// Raised on the store's thread with the repo whose live savegames were just read from the server
+    /// again, changed or not. What a page shows beside them, such as a savegame's history, may have
+    /// moved with them.
+    /// </summary>
+    event Action<Guid>? Reread;
+
     /// <summary>The repo's live savegames, empty until the repo has been read. Ordered by id.</summary>
     IReadOnlyList<SavegameDto> Live(Guid repoId);
 
