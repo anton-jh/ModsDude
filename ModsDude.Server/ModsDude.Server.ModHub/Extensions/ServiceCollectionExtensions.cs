@@ -19,6 +19,7 @@ public static class ServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(30);
         });
         services.AddSingleton<IModHubSite, ModHubSite>();
+        services.AddScoped<IModHubCrawler, ModHubCrawler>();
 
         return services;
     }
