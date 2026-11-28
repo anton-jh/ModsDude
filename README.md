@@ -26,7 +26,7 @@ ModsDude.Server/
   ModsDude.Server.Persistence   EF Core, PostgreSQL, migrations
   ModsDude.Server.Storage       Azure Blob Storage and SAS links
   ModsDude.Server.ModHub        Farming Simulator ModHub crawler
-  *.Tests                       Domain, persistence, storage and ModHub parser tests
+  *.Tests                       Domain, API, persistence, storage and ModHub parser tests
 ModsDude.Client/
   ModsDude.Client.Core          Game adapters, generated API client, sync, content store
   ModsDude.Client.Wpf           The desktop app (Windows only)
@@ -150,6 +150,7 @@ repo invites.
 
 ```bash
 dotnet test ModsDude.Server/ModsDude.Server.Domain.Tests
+dotnet test ModsDude.Server/ModsDude.Server.Api.Tests
 dotnet test ModsDude.Server/ModsDude.Server.ModHub.Tests
 dotnet test ModsDude.Server/ModsDude.Server.Storage.Tests
 dotnet test ModsDude.Server/ModsDude.Server.Persistence.Tests

@@ -181,6 +181,83 @@ public class TokenSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task Adopting_revokes_the_refresh_token_it_replaces()
+    {
+        await _session.AdoptAsync(TestTokens.Set("first", _time.GetUtcNow().AddMinutes(10), "refresh-1"), CancellationToken.None);
+        await _session.AdoptAsync(TestTokens.Set("second", _time.GetUtcNow().AddMinutes(10), "refresh-2"), CancellationToken.None);
+
+        Assert.Equal(["refresh-1"], _endpoint.RevokedWith);
+        Assert.Equal("refresh-2", _store.RefreshToken);
+    }
+
+    [Fact]
+    public async Task The_first_adopt_revokes_nothing()
+    {
+        await _session.AdoptAsync(TestTokens.Set("first", _time.GetUtcNow().AddMinutes(10), "refresh-1"), CancellationToken.None);
+
+        Assert.Empty(_endpoint.RevokedWith);
+    }
+
+    [Fact]
+    public async Task Adopting_after_a_refusal_does_not_revoke_the_refused_token()
+    {
+        await _session.AdoptAsync(TestTokens.Set("old", _time.GetUtcNow(), "refresh-1"), CancellationToken.None);
+        _endpoint.Reject = true;
+        await Assert.ThrowsAsync<SignInRequiredException>(() => _session.GetAccessTokenAsync(CancellationToken.None));
+
+        await _session.AdoptAsync(TestTokens.Set("again", _time.GetUtcNow().AddMinutes(10), "refresh-2"), CancellationToken.None);
+
+        Assert.Empty(_endpoint.RevokedWith);
+    }
+
+    [Fact]
+    public async Task A_failed_revocation_still_adopts()
+    {
+        await _session.AdoptAsync(TestTokens.Set("first", _time.GetUtcNow().AddMinutes(10), "refresh-1"), CancellationToken.None);
+        _endpoint.FailRevoke = new HttpRequestException("No connection.");
+
+        await _session.AdoptAsync(TestTokens.Set("second", _time.GetUtcNow().AddMinutes(10), "refresh-2"), CancellationToken.None);
+
+        Assert.Equal("second", await _session.GetAccessTokenAsync(CancellationToken.None));
+        Assert.Equal("refresh-2", _store.RefreshToken);
+    }
+
+    [Fact]
+    public async Task A_revocation_that_does_not_answer_is_given_up_after_the_timeout()
+    {
+        await _session.AdoptAsync(TestTokens.Set("first", _time.GetUtcNow().AddMinutes(10), "refresh-1"), CancellationToken.None);
+        _endpoint.RevokeGate = new TaskCompletionSource().Task;
+
+        var adopting = _session.AdoptAsync(TestTokens.Set("second", _time.GetUtcNow().AddMinutes(10), "refresh-2"), CancellationToken.None);
+        Assert.False(adopting.IsCompleted);
+
+        _time.Advance(TokenSession.RevokeTimeout);
+        await adopting;
+
+        Assert.Equal("second", await _session.GetAccessTokenAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Discarding_revokes_the_discarded_tokens_and_keeps_the_current_ones()
+    {
+        await _session.AdoptAsync(TestTokens.Set("current", _time.GetUtcNow().AddMinutes(10), "refresh-1"), CancellationToken.None);
+
+        await _session.DiscardAsync(TestTokens.Set("pending", _time.GetUtcNow().AddMinutes(10), "refresh-pending"));
+
+        Assert.Equal(["refresh-pending"], _endpoint.RevokedWith);
+        Assert.Equal("current", await _session.GetAccessTokenAsync(CancellationToken.None));
+        Assert.Equal("refresh-1", _store.RefreshToken);
+    }
+
+    [Fact]
+    public async Task A_failed_discard_is_not_an_error()
+    {
+        _endpoint.FailRevoke = new HttpRequestException("No connection.");
+
+        await _session.DiscardAsync(TestTokens.Set("pending", _time.GetUtcNow().AddMinutes(10), "refresh-pending"));
+    }
+
+    [Fact]
     public async Task A_refresh_token_that_cannot_be_kept_is_still_used()
     {
         await _session.AdoptAsync(TestTokens.Set("old", _time.GetUtcNow(), "refresh-1"), CancellationToken.None);
@@ -201,6 +278,9 @@ public class TokenSessionTests : IDisposable
         public Exception? Fail { get; set; }
         public Task Gate { get; set; } = Task.CompletedTask;
         public List<string> RefreshedWith { get; } = [];
+        public List<string> RevokedWith { get; } = [];
+        public Exception? FailRevoke { get; set; }
+        public Task RevokeGate { get; set; } = Task.CompletedTask;
         public int Refreshes => Volatile.Read(ref _refreshes);
 
         public Task<TokenSet> ExchangeCodeAsync(string code, string codeVerifier, Uri redirectUri, CancellationToken cancellationToken)
@@ -224,6 +304,18 @@ public class TokenSessionTests : IDisposable
             return Reject
                 ? throw new TokenGrantRejectedException("invalid_grant", null)
                 : Next ?? throw new InvalidOperationException("No token set was arranged.");
+        }
+
+        public async Task RevokeAsync(string refreshToken, CancellationToken cancellationToken)
+        {
+            await RevokeGate.WaitAsync(cancellationToken);
+
+            if (FailRevoke is Exception failure)
+            {
+                throw failure;
+            }
+
+            RevokedWith.Add(refreshToken);
         }
     }
 

@@ -258,14 +258,16 @@ Server errors are matched by problem type, never by status code.
   Windows shutdown is blocked with a reason.
 - **Switching user.** `AccountSwitcher` opens the browser sign-in first. Only once the new account is
   confirmed does it ask the same question and stop the work. If the work doesn't stop within 15 seconds,
-  the switch is refused. The old session is never dropped before the new one exists. User-scoped services
+  the switch is refused. The old session is never dropped before the new one exists. A refused switch
+  revokes the new sign-in's refresh token. User-scoped services
   (`IUserScopedState`) are rebuilt.
 - **Sign-in.** The authorization code flow with PKCE, in the system browser, with the redirect received on
   a loopback port (`InteractiveSignIn`). The browser opens only when the user asks to sign in or create
   an account, and always shows the sign-in page, so it never lets the previous user through by itself.
   `TokenSession` refreshes the access token a minute before it runs out, one refresh at a time, and keeps
-  the refresh token encrypted with DPAPI (`ProtectedTokenStore`). A refused refresh shows the sign-in
-  overlay. There is no sign-out.
+  the refresh token encrypted with DPAPI (`ProtectedTokenStore`). Adopting a sign-in revokes the
+  refresh token it replaces. A revocation is given up after 5 seconds, and the token then runs out by
+  itself. A refused refresh shows the sign-in overlay. There is no sign-out.
 - **Account.** The account page shows the email from the server. Changing the password or the email
   opens the server's account pages in the browser.
 

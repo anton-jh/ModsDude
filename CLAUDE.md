@@ -184,6 +184,7 @@ A change is done only when all of these hold:
 
 - New or changed domain logic (`Server.Domain`) and core logic (`Client.Core`, including adapters) ships with tests in the same change.
 - Background job logic ships with tests.
+- `Server.Api` has `Server.Api.Tests`. Add tests there bit by bit: for API-layer code a change touches where a test makes sense, or anywhere one has a very clear benefit.
 - Test anything else only when it is very specific or critical.
 - Test the unhappy paths too: interruption, retries, cancellation and concurrent requests, not just the happy path.
 

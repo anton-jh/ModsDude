@@ -138,5 +138,8 @@ public class InteractiveSignInTests
 
         public Task<TokenSet> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
             => throw new NotSupportedException();
+
+        public Task RevokeAsync(string refreshToken, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
     }
 }

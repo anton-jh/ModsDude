@@ -25,11 +25,8 @@ rows if usage changes between requests.
 **A sign-up holds its codes before its email is confirmed.** The invite uses and the trust code are
 redeemed at sign-up. An account whose email is never confirmed keeps them anyway.
 
-**A sign-in dropped by a cancelled user switch stays valid.** The client forgets its refresh token, but the
-server doesn't hear of it, so the token works until it expires.
-
-**Token certificates are replaced by hand.** They expire after two years, and nothing warns before then.
-Replacing them signs every user out.
+**Token certificates are replaced by hand.** The server warns 60 days before they expire, but replacing
+them signs every user out.
 
 **User tags can collide.** `UserTag` is four digits derived from the ID, so two users with the same name
 can, rarely, also share a tag.

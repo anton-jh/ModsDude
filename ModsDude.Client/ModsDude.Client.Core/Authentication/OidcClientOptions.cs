@@ -10,6 +10,7 @@ public sealed record OidcClientOptions(Uri Issuer, string ClientId)
 
     public const string AuthorizePath = "connect/authorize";
     public const string TokenPath = "connect/token";
+    public const string RevokePath = "connect/revoke";
     public const string ChangePasswordPath = "account/password";
     public const string ChangeEmailPath = "account/email";
 }

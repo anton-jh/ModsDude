@@ -4,8 +4,8 @@ using System.Threading.RateLimiting;
 namespace ModsDude.Server.Api.Accounts;
 
 /// <summary>
-/// Limits how often one address may post to the account pages or ask for tokens, on top of the lockout
-/// a single account gets after failed passwords.
+/// Limits how often one address may post to the account pages or ask for or revoke tokens, on top of
+/// the lockout a single account gets after failed passwords.
 /// </summary>
 public static class AccountRateLimits
 {
@@ -29,7 +29,8 @@ public static class AccountRateLimits
             return Fixed($"account:{address}", _accountPostsPerMinute);
         }
 
-        if (context.Request.Path.StartsWithSegments(ConnectEndpoints.TokenPath))
+        if (context.Request.Path.StartsWithSegments(ConnectEndpoints.TokenPath)
+            || context.Request.Path.StartsWithSegments(ConnectEndpoints.RevokePath))
         {
             return Fixed($"token:{address}", _tokenRequestsPerMinute);
         }
