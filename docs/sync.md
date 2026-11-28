@@ -103,9 +103,10 @@ only files ModsDude installed, or that sit at a name the layout is about to use,
    cancel here leaves the game exactly as it was.
 3. Check the game still isn't running.
 4. **Remove**:
-   - A recoverable file still matching what the plan saw is deleted only if the serving store provably
-     holds the bytes. Either the file is that store's blob under a second name, or it is moved into the
-     store after re-hashing.
+   - A recoverable file still matching what the plan saw never goes to the Recycle Bin. It is deleted
+     if it is the serving store's blob under a second name. Otherwise it is re-hashed: deleted if the
+     serving store already holds that hash, moved into the serving store if not. It must be the serving
+     store; a copy in another store doesn't count.
    - Everything else goes to the folder the user chose, otherwise to the Recycle Bin. If the bin can't
      take a file (deletes immediately, too small, a `subst` drive), it goes to the store's quarantine
      folder. If that fails too, the file stays and the item fails.

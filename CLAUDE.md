@@ -129,7 +129,7 @@ A change is done only when all of these hold:
   - compute and validate a full plan before touching disk, refusing up front rather than failing halfway;
   - never leave a half-written file or folder that looks complete (write to a temp location, then move atomically);
   - converge on rerun: running again after a crash, kill or cancel reaches the same end state;
-  - never lose user data: anything ModsDude doesn't own is left alone, and anything ModsDude deletes or replaces in a game's folders goes to the Recycle Bin.
+  - never lose user data: anything ModsDude doesn't own is left alone, and anything ModsDude deletes or replaces in a game's folders goes to the Recycle Bin, unless the serving store is proven to hold its exact bytes (the same file, or verified by hash); then it may be deleted or moved into the store.
 - Handle a caught failure deliberately or rethrow it, and always log it with enough context to diagnose it later. Never catch and silently continue.
 - Trust types and nullable annotations internally. Validate only at boundaries: API input, files, game data, network.
 

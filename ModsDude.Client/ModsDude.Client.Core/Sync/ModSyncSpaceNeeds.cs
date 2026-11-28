@@ -65,8 +65,9 @@ internal sealed class ModSyncSpaceNeeds
     }
 
     /// <summary>
-    /// The removal phase's two routes: kept in the serving store where no store has the bytes, or
-    /// moved aside. Either costs room only where it leaves the mod folder's volume.
+    /// The removal phase's routes: a recoverable file is deleted where the serving store already holds
+    /// its bytes and moved into the serving store otherwise; anything else is moved aside. A move costs
+    /// room only where it leaves the mod folder's volume.
     /// </summary>
     private void AddRemoval(ModSyncPlan plan, ModSyncItem item)
     {
@@ -78,7 +79,7 @@ internal sealed class ModSyncSpaceNeeds
 
         if (item.InstalledIsRecoverable && item.InstalledHash is string hash)
         {
-            if (plan.AllStores.Any(x => x.Contains(hash)) is false && IsOtherVolume(plan, plan.ServingStore.RootPath))
+            if (plan.ServingStore.Contains(hash) is false && IsOtherVolume(plan, plan.ServingStore.RootPath))
             {
                 AddToStore(plan.ServingStore, hash, item.InstalledSize);
             }

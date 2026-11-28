@@ -5,17 +5,6 @@ fixes it.
 
 ## Correctness
 
-**The space check can under-count when an uninstalled file must be moved into the store.**
-`ModSyncSpaceNeeds.AddRemoval` skips the space for a recoverable file whenever *any* store holds its
-hash. But the executor only deletes such a file when it *is* the serving store's blob, and otherwise
-moves it into the serving store. When the serving store is on another disk than the mod folder and the
-only copy is in yet another store, that move needs space the check never counted.
-
-**Some removals bypass the Recycle Bin.** A recoverable file whose bytes are in the serving store is
-deleted directly, or moved into the store (`ModSyncExecutor.RemoveOneAsync`). The bytes are kept and can
-be fetched again, but CLAUDE.md says anything ModsDude deletes from a game folder goes to the Recycle
-Bin. Decide which is right and align the code or the rule.
-
 **Attributes are missing on older mod versions.** Versions registered before the adapter reported
 attributes have none, and nothing backfills them, so attribute search can't find them. This conflicts
 with the rule that changes to stored data ship with a backfill.

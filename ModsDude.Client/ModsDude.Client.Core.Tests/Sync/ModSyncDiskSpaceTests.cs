@@ -147,6 +147,69 @@ public class ModSyncDiskSpaceTests
     }
 
     [Fact]
+    public async Task A_removed_mod_only_another_store_holds_still_needs_room_in_the_serving_store()
+    {
+        using var fixture = new SyncFixture();
+        var hash = await IngestAsync(fixture.OtherStore, _content);
+        var elsewhere = new ContentStore("R:\\", "R:\\ModsDude", long.MaxValue);
+        var plan = await fixture.PlanAsync() with
+        {
+            ServingStore = elsewhere,
+            AllStores = [elsewhere, fixture.OtherStore],
+            Items = [RecoverableRemoval(fixture, hash)]
+        };
+
+        Assert.Equal([new DiskSpaceNeed("R:\\", _size)], ModSyncSpaceNeeds.For([plan]).ByVolume);
+    }
+
+    [Fact]
+    public async Task A_removed_mod_the_serving_store_already_holds_needs_no_room()
+    {
+        using var fixture = new SyncFixture();
+        var hash = await fixture.SeedIntoStoreAsync(_content);
+        var planned = await fixture.PlanAsync();
+        var plan = planned with
+        {
+            Target = planned.Target with { Path = "M:\\Mods" },
+            Items = [RecoverableRemoval(fixture, hash)]
+        };
+
+        Assert.Empty(ModSyncSpaceNeeds.For([plan]).ByVolume);
+    }
+
+    [Fact]
+    public async Task A_mod_both_fetched_and_moved_into_the_serving_store_is_counted_once()
+    {
+        using var fixture = new SyncFixture();
+        var hash = SyncTestContent.HashOf(_content);
+        var elsewhere = new ContentStore("R:\\", "R:\\ModsDude", long.MaxValue);
+        var plan = await fixture.PlanAsync() with
+        {
+            Materialization = new ModMaterialization(MaterializationMethod.Copy, FellBackToCopy: false),
+            ServingStore = elsewhere,
+            AllStores = [elsewhere],
+            HashesToFetch = [hash],
+            Items =
+            [
+                new ModSyncItem
+                {
+                    Action = ModSyncAction.Install,
+                    ModId = ModKey.From("fs25_new"),
+                    DisplayName = "fs25_new",
+                    FileName = "fs25_new.zip",
+                    DesiredHash = hash,
+                    DesiredSize = _size
+                },
+                RecoverableRemoval(fixture, hash)
+            ]
+        };
+
+        Assert.Equal(
+            [new DiskSpaceNeed(VolumeOf(fixture), _size), new DiskSpaceNeed("R:\\", _size)],
+            ModSyncSpaceNeeds.For([plan]).ByVolume);
+    }
+
+    [Fact]
     public async Task A_fetch_that_does_not_fit_is_refused_before_downloading()
     {
         using var fixture = new SyncFixture();
@@ -188,6 +251,27 @@ public class ModSyncDiskSpaceTests
 
     private static ModSyncPlan Hardlinked(ModSyncPlan plan)
         => plan with { Materialization = new ModMaterialization(MaterializationMethod.Hardlink, FellBackToCopy: false) };
+
+    private static ModSyncItem RecoverableRemoval(SyncFixture fixture, string hash)
+        => new()
+        {
+            Action = ModSyncAction.UninstallRecoverable,
+            ModId = ModKey.From("fs25_old"),
+            DisplayName = "fs25_old",
+            InstalledPath = fixture.Folder.Combine("fs25_old.zip"),
+            InstalledHash = hash,
+            InstalledIsRecoverable = true,
+            InstalledSize = _size
+        };
+
+    private static async Task<string> IngestAsync(ContentStore store, string content)
+    {
+        var hash = SyncTestContent.HashOf(content);
+
+        await store.IngestAsync(new MemoryStream(SyncTestContent.Bytes(content)), hash, null, CancellationToken.None);
+
+        return hash;
+    }
 
     /// <summary>The volume the fixture's mod folder and serving store share.</summary>
     private static string VolumeOf(SyncFixture fixture) => FileSystemHelper.NormalizeVolumeRoot(fixture.Folder.Path);
