@@ -31,6 +31,16 @@ Every endpoint declares its authorization:
   user. So do images and ModHub lookups, whose content is public and has no repo in its address.
   Uploading an image also needs the caller to be trusted or a member of some repo.
 
+Paged listings (profile revisions, savegame snapshots and checkouts, mod usage) page by keyset:
+
+- The request takes `cursor` and `limit`. The response carries `NextCursor`, `null` once nothing follows.
+- The cursor is the last row's key as base64url JSON (`PageCursor`). Anything else is refused with
+  `invalid-cursor`.
+- Each query reads one row past the page (`KeysetPage`), so `NextCursor` is exact.
+- A row written between pages is neither repeated nor skipped.
+- EF orders by value-object columns but doesn't compare them, so the keyset predicate is raw SQL
+  (`FromSql`) with the rest of the query composed on top. Mod usage is one raw query.
+
 ### Errors
 
 An expected outcome, such as not found, forbidden, conflict or stale, is a typed result carrying a

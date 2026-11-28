@@ -225,39 +225,46 @@ public static class SavegameExtensions
     }
 
     /// <summary>
-    /// One savegame's claims, newest first, windowed by offset - the other half of the timeline a
-    /// savegame's detail pane renders.
+    /// One savegame's claims, newest first, starting just below <paramref name="before"/> - the other
+    /// half of the timeline a savegame's detail pane renders.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Ordered by <see cref="SavegameCheckout.TakenAt"/> rather than by when a claim ended, because
     /// the open row has no end and would sort either first or last depending on the provider's
-    /// opinion of nulls. Taking is the event a reader is looking for anyway.
+    /// opinion of nulls. Taking is the event a reader is looking for anyway. The id breaks ties
+    /// between claims taken at the same moment, so the keyset never skips or repeats one.
+    /// </para>
+    /// <para>
+    /// The keyset comparison is raw SQL, because the id is a value object and the provider does not
+    /// translate a row comparison on one. Everything else composes on top.
+    /// </para>
     /// </remarks>
-    public static Task<List<SavegameCheckout>> GetHistoryAsync(
+    /// <param name="before">The oldest claim of the previous page, or <c>null</c> for the newest.</param>
+    public static async Task<KeysetPage<SavegameCheckout>> GetHistoryAsync(
         this DbSet<SavegameCheckout> dbSet,
         RepoId repoId, SavegameId savegameId,
-        int skip, int take,
+        (DateTime TakenAt, SavegameCheckoutId Id)? before, int limit,
         CancellationToken cancellationToken)
     {
-        return dbSet
+        var source = before is { } bound
+            ? dbSet.FromSql($"""SELECT * FROM "SavegameCheckouts" WHERE ("TakenAt", "Id") < ({bound.TakenAt}, {bound.Id.Value})""")
+            : dbSet;
+
+        var rows = await source
             .AsNoTracking()
             .Where(x => x.RepoId == repoId && x.SavegameId == savegameId)
             .OrderByDescending(x => x.TakenAt)
-            .Skip(skip)
-            .Take(take)
+            .ThenByDescending(x => x.Id)
+            .Take(limit + 1)
             .ToListAsync(cancellationToken);
-    }
 
-    public static Task<int> CountCheckoutsAsync(
-        this DbSet<SavegameCheckout> dbSet,
-        RepoId repoId, SavegameId savegameId,
-        CancellationToken cancellationToken)
-    {
-        return dbSet.CountAsync(x => x.RepoId == repoId && x.SavegameId == savegameId, cancellationToken);
+        return KeysetPage<SavegameCheckout>.From(rows, limit);
     }
 
     /// <summary>
-    /// One savegame's history without its blobs - newest first, windowed by offset.
+    /// One savegame's history without its blobs, newest first, starting just below
+    /// <paramref name="before"/>.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -266,26 +273,28 @@ public static class SavegameExtensions
     /// a constructor-bound record, so ordering by a member of the projection has nowhere to go.
     /// </para>
     /// <para>
-    /// An offset rather than a keyset, and the same reason again -
-    /// <see cref="SavegameSnapshotNumber"/> is a value object, so ordering by it translates and
-    /// comparing two of them does not. New snapshots arrive at the front, so a page read while
-    /// somebody is checking in can repeat a row.
+    /// The keyset comparison is raw SQL, because <see cref="SavegameSnapshotNumber"/> is a value
+    /// object and the provider translates ordering by one but not <c>&lt;</c>.
     /// </para>
     /// </remarks>
-    public static Task<List<SavegameSnapshotRow>> GetHistoryAsync(
+    /// <param name="before">The oldest snapshot of the previous page, or <c>null</c> for the newest.</param>
+    public static async Task<KeysetPage<SavegameSnapshotRow>> GetHistoryAsync(
         this DbSet<SavegameSnapshot> dbSet,
         RepoId repoId, SavegameId savegameId,
-        int skip, int take,
+        SavegameSnapshotNumber? before, int limit,
         CancellationToken cancellationToken)
     {
-        return dbSet
+        var source = before is SavegameSnapshotNumber bound
+            ? dbSet.FromSql($"""SELECT * FROM "SavegameSnapshots" WHERE "Number" < {bound.Value}""")
+            : dbSet;
+
+        var rows = await source
             // Owned entities cannot be tracked without the owner they hang off, and Details is
             // projected out of a row that deliberately never materializes a snapshot.
             .AsNoTracking()
             .Where(x => x.RepoId == repoId && x.SavegameId == savegameId)
             .OrderByDescending(x => x.Number)
-            .Skip(skip)
-            .Take(take)
+            .Take(limit + 1)
             .Select(x => new SavegameSnapshotRow(
                 x.SavegameId,
                 x.Number,
@@ -305,19 +314,8 @@ public static class SavegameExtensions
                 DeletionReason = x.DeletionReason
             })
             .ToListAsync(cancellationToken);
-    }
 
-    /// <summary>
-    /// How many snapshots the savegame still has. Read rather than inferred from the head, because
-    /// snapshot numbers are <b>not contiguous</b> - pruning leaves the gap where an old snapshot was,
-    /// so a savegame whose head is 40 may hold ten rows.
-    /// </summary>
-    public static Task<int> CountSnapshotsAsync(
-        this DbSet<SavegameSnapshot> dbSet,
-        RepoId repoId, SavegameId savegameId,
-        CancellationToken cancellationToken)
-    {
-        return dbSet.CountAsync(x => x.RepoId == repoId && x.SavegameId == savegameId, cancellationToken);
+        return KeysetPage<SavegameSnapshotRow>.From(rows, limit);
     }
 
     /// <summary>One snapshot's entry, or <c>null</c> where the savegame has no such snapshot.</summary>

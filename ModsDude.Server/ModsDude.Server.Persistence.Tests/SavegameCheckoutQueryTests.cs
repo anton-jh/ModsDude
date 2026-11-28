@@ -63,7 +63,7 @@ public class SavegameCheckoutQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        Assert.Equal(2, await dbContext.SavegameCheckouts.CountCheckoutsAsync(repoId, savegameId, CancellationToken.None));
+        Assert.Equal(2, await dbContext.SavegameCheckouts.CountAsync(x => x.RepoId == repoId && x.SavegameId == savegameId, CancellationToken.None));
     }
 
     /// <summary>
@@ -85,7 +85,7 @@ public class SavegameCheckoutQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        Assert.Equal(5, await dbContext.SavegameCheckouts.CountCheckoutsAsync(repoId, savegameId, CancellationToken.None));
+        Assert.Equal(5, await dbContext.SavegameCheckouts.CountAsync(x => x.RepoId == repoId && x.SavegameId == savegameId, CancellationToken.None));
         Assert.Null(await dbContext.SavegameCheckouts.GetOpenCheckoutAsync(repoId, savegameId, CancellationToken.None));
     }
 
@@ -186,7 +186,7 @@ public class SavegameCheckoutQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var history = await dbContext.SavegameCheckouts.GetHistoryAsync(repoId, savegameId, 0, 50, CancellationToken.None);
+        var history = (await dbContext.SavegameCheckouts.GetHistoryAsync(repoId, savegameId, null, 50, CancellationToken.None)).Items;
         var row = Assert.Single(history);
 
         Assert.Equal(SavegameCheckoutEndReason.Discarded, row.EndedReason);

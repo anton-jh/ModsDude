@@ -4,6 +4,7 @@ using ModsDude.Server.Domain.Profiles;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Users;
 using ModsDude.Server.Persistence.DbContexts;
+using ModsDude.Server.Persistence.Extensions;
 using ModsDude.Server.Persistence.Extensions.EntityExtensions;
 
 namespace ModsDude.Server.Api.Endpoints.Profiles;
@@ -27,15 +28,17 @@ namespace ModsDude.Server.Api.Endpoints.Profiles;
 /// </remarks>
 internal static class ProfileRevisionReads
 {
-    public static async Task<List<ProfileRevisionDto>> GetHistoryAsync(
+    public static async Task<KeysetPage<ProfileRevisionDto>> GetHistoryAsync(
         ApplicationDbContext dbContext,
         RepoId repoId, ProfileId profileId,
-        int skip, int take,
+        RevisionNumber? before, int limit,
         CancellationToken cancellationToken)
     {
-        var rows = await dbContext.ProfileRevisions.GetHistoryAsync(repoId, profileId, skip, take, cancellationToken);
+        var page = await dbContext.ProfileRevisions.GetHistoryAsync(repoId, profileId, before, limit, cancellationToken);
 
-        return await ToDtosAsync(dbContext, repoId, profileId, rows, cancellationToken);
+        return new KeysetPage<ProfileRevisionDto>(
+            await ToDtosAsync(dbContext, repoId, profileId, page.Items, cancellationToken),
+            page.HasMore);
     }
 
     /// <summary>One revision's entry, or <c>null</c> where the profile has no such revision.</summary>

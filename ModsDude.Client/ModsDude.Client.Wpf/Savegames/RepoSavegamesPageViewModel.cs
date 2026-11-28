@@ -67,7 +67,6 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
     private readonly IShellNavigationService _shellNavigation;
     private readonly IModalService _modalService;
     private readonly IErrorReporter _errorReporter;
-    private readonly LatestLoad _timelineLoad;
     private readonly LatestLoad _publishLoad;
     private readonly IBackgroundProblemReporter _problems;
     private readonly IToastService _toasts;
@@ -145,7 +144,14 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
         // Captured once, so that work still in flight after Dispose reads a cancelled token rather
         // than an ObjectDisposedException off the source it came from.
         _lifetime = _pageLifetime.Token;
-        _timelineLoad = new LatestLoad(loading => IsLoadingTimeline = loading, logger, _lifetime);
+        TimelinePages = new OlderPages<SavegameTimeline>(
+            loading => IsLoadingTimeline = loading,
+            timeline => timeline.HasOlder,
+            ShowTimeline,
+            AppendTimeline,
+            exception => _errorReporter.ShowAsync(exception, $"reading the history of '{Selected?.Name}'"),
+            logger,
+            _lifetime);
         _publishLoad = new LatestLoad(_ => { }, logger, _lifetime);
 
         IsMember = repo.MembershipLevel >= RepoMembershipLevel.Member;
@@ -191,6 +197,9 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
     /// <summary>Snapshots and checkouts as one column, newest first.</summary>
     public ObservableCollection<SavegameTimelineEntryViewModel> Timeline { get; }
 
+    /// <summary>The selected savegame's history read so far, and Load older for the rest.</summary>
+    public OlderPages<SavegameTimeline> TimelinePages { get; }
+
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
@@ -220,13 +229,6 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
     /// so one finishing does not re-enable the page while another is still going.
     /// </summary>
     public bool IsWorking => _working > 0;
-
-    /// <summary>
-    /// Set where the listing was windowed. Nothing pages further yet, and saying so beats a history
-    /// that quietly stops.
-    /// </summary>
-    [ObservableProperty]
-    private bool _hasOlder;
 
     [ObservableProperty]
     private bool _isEmpty;
@@ -659,14 +661,15 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
         Timeline.Clear();
         SelectedEntry = null;
 
+        // Another savegame's history: nothing read for the last one carries over, depth included.
+        TimelinePages.Clear();
+
         if (value is null)
         {
-            _timelineLoad.Cancel();
-
             return;
         }
 
-        _ = LoadTimelineAsync(value);
+        _ = ReloadTimelineAsync(value);
     }
 
 
@@ -758,7 +761,7 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
 
         if (selectedHistoryMoved && Selected is SavegameListItemViewModel selected && selected == previous)
         {
-            _ = LoadTimelineAsync(selected);
+            _ = ReloadTimelineAsync(selected);
         }
 
         if (annotate)
@@ -991,28 +994,66 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
     }
 
     /// <summary>
-    /// Snapshots and checkouts, merged and ordered newest first. Two reads rather than one, because the
-    /// server keeps them as two logs on purpose - the checkout rows outlive the blobs, so history can
-    /// still say that a snapshot existed and was pruned.
+    /// The one place a savegame's history is read: snapshots and checkouts, merged and ordered newest
+    /// first. Read again from the top down to the depth already read, so a reload keeps what Load
+    /// older added. Two logs rather than one, because the server keeps them as two on purpose - the
+    /// checkout rows outlive the blobs, so history can still say that a snapshot existed and was pruned.
     /// <para>
     /// A claim becomes up to two rows, at the two moments it actually happened: see the remarks on
     /// <see cref="SavegameTimelineEntryViewModel"/>.
     /// </para>
     /// </summary>
-    private Task LoadTimelineAsync(SavegameListItemViewModel row)
-        => _timelineLoad.RunAsync(
-            async token => (
-                Snapshots: await _savegamesClient.GetSavegameSnapshotsV1Async(_repo.Id, row.Id, null, null, token),
-                Checkouts: await _savegamesClient.GetSavegameCheckoutsV1Async(_repo.Id, row.Id, null, null, token)),
-            history => ShowTimeline(history.Snapshots, history.Checkouts),
-            exception =>
-            {
-                Timeline.Clear();
+    private Task ReloadTimelineAsync(SavegameListItemViewModel row)
+    {
+        var previous = TimelinePages.Window;
 
-                return _errorReporter.ShowAsync(exception, $"reading the history of '{row.Name}'");
-            });
+        return TimelinePages.ReloadAsync(
+            async token => SavegameTimeline.From(
+                await _savegamesClient.GetSavegameSnapshotsV1Async(_repo.Id, row.Id, null, null, token),
+                await _savegamesClient.GetSavegameCheckoutsV1Async(_repo.Id, row.Id, null, null, token)),
+            (timeline, token) => ReadOlderTimelineAsync(row.Id, timeline, token),
+            timeline => previous is not null && timeline.Reaches(previous.Frontier) is false);
+    }
 
-    private void ShowTimeline(GetSavegameSnapshotsResponse snapshots, GetSavegameCheckoutsResponse checkouts)
+    /// <summary>The next older page of whichever logs hold the timeline's frontier up.</summary>
+    private async Task<SavegameTimeline> ReadOlderTimelineAsync(Guid savegameId, SavegameTimeline timeline, CancellationToken token)
+    {
+        var snapshots = timeline.NeedsOlderSnapshots
+            ? await _savegamesClient.GetSavegameSnapshotsV1Async(_repo.Id, savegameId, timeline.SnapshotsCursor, null, token)
+            : null;
+
+        var claims = timeline.NeedsOlderClaims
+            ? await _savegamesClient.GetSavegameCheckoutsV1Async(_repo.Id, savegameId, timeline.ClaimsCursor, null, token)
+            : null;
+
+        return timeline.Append(snapshots, claims);
+    }
+
+    private void ShowTimeline(SavegameTimeline timeline)
+    {
+        Timeline.Clear();
+
+        foreach (var entry in TimelineEntries(timeline))
+        {
+            Timeline.Add(entry);
+        }
+
+        SelectedEntry = Timeline.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Adds what an older page revealed below the rows shown. The timeline only ever reveals rows
+    /// older than everything shown, so the rows shown are the start of the new order.
+    /// </summary>
+    private void AppendTimeline(SavegameTimeline timeline)
+    {
+        foreach (var entry in TimelineEntries(timeline).Skip(Timeline.Count))
+        {
+            Timeline.Add(entry);
+        }
+    }
+
+    private IEnumerable<SavegameTimelineEntryViewModel> TimelineEntries(SavegameTimeline timeline)
     {
         // Newest first, and the rank behind it carries weight rather than tidying: publishing,
         // checking in and taking a save over can each write two rows off one clock reading, so the
@@ -1020,25 +1061,14 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
         // a publish above the claim it opened and made the save look checked out before it existed.
         var now = _time.GetUtcNow();
 
-        var entries = snapshots.Snapshots
-            .Select(x => SavegameTimelineEntryViewModel.ForSnapshot(x, x.Number == snapshots.HeadSnapshot, now))
-            .Concat(checkouts.Checkouts.Select(x => SavegameTimelineEntryViewModel.ForClaimTaken(x, now)))
-            .Concat(SavegameTimelineRules.EndingsToShow(snapshots.Snapshots, checkouts.Checkouts)
-                .Select(x => SavegameTimelineEntryViewModel.ForClaimEnded(x, now)))
+        return timeline.ShownSnapshots
+            .Select(x => SavegameTimelineEntryViewModel.ForSnapshot(x, x.Number == timeline.HeadSnapshot, now))
+            .Concat(timeline.ShownClaims.Select(x => SavegameTimelineEntryViewModel.ForClaimTaken(x, now)))
+            .Concat(timeline.ShownEndings.Select(x => SavegameTimelineEntryViewModel.ForClaimEnded(x, now)))
             .OrderByDescending(x => x.Moment)
             .ThenByDescending(x => x.Rank)
-            .ThenByDescending(x => x.SnapshotNumber);
-
-        Timeline.Clear();
-
-        foreach (var entry in entries)
-        {
-            Timeline.Add(entry);
-        }
-
-        HasOlder = snapshots.HasMore || checkouts.HasMore;
-
-        SelectedEntry = Timeline.FirstOrDefault();
+            .ThenByDescending(x => x.SnapshotNumber)
+            .ToList();
     }
 
 
