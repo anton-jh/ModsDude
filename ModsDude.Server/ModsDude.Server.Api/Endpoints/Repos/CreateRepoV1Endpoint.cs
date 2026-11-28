@@ -35,7 +35,7 @@ public class CreateRepoV1Endpoint : IEndpoint
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        if (RequestChecks.Name(request.Name) is { } invalid)
+        if ((RequestChecks.Name(request.Name) ?? RequestChecks.Adapter(request.AdapterId)) is { } invalid)
         {
             return TypedResults.BadRequest(invalid);
         }

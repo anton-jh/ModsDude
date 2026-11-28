@@ -164,8 +164,9 @@ order is built and stored is described under [Mods](mods.md#version-order).
 
 1. Create `Implementations/<Game>V1/` with a game adapter, base and local settings forms, and the
    capability adapters the game supports.
-2. Choose the adapter ID (`_<game>@1`) and decide what goes in the game identity. Make sure no identity
-   field is `[CanBeModified]`.
+2. Choose the adapter ID (`_<game>@1`) and add it to the server's `KnownAdapters`. A client test fails
+   until the two lists match. Decide what goes in the game identity. Make sure no identity field is
+   `[CanBeModified]`.
 3. Fill in `ProcessNames`.
 4. For mods: targets with permanent keys, archive reading, `Layout`, a version comparer if the default
    doesn't fit, a savegame compatibility policy and attribute definitions. Leave `SupportsHardlinks` off

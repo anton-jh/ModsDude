@@ -63,9 +63,9 @@ A change is done only when all of these hold:
 ## Generated API client
 
 - Never hand-edit `ModsDude.Client/ModsDude.Client.Core/ModsDudeServer/Generated.cs`, even when regeneration reorders unrelated operations.
-- After any server API change:
-  1. `pwsh scripts/openapi.ps1 -Update` rewrites `openapi/v1.json`. It generates the document during a build, so the dev server does not need to be running or stopped.
-  2. `nswag run nswag-config.nswag` in `ModsDude.Client/ModsDude.Client.Core` regenerates `Generated.cs` from the checked-in `v1.json`.
+- After any server API change, run `pwsh scripts/openapi.ps1 -Update`. It rewrites `openapi/v1.json` from a build, so the dev server does not need to be running or stopped, then regenerates `Generated.cs` from it.
+- To regenerate `Generated.cs` alone: `dotnet tool restore`, then `dotnet nswag run nswag-config.nswag` in `ModsDude.Client/ModsDude.Client.Core`. The nswag version is pinned in `.config/dotnet-tools.json`.
+- CI fails when either file is behind.
 
 ## Architecture
 

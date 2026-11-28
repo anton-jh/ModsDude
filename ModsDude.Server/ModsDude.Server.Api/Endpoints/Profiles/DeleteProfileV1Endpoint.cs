@@ -21,11 +21,12 @@ public class DeleteProfileV1Endpoint : IEndpoint
             .RequireRepoLevel(RepoMembershipLevel.Admin);
     }
 
-    
+
     private static async Task<Results<Ok, BadRequest<CustomProblemDetails>>> Delete(
         Guid repoId, Guid profileId,
         ApplicationDbContext dbContext,
         IUnitOfWork unitOfWork,
+        ILogger<DeleteProfileV1Endpoint> logger,
         CancellationToken cancellationToken)
     {
         var profile = await dbContext.Profiles.GetAsync(new RepoId(repoId), new ProfileId(profileId), cancellationToken);
@@ -57,6 +58,20 @@ public class DeleteProfileV1Endpoint : IEndpoint
         try
         {
             await unitOfWork.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            dbContext.ChangeTracker.Clear();
+
+            // Deleted by a concurrent request is the outcome that was asked for.
+            if (await dbContext.Profiles.AnyAsync(x => x.RepoId == profile.RepoId && x.Id == profile.Id, cancellationToken) is false)
+            {
+                return TypedResults.Ok();
+            }
+
+            logger.LogInformation(exception, "Deleting profile {Profile} of repo {Repo} raced another change to it.", profileId, repoId);
+
+            return TypedResults.BadRequest(Problems.ProfileChanged);
         }
         catch (DbUpdateException exception) when (exception.IsForeignKeyViolation())
         {

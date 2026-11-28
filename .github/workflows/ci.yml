@@ -78,11 +78,23 @@ jobs:
           MODSDUDE_TEST_DATABASE: Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=modsdude-tests
         run: dotnet test ModsDude.Server/ModsDude.Server.Persistence.Tests/ModsDude.Server.Persistence.Tests.csproj
 
-      # Fails when the server describes something the checked-in document does not — which is the only
-      # warning anyone gets that ModsDude.Client.Core's Generated.cs is behind the API. The document is
+      # Fails when the server describes something the checked-in document does not. The document is
       # written by the build without starting the API, so this needs no database.
       - name: OpenAPI document is current
         run: pwsh scripts/openapi.ps1
+
+      # Fails when ModsDude.Client.Core's Generated.cs is behind the checked-in document. Regenerated with
+      # the nswag pinned in .config/dotnet-tools.json and compared by git, which normalises line endings
+      # for it (.gitattributes).
+      - name: Generated client is current
+        run: |
+          dotnet tool restore
+          cd ModsDude.Client/ModsDude.Client.Core
+          dotnet nswag run nswag-config.nswag
+          if ! git diff --exit-code -- ModsDudeServer/Generated.cs; then
+            echo "::error file=ModsDude.Client/ModsDude.Client.Core/ModsDudeServer/Generated.cs::Generated.cs does not match openapi/v1.json. Run 'pwsh scripts/openapi.ps1 -Update' and commit the result."
+            exit 1
+          fi
 
   client:
     name: Client

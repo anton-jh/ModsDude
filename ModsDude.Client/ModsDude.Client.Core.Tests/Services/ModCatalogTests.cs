@@ -39,7 +39,7 @@ public sealed class ModCatalogTests : IDisposable
                     AdapterConfiguration = "{}"
                 }
             },
-            new GameAdapterIndex([new FakeMultiTargetGameAdapter()]),
+            new FakeMultiTargetGameAdapter().WithBaseSettings("{}"),
             new FakeRepoStore(),
             games);
 

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
 using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
@@ -46,6 +47,7 @@ public class DeleteSavegameV1Endpoint : IEndpoint
         Guid repoId, Guid savegameId,
         ApplicationDbContext dbContext,
         IUnitOfWork unitOfWork,
+        ILogger<DeleteSavegameV1Endpoint> logger,
         CancellationToken cancellationToken)
     {
         var savegame = await dbContext.Savegames.GetAsync(new RepoId(repoId), new SavegameId(savegameId), cancellationToken);
@@ -66,7 +68,24 @@ public class DeleteSavegameV1Endpoint : IEndpoint
         // that a savegame cannot be left half-deleted by a request that stopped between two loops.
         dbContext.Savegames.Remove(savegame);
 
-        await unitOfWork.CommitAsync(cancellationToken);
+        try
+        {
+            await unitOfWork.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            dbContext.ChangeTracker.Clear();
+
+            // Deleted by a concurrent request is the outcome that was asked for.
+            if (await dbContext.Savegames.AnyAsync(x => x.RepoId == savegame.RepoId && x.Id == savegame.Id, cancellationToken) is false)
+            {
+                return TypedResults.Ok();
+            }
+
+            logger.LogInformation(exception, "Deleting savegame {Savegame} of repo {Repo} raced another change to it.", savegameId, repoId);
+
+            return TypedResults.BadRequest(Problems.SavegameChanged);
+        }
 
         return TypedResults.Ok();
     }

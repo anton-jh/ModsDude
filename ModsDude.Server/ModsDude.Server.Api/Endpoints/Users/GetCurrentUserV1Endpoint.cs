@@ -13,8 +13,7 @@ namespace ModsDude.Server.Api.Endpoints.Users;
 /// <remarks>
 /// The display name and picture are the user's own choice. The tag is derived from the subject id, and
 /// it is what tells this user apart from the other person of the same name they may one day stand next
-/// to in a member list. Nothing else reaches it for the caller themselves - <see cref="GetUsersV1Endpoint"/>
-/// deliberately returns everyone <i>except</i> them.
+/// to in a member list.
 /// <para>
 /// It also carries <c>IsTrusted</c>, which no other route exposes: it is the caller's own
 /// permission to create repos, and a client that cannot read it can only offer the option and let

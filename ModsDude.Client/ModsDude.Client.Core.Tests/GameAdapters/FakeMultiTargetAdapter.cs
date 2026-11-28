@@ -24,7 +24,13 @@ internal class FakeMultiTargetGameAdapter : IGameAdapter
 
     public DynamicForm GetBaseSettingsTemplate() => new EmptyAdapterSettings();
 
-    public IBaseGameAdapter WithBaseSettings(string serializedBaseSettings) => new FakeMultiTargetBaseGameAdapter();
+    /// <summary>Reads nothing from the settings, but refuses what isn't JSON, as a real adapter does.</summary>
+    public IBaseGameAdapter WithBaseSettings(string serializedBaseSettings)
+    {
+        using var _ = JsonDocument.Parse(serializedBaseSettings);
+
+        return new FakeMultiTargetBaseGameAdapter();
+    }
 
     public IBaseGameAdapter WithBaseSettings(DynamicForm baseSettings) => new FakeMultiTargetBaseGameAdapter();
 

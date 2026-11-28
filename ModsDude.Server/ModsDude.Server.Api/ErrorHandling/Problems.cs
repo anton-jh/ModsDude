@@ -515,6 +515,13 @@ public static class Problems
         Detail = $"'{game}' is not one of the ModHub games this server keeps track of."
     };
 
+    public static CustomProblemDetails UnknownAdapter(string? adapterId) => new()
+    {
+        Type = ProblemType.UnknownAdapter,
+        Title = "Unknown game adapter",
+        Detail = $"'{adapterId}' is not a game adapter this server knows."
+    };
+
     public static CustomProblemDetails InvalidCursor(string cursor) => new()
     {
         Type = ProblemType.InvalidCursor,
@@ -574,6 +581,13 @@ public static class Problems
         Type = ProblemType.InviteRedemptionConflict,
         Title = "The invite changed while you were joining",
         Detail = "Somebody else used or revoked this invite at the same moment. Try again."
+    };
+
+    public static CustomProblemDetails InviteChanged => new()
+    {
+        Type = ProblemType.InviteChanged,
+        Title = "Invite changed",
+        Detail = "Somebody else changed the invite at the same moment. Reload it and try again."
     };
 
     public static CustomProblemDetails InviteCannotGrantAdmin => new()
@@ -783,6 +797,10 @@ public static class Problems
         [JsonStringEnumMemberName(_typeBaseUri + "invite-redemption-conflict")]
         InviteRedemptionConflict,
 
+        [EnumMember(Value = _typeBaseUri + "invite-changed")]
+        [JsonStringEnumMemberName(_typeBaseUri + "invite-changed")]
+        InviteChanged,
+
         [EnumMember(Value = _typeBaseUri + "invalid-invite-limits")]
         [JsonStringEnumMemberName(_typeBaseUri + "invalid-invite-limits")]
         InvalidInviteLimits,
@@ -898,6 +916,10 @@ public static class Problems
         [EnumMember(Value = _typeBaseUri + "invalid-game-key")]
         [JsonStringEnumMemberName(_typeBaseUri + "invalid-game-key")]
         InvalidGameKey,
+
+        [EnumMember(Value = _typeBaseUri + "unknown-adapter")]
+        [JsonStringEnumMemberName(_typeBaseUri + "unknown-adapter")]
+        UnknownAdapter,
 
         [EnumMember(Value = _typeBaseUri + "invalid-request")]
         [JsonStringEnumMemberName(_typeBaseUri + "invalid-request")]

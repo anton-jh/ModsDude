@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
 using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Authorization;
@@ -45,6 +46,7 @@ public class RevokeInviteV1Endpoint : IEndpoint
         ApplicationDbContext dbContext,
         ITimeService timeService,
         IUnitOfWork unitOfWork,
+        ILogger<RevokeInviteV1Endpoint> logger,
         CancellationToken cancellationToken)
     {
         var invite = await dbContext.RepoInvites.GetAsync(new RepoInviteId(inviteId), cancellationToken);
@@ -70,6 +72,12 @@ public class RevokeInviteV1Endpoint : IEndpoint
             }
         }
 
+        // Off the list already, which is all either gesture leaves behind: a repeat changes nothing.
+        if (invite.DismissedAt is not null)
+        {
+            return TypedResults.Ok();
+        }
+
         var now = timeService.Now();
 
         // Asked of the invite rather than of the caller: a code that ran out between the list being
@@ -84,7 +92,16 @@ public class RevokeInviteV1Endpoint : IEndpoint
             invite.Dismiss(now);
         }
 
-        await unitOfWork.CommitAsync(cancellationToken);
+        try
+        {
+            await unitOfWork.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            logger.LogInformation(exception, "Revoking invite {Invite} of repo {Repo} raced another change to it.", inviteId, repoId);
+
+            return TypedResults.BadRequest(Problems.InviteChanged);
+        }
 
         return TypedResults.Ok();
     }

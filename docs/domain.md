@@ -31,8 +31,10 @@ A user also has two flags that an operator controls:
 
 ### Repos and membership
 
-A repo has a name, a game adapter ID and the adapter's base settings (`AdapterData`), which the server
-stores but never reads. Repo names are not unique either.
+A repo has a name, a game adapter ID and the adapter's base settings (`AdapterData`). The adapter ID must
+be in `KnownAdapters`, the IDs of the client's adapters; creating a repo with any other answers
+`UnknownAdapter`. The server stores the base settings but never reads them. Repo names are not unique
+either.
 
 Members have one of three levels:
 
@@ -56,7 +58,7 @@ create invites, on the admin pages.
   at least at the level the code grants. Kicking, demoting or leaving pauses the inviter's codes
   without touching them.
 - Only the code's creator can read it, and only while they are at least a Member. The creator or an
-  admin can revoke it.
+  admin can revoke it. Revoking an invite that is already off the list changes nothing.
 - Codes use Crockford base32 and are entered through the request body, never the URL.
 
 ### Mod versions
@@ -182,12 +184,15 @@ problem that the client turns into "this changed, reload":
 | Entity | Tokens | Problem |
 | --- | --- | --- |
 | Repo | `Version`, `MembersVersion` | `RepoChanged` |
-| Profile | `Version`, `IgnoredVersion` | `ProfileChanged` |
+| Profile | `Version`, `IgnoredVersion` (including delete) | `ProfileChanged` |
 | Profile revisions | The head revision number | `ProfileRevisionStale` |
-| Savegame | `Version` (rename, archive, restore) | `SavegameChanged` |
+| Savegame | `Version` (rename, archive, restore, delete) | `SavegameChanged` |
 | Savegame snapshots | The head snapshot (check-in, restore) | `SavegameSnapshotStale` |
 | Savegame check-out | The expected head and the open claim | `SavegameHeadMoved`, `SavegameClaimChanged`, `SavegameCheckoutConflict` |
-| Invites, trust codes | `Version` | `InviteRedemptionConflict`, `TrustCodeRedemptionConflict` |
+| Invites, trust codes | `Version` | `InviteRedemptionConflict`, `InviteChanged`, `TrustCodeRedemptionConflict` |
+
+Deleting a savegame or profile that a concurrent request has already deleted answers Ok, since that is
+the outcome asked for.
 
 ## Decisions
 
@@ -224,6 +229,10 @@ would mean diffing two-thousand-mod snapshots for every history row.
 
 **No navigation from a profile or savegame to its history.** Histories run to hundreds of thousands of
 rows, and every load of the parent would drag them in. Histories are queried through their own sets.
+
+**Owned collections load with their owner.** `ProfileRevision.Pins` and a `ModVersion`'s attributes and
+images are owned, so loading the owner loads all of them. A query that needs only the owner projects to
+the columns it reads instead of loading entities.
 
 **Anything history names can't be deleted.** Pinned versions and played profiles are protected by
 `Restrict` foreign keys, so every revision and snapshot stays reproducible. Retention frees them once

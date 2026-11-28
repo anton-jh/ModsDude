@@ -20,11 +20,11 @@ public class Repo
 
     public Repo(
         RepoMembershipDto repoMembershipDto,
-        IGameAdapterIndex gameAdapterIndex,
+        IBaseGameAdapter adapter,
         IRepoStore repoStore,
         IGameRepository gameRepository)
     {
-        Adapter = gameAdapterIndex.GetById(GameAdapterId.Parse(repoMembershipDto.Repo.AdapterId)).WithBaseSettings(repoMembershipDto.Repo.AdapterConfiguration);
+        Adapter = adapter;
         _repoStore = repoStore;
         _gameRepository = gameRepository;
         Id = repoMembershipDto.Repo.Id;
@@ -65,7 +65,7 @@ public class Repo
     /// The base settings as the server last sent them. <see cref="Adapter"/> holds them parsed; this
     /// is kept beside it so a read that changed nothing does not rebuild the adapter.
     /// </summary>
-    private string AdapterConfiguration { get; set; }
+    internal string AdapterConfiguration { get; private set; }
 
 
     public Task Update(string name, DynamicForm baseSettings, CancellationToken cancellationToken)
