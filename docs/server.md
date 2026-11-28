@@ -170,7 +170,8 @@ A label storage refuses anyway is left out, and the blob is claimed without it.
 
 Hangfire stores its state in the application database, in its own `hangfire` schema outside the EF
 migrations. The storage maintenance and retention decisions live in pure, tested code; their Hangfire
-classes only fetch and carry out. The ModHub crawl's sweep, poll and refresh logic still lives in its Hangfire class.
+classes only fetch and carry out. The ModHub crawl lives in `ModHubCrawler`, tested against a fake ModHub site;
+its Hangfire class only reads the options.
 
 | Job | When | Does |
 | --- | --- | --- |
@@ -287,7 +288,8 @@ and only adapter code talks to it.
   ModHub get deleted.
 - It waits a second between requests.
 - It stops at a listing page it doesn't recognise, or at the fifth unreadable mod page in a row.
-- A run is skipped while another is still processing.
+- A run holds a PostgreSQL advisory lock. A run that finds it taken does nothing.
+- A sweep saves its next page after each one, so a run that stops partway resumes there.
 
 Clients look mods up through `LookUpModHubMods`. Downloads come from ModHub directly, not through the
 server.

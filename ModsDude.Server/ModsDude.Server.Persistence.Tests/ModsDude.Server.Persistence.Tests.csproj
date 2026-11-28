@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\ModsDude.Server.ModHub\ModsDude.Server.ModHub.csproj" />
     <ProjectReference Include="..\ModsDude.Server.Persistence\ModsDude.Server.Persistence.csproj" />
   </ItemGroup>
 

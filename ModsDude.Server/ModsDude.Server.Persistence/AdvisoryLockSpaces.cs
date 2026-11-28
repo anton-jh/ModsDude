@@ -14,4 +14,7 @@ public static class AdvisoryLockSpaces
 
     /// <summary>One lock per blob, at the <c>hashtext</c> of its container and name.</summary>
     public const int Blob = 3;
+
+    /// <summary>The one ModHub crawl run lock, at second key 0.</summary>
+    public const int ModHubCrawl = 4;
 }

@@ -13,10 +13,6 @@ with the rule that changes to stored data ship with a backfill.
 not the generated client against the document. A forgotten `nswag run` only shows up as a runtime
 mismatch.
 
-**The ModHub crawl's logic lives in its Hangfire class.** The sweep, poll and refresh steps are in
-`ModHubCrawlJob` itself, not in testable code beside it, which CLAUDE.md requires of background jobs.
-Only `ModHubListingChanges` has been pulled out.
-
 **Revoking an invite doesn't handle a concurrent change.** `RevokeInviteV1Endpoint` doesn't catch
 `DbUpdateConcurrencyException`, so a revoke racing another change to the same invite answers 500 instead
 of a typed problem.
