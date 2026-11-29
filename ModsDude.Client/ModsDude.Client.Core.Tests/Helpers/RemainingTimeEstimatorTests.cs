@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using ModsDude.Client.Core.Helpers;
 
 namespace ModsDude.Client.Core.Tests.Helpers;
@@ -8,7 +9,7 @@ namespace ModsDude.Client.Core.Tests.Helpers;
 /// </summary>
 public class RemainingTimeEstimatorTests
 {
-    private readonly TestClock _clock = new();
+    private readonly FakeTimeProvider _clock = new();
     private readonly RemainingTimeEstimator _estimator;
 
     public RemainingTimeEstimatorTests()
@@ -133,17 +134,5 @@ public class RemainingTimeEstimatorTests
             _clock.Advance(TimeSpan.FromSeconds(1));
             _estimator.Observe(stage, i * perSecond, total);
         }
-    }
-
-
-    private sealed class TestClock : TimeProvider
-    {
-        private long _ticks;
-
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-
-        public override long GetTimestamp() => _ticks;
-
-        public void Advance(TimeSpan by) => _ticks += by.Ticks;
     }
 }

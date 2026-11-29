@@ -49,7 +49,7 @@
                     <div class="row-details">
                         <dl class="facts">
                             <div><dt>Created</dt><dd>@AdminFormat.Time(user.Created)</dd></div>
-                            @if (user.BlockedAt is DateTime blockedAt)
+                            @if (user.BlockedAt is DateTimeOffset blockedAt)
                             {
                                 <div><dt>Blocked</dt><dd>@AdminFormat.Time(blockedAt)</dd></div>
                             }

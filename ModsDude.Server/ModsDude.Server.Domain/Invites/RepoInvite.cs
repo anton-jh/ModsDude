@@ -38,8 +38,8 @@ public class RepoInvite
         RepoInviteRequestId requestId,
         RepoMembershipLevel grantedLevel,
         UserId? createdBy,
-        DateTime created,
-        DateTime expiresAt,
+        DateTimeOffset created,
+        DateTimeOffset expiresAt,
         int? maximumUses)
     {
         if (!Enum.IsDefined(grantedLevel))
@@ -81,9 +81,9 @@ public class RepoInvite
     public RepoMembershipLevel GrantedLevel { get; private set; }
     /// <summary>Null where an operator created it on the admin pages.</summary>
     public UserId? CreatedBy { get; private set; }
-    public DateTime Created { get; private set; }
+    public DateTimeOffset Created { get; private set; }
 
-    public DateTime ExpiresAt { get; private set; }
+    public DateTimeOffset ExpiresAt { get; private set; }
 
     /// <summary>Null where the invite was created without a use limit.</summary>
     public int? MaximumUses { get; private set; }
@@ -117,7 +117,7 @@ public class RepoInvite
     /// dismiss one, and the list is the same list for everybody.
     /// </para>
     /// </remarks>
-    public DateTime? DismissedAt { get; private set; }
+    public DateTimeOffset? DismissedAt { get; private set; }
 
 
     /// <param name="inviterLevel">
@@ -128,7 +128,7 @@ public class RepoInvite
     /// The invite's own limits are reported ahead of its inviter's access: they are final, and the
     /// access can come back.
     /// </remarks>
-    public InviteStatus GetStatus(DateTime now, RepoMembershipLevel? inviterLevel)
+    public InviteStatus GetStatus(DateTimeOffset now, RepoMembershipLevel? inviterLevel)
     {
         var own = GetOwnStatus(now);
 
@@ -142,7 +142,7 @@ public class RepoInvite
     /// reported ahead of the other two because it is the one somebody chose, and the one they will
     /// look for after choosing it.
     /// </summary>
-    public InviteStatus GetOwnStatus(DateTime now)
+    public InviteStatus GetOwnStatus(DateTimeOffset now)
     {
         if (IsRevoked)
         {
@@ -163,7 +163,7 @@ public class RepoInvite
     }
 
     /// <param name="inviterLevel">See <see cref="GetStatus"/>.</param>
-    public void Redeem(DateTime now, RepoMembershipLevel? inviterLevel)
+    public void Redeem(DateTimeOffset now, RepoMembershipLevel? inviterLevel)
     {
         if (GetStatus(now, inviterLevel) is var status and not InviteStatus.Active)
         {
@@ -175,11 +175,26 @@ public class RepoInvite
     }
 
     /// <summary>
+    /// Gives back a use whose join was undone. Changes nothing else, so an expired or revoked invite
+    /// stays that way.
+    /// </summary>
+    public void Release()
+    {
+        if (Uses <= 0)
+        {
+            throw new DomainValidationException($"Invite '{Id.Value}' has no use to give back.");
+        }
+
+        Uses--;
+        Version++;
+    }
+
+    /// <summary>
     /// Irreversible on purpose. An invite is a secret that has been out in the world, and one that
     /// could be switched back on would be a secret nobody could ever finish retiring. Takes it off
     /// the list at the same time - see <see cref="DismissedAt"/>.
     /// </summary>
-    public void Revoke(DateTime now)
+    public void Revoke(DateTimeOffset now)
     {
         IsRevoked = true;
 
@@ -199,7 +214,7 @@ public class RepoInvite
     /// state this must never be able to produce, which is why it is checked here and not only at the
     /// endpoint.
     /// </remarks>
-    public void Dismiss(DateTime now)
+    public void Dismiss(DateTimeOffset now)
     {
         if (GetOwnStatus(now) is InviteStatus.Active)
         {

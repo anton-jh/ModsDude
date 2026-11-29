@@ -20,7 +20,7 @@ public static class UserExtensions
     }
 
     /// <summary>
-    /// How the named users are drawn, for a list that has ids and needs names and pictures - a profile's
+    /// How the named users are drawn, for a list that has ids and needs names, tags and pictures - a profile's
     /// history, where a page of revisions has a handful of distinct authors between them.
     /// </summary>
     /// <remarks>
@@ -40,9 +40,9 @@ public static class UserExtensions
 
         var rows = await dbSet
             .Where(x => userIds.Contains(x.Id))
-            .Select(x => new { x.Id, x.DisplayName, x.AvatarHash })
+            .Select(x => new { x.Id, x.DisplayName, x.Tag, x.AvatarHash })
             .ToListAsync(cancellationToken);
 
-        return rows.ToDictionary(x => x.Id, x => new UserNameplate(x.DisplayName, x.AvatarHash));
+        return rows.ToDictionary(x => x.Id, x => new UserNameplate(x.DisplayName, x.Tag, x.AvatarHash));
     }
 }

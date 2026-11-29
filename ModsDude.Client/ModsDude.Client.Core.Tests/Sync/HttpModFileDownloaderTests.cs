@@ -265,9 +265,9 @@ public class HttpModFileDownloaderTests
         using var download = await Open(storage, options, new SynchronousProgress(reported.Enqueue));
 
         // Nothing read yet, and still the bar moves: the window is filling behind the reader.
-        var deadline = DateTime.UtcNow.AddSeconds(5);
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
 
-        while (reported.IsEmpty && DateTime.UtcNow < deadline)
+        while (reported.IsEmpty && DateTimeOffset.UtcNow < deadline)
         {
             await Task.Delay(10);
         }

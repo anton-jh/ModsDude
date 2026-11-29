@@ -253,6 +253,59 @@ public class FarmingSimulatorModAttributesTests : IDisposable
     }
 
     [Fact]
+    public async Task Reading_attributes_alone_ignores_the_file_name_and_matches_the_scan()
+    {
+        WriteMod("FS25_Pack", storeItems: [("a.xml", Vehicle("tractorsM", "FENDT"))]);
+
+        var adapter = new FarmingSimulatorBaseModAdapter(FarmingSimulatorGameVersion.Fs25);
+        var scanned = await ScanOne();
+        var hashNamed = Path.Combine(_folder, new string('a', 64));
+        File.Move(Path.Combine(_folder, "FS25_Pack.zip"), hashNamed);
+
+        var read = await adapter.ReadAttributesAsync(hashNamed, CancellationToken.None);
+
+        Assert.Equal(scanned.Attributes, read);
+    }
+
+    [Fact]
+    public async Task Reading_attributes_of_a_zip_without_a_modDesc_gives_null()
+    {
+        var path = Path.Combine(_folder, "not-a-mod");
+
+        using (var archive = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            archive.CreateEntry("readme.txt");
+        }
+
+        Assert.Null(await new FarmingSimulatorBaseModAdapter(FarmingSimulatorGameVersion.Fs25).ReadAttributesAsync(path, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Reading_attributes_of_a_file_that_is_not_a_zip_throws()
+    {
+        var path = Path.Combine(_folder, "corrupt");
+        File.WriteAllText(path, "not a zip");
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => new FarmingSimulatorBaseModAdapter(FarmingSimulatorGameVersion.Fs25).ReadAttributesAsync(path, CancellationToken.None));
+    }
+
+    /// <summary>A version keeps only the first few dozen attributes, and a map lists more brands than that.</summary>
+    [Fact]
+    public async Task Kind_and_multiplayer_come_first_so_a_capped_set_keeps_them()
+    {
+        WriteMod("FS25_BigMap",
+            storeItems: [.. Enumerable.Range(0, 40).Select(x => ($"items/{x}.xml", Placeable("sheds", $"BRAND{x}")))],
+            descBody: "<maps><map id=\"m\"/></maps>");
+
+        var mod = await ScanOne();
+
+        Assert.Equal(ModAttributeLimits.MaximumAttributes, mod.Attributes.Count);
+        Assert.Equal(new ModAttribute("kind", "map"), mod.Attributes[0]);
+        Assert.Equal(new ModAttribute("kind", "placeable"), mod.Attributes[1]);
+        Assert.Equal(new ModAttribute("multiplayer", "yes"), mod.Attributes[2]);
+    }
+
+    [Fact]
     public void Category_and_multiplayer_have_short_aliases()
     {
         var attributes = new FarmingSimulatorBaseModAdapter(FarmingSimulatorGameVersion.Fs25).Attributes;

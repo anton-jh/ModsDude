@@ -188,6 +188,37 @@ public class BeamNgModArchiveTests : IDisposable
     }
 
     [Fact]
+    public async Task Reading_attributes_alone_ignores_the_file_name()
+    {
+        var hashNamed = new string('b', 64);
+        WriteZip(hashNamed, new()
+        {
+            ["vehicles/a/a.jbeam"] = "{}",
+            ["ui/modules/b.js"] = ""
+        });
+
+        var read = await new BeamNgBaseModAdapter().ReadAttributesAsync(_folder.Combine(hashNamed), CancellationToken.None);
+
+        Assert.Equal([new ModAttribute("type", "vehicle"), new ModAttribute("type", "ui")], read);
+    }
+
+    [Fact]
+    public async Task Reading_attributes_of_a_zip_holding_no_game_content_gives_null()
+    {
+        WriteZip("photos", new() { ["holiday/beach.jpg"] = "sand" });
+
+        Assert.Null(await new BeamNgBaseModAdapter().ReadAttributesAsync(_folder.Combine("photos"), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Reading_attributes_of_a_file_that_is_not_a_zip_throws()
+    {
+        File.WriteAllText(_folder.Combine("corrupt"), "not a zip");
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => new BeamNgBaseModAdapter().ReadAttributesAsync(_folder.Combine("corrupt"), CancellationToken.None));
+    }
+
+    [Fact]
     public void A_mod_named_like_a_second_download_is_a_likely_copy()
     {
         var adapter = new BeamNgBaseModAdapter();

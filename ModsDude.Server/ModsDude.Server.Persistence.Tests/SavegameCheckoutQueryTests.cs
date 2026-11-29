@@ -21,7 +21,7 @@ namespace ModsDude.Server.Persistence.Tests;
 [Collection(nameof(DatabaseCollection))]
 public class SavegameCheckoutQueryTests(DatabaseFixture fixture)
 {
-    private static readonly DateTime _takenAt = new(2026, 3, 1, 18, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _takenAt = new(2026, 3, 1, 18, 0, 0, TimeSpan.Zero);
     private static readonly UserId _author = new("author");
     private static readonly UserId _otherHolder = new("other-holder");
 
@@ -63,7 +63,7 @@ public class SavegameCheckoutQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        Assert.Equal(2, await dbContext.SavegameCheckouts.CountCheckoutsAsync(repoId, savegameId, CancellationToken.None));
+        Assert.Equal(2, await dbContext.SavegameCheckouts.CountAsync(x => x.RepoId == repoId && x.SavegameId == savegameId, CancellationToken.None));
     }
 
     /// <summary>
@@ -85,7 +85,7 @@ public class SavegameCheckoutQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        Assert.Equal(5, await dbContext.SavegameCheckouts.CountCheckoutsAsync(repoId, savegameId, CancellationToken.None));
+        Assert.Equal(5, await dbContext.SavegameCheckouts.CountAsync(x => x.RepoId == repoId && x.SavegameId == savegameId, CancellationToken.None));
         Assert.Null(await dbContext.SavegameCheckouts.GetOpenCheckoutAsync(repoId, savegameId, CancellationToken.None));
     }
 
@@ -186,7 +186,7 @@ public class SavegameCheckoutQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var history = await dbContext.SavegameCheckouts.GetHistoryAsync(repoId, savegameId, 0, 50, CancellationToken.None);
+        var history = (await dbContext.SavegameCheckouts.GetHistoryAsync(repoId, savegameId, null, 50, CancellationToken.None)).Items;
         var row = Assert.Single(history);
 
         Assert.Equal(SavegameCheckoutEndReason.Discarded, row.EndedReason);
@@ -234,14 +234,14 @@ public class SavegameCheckoutQueryTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
-        var user = new User(userId, new DisplayName(userId.Value), DateTime.UtcNow);
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
+        var user = new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow);
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
 
-        var profile = new Profile(repo.Id, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
-        var revision = profile.CreateRevision([], [], _author, DateTime.UtcNow, origin: ProfileRevisionOrigin.Created);
+        var profile = new Profile(repo.Id, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var revision = profile.CreateRevision([], [], _author, DateTimeOffset.UtcNow, origin: ProfileRevisionOrigin.Created);
 
         dbContext.Users.Add(user);
         dbContext.Repos.Add(repo);
@@ -257,7 +257,7 @@ public class SavegameCheckoutQueryTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var savegame = new Savegame(repoId, new SavegameName($"save-{Guid.NewGuid()}"), profileId, DateTime.UtcNow);
+        var savegame = new Savegame(repoId, new SavegameName($"save-{Guid.NewGuid()}"), profileId, DateTimeOffset.UtcNow);
 
         dbContext.Savegames.Add(savegame);
 
@@ -266,7 +266,7 @@ public class SavegameCheckoutQueryTests(DatabaseFixture fixture)
         return savegame.Id;
     }
 
-    private async Task<SavegameCheckoutId> GivenAnOpenCheckout(RepoId repoId, SavegameId savegameId, UserId userId, DateTime takenAt)
+    private async Task<SavegameCheckoutId> GivenAnOpenCheckout(RepoId repoId, SavegameId savegameId, UserId userId, DateTimeOffset takenAt)
     {
         using var dbContext = fixture.CreateDbContext();
 
@@ -279,7 +279,7 @@ public class SavegameCheckoutQueryTests(DatabaseFixture fixture)
         return checkout.Id;
     }
 
-    private async Task GivenTheCheckoutEnds(SavegameCheckoutId checkoutId, DateTime endedAt, SavegameCheckoutEndReason reason)
+    private async Task GivenTheCheckoutEnds(SavegameCheckoutId checkoutId, DateTimeOffset endedAt, SavegameCheckoutEndReason reason)
     {
         using var dbContext = fixture.CreateDbContext();
 

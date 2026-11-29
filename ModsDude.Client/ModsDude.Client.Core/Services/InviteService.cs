@@ -37,7 +37,7 @@ public class InviteService(
         Guid requestId,
         RepoMembershipLevel level,
         int? maximumUses,
-        DateTime expiresAt,
+        DateTimeOffset expiresAt,
         CancellationToken cancellationToken)
     {
         var request = new CreateInviteRequest()
@@ -77,6 +77,14 @@ public class InviteService(
         catch (ApiException<CustomProblemDetails> ex) when (ex.Result.Type == ProblemType.InsufficientRepoAccess)
         {
             throw new UserFriendlyException("You cannot manage this repo's invites", ex.Result.Detail, ex);
+        }
+        catch (ApiException<CustomProblemDetails> ex) when (ex.Result.Type == ProblemType.InviteChanged)
+        {
+            throw new UserFriendlyException("The invite changed", ex.Result.Detail, ex) { Hint = "Reload and try again." };
+        }
+        catch (ApiException<CustomProblemDetails> ex) when (ex.Result.Type == ProblemType.NotFound)
+        {
+            throw new UserFriendlyException("No such invite", ex.Result.Detail, ex);
         }
     }
 

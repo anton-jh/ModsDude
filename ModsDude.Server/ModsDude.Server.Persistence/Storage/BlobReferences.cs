@@ -156,7 +156,7 @@ public static class BlobReferences
                     repos[x.RepoId].Game,
                     null,
                     null,
-                    x.Created.UtcDateTime,
+                    x.Created,
                     x.ModId,
                     x.Id,
                     x.DisplayName,

@@ -22,7 +22,7 @@ public class SavegameSnapshotRequest
         SavegameId savegameId,
         UserId userId,
         SavegameSnapshotRequestId requestId,
-        DateTime at,
+        DateTimeOffset at,
         SavegameSnapshotNumber answeredWith,
         bool callerHoldsClaim,
         SavegameCheckoutId? takenFrom)
@@ -39,7 +39,7 @@ public class SavegameSnapshotRequest
     public UserId UserId { get; private set; }
 
     public SavegameSnapshotRequestId RequestId { get; private set; }
-    public DateTime At { get; private set; }
+    public DateTimeOffset At { get; private set; }
 
     /// <summary>The snapshot the request was answered with: the one it minted, or the head where nothing changed.</summary>
     public SavegameSnapshotNumber AnsweredWith { get; private set; }
@@ -55,7 +55,7 @@ public class SavegameSnapshotRequest
     /// <summary>Records a newer request by the same person, which is the only one they can still repeat.</summary>
     public void Replace(
         SavegameSnapshotRequestId requestId,
-        DateTime at,
+        DateTimeOffset at,
         SavegameSnapshotNumber answeredWith,
         bool callerHoldsClaim,
         SavegameCheckoutId? takenFrom)

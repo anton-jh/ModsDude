@@ -690,11 +690,11 @@ public class DriftMonitorTests
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(10);
 
         while (condition() is false)
         {
-            Assert.True(DateTime.UtcNow < deadline, "timed out waiting");
+            Assert.True(DateTimeOffset.UtcNow < deadline, "timed out waiting");
 
             await Task.Delay(10);
         }
@@ -884,7 +884,7 @@ public class DriftMonitorTests
         public TempDirectory SecondFolder { get; } = new("monitor-second-mods");
         public SyncManifestStore Manifests { get; }
         public DriftService Drift { get; }
-        public TestTimeProvider Time { get; } = new();
+        public CountingTimeProvider Time { get; } = new();
 
         /// <summary>Null unless this fixture was built with one - see the constructor.</summary>
         public ContentStore? Store { get; }

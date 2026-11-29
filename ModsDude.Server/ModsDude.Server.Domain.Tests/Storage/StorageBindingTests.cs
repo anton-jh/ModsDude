@@ -173,7 +173,7 @@ public class StorageBindingTests
 
     private static StorageBinding Binding()
     {
-        return StorageBinding.Create(_ours, DateTime.UnixEpoch, "account");
+        return StorageBinding.Create(_ours, DateTimeOffset.UnixEpoch, "account");
     }
 
     private static StorageBinding AdvancedTo(int generation)

@@ -50,7 +50,13 @@ public record LocalMod(ModKey Id, ModVersionKey Version, string Name, string Des
 
     /// <summary>
     /// What the adapter tagged this archive with, for searching by. Only keys the adapter declared -
-    /// see <see cref="GameAdapters.IBaseModAdapter.Attributes"/>.
+    /// see <see cref="GameAdapters.IBaseModAdapter.Attributes"/>. Fitted to <see cref="ModAttributeLimits"/>.
     /// </summary>
-    public IReadOnlyList<ModAttribute> Attributes { get; init; } = [];
+    public IReadOnlyList<ModAttribute> Attributes
+    {
+        get => _attributes;
+        init => _attributes = ModAttributeLimits.Fit(value);
+    }
+
+    private readonly IReadOnlyList<ModAttribute> _attributes = [];
 }

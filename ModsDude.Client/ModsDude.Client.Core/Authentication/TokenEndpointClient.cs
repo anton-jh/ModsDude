@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace ModsDude.Client.Core.Authentication;
 
-/// <summary>The server's token endpoint.</summary>
+/// <summary>The server's token and revocation endpoints.</summary>
 public sealed class TokenEndpointClient(
     IHttpClientFactory httpClientFactory,
     OidcClientOptions options,
@@ -37,13 +37,26 @@ public sealed class TokenEndpointClient(
             cancellationToken);
     }
 
+    public async Task RevokeAsync(string refreshToken, CancellationToken cancellationToken)
+    {
+        using var response = await PostAsync(
+            OidcClientOptions.RevokePath,
+            [
+                new("token", refreshToken),
+                new("token_type_hint", "refresh_token")
+            ],
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException($"The revocation endpoint answered {(int)response.StatusCode}.", null, response.StatusCode);
+        }
+    }
+
 
     private async Task<TokenSet> RequestAsync(List<KeyValuePair<string, string>> parameters, CancellationToken cancellationToken)
     {
-        parameters.Add(new("client_id", options.ClientId));
-
-        using var content = new FormUrlEncodedContent(parameters);
-        using var response = await httpClientFactory.CreateClient(HttpClientName).PostAsync(OidcClientOptions.TokenPath, content, cancellationToken);
+        using var response = await PostAsync(OidcClientOptions.TokenPath, parameters, cancellationToken);
 
         if (response.IsSuccessStatusCode)
         {
@@ -59,6 +72,15 @@ public sealed class TokenEndpointClient(
         }
 
         throw new HttpRequestException($"The token endpoint answered {(int)response.StatusCode}.", null, response.StatusCode);
+    }
+
+    private async Task<HttpResponseMessage> PostAsync(string path, List<KeyValuePair<string, string>> parameters, CancellationToken cancellationToken)
+    {
+        parameters.Add(new("client_id", options.ClientId));
+
+        using var content = new FormUrlEncodedContent(parameters);
+
+        return await httpClientFactory.CreateClient(HttpClientName).PostAsync(path, content, cancellationToken);
     }
 
     private static async Task<ErrorResponse?> TryReadErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken)

@@ -17,6 +17,7 @@ public class AdminMemberships(
 {
     private const string _membersChanged = "The repo's members changed. Check them again.";
     private const string _needsAdmin = "A repo needs an admin. Promote someone else first.";
+    private const string _unconfirmedAdmin = "That user has not confirmed their email, so they cannot be an admin.";
 
 
     public async Task<string?> AddAsync(RepoId repoId, UserId userId, RepoMembershipLevel level, string operatorName, CancellationToken cancellationToken)
@@ -43,7 +44,13 @@ public class AdminMemberships(
             return "A blocked user cannot be added to a repo.";
         }
 
-        repo.AddMember(user, level);
+        var isConfirmed = await dbContext.UserAccounts.IsConfirmedAsync(userId, cancellationToken);
+        if (level >= RepoMembershipLevel.Admin && !isConfirmed)
+        {
+            return _unconfirmedAdmin;
+        }
+
+        repo.AddMember(user, level, isConfirmed);
 
         if (await CommitAsync(repoId, cancellationToken) is false)
         {
@@ -79,8 +86,14 @@ public class AdminMemberships(
             return _needsAdmin;
         }
 
+        var isConfirmed = await dbContext.UserAccounts.IsConfirmedAsync(userId, cancellationToken);
+        if (level >= RepoMembershipLevel.Admin && !isConfirmed)
+        {
+            return _unconfirmedAdmin;
+        }
+
         var previous = membership.Level;
-        repo.UpdateMembershipLevel(userId, level);
+        repo.UpdateMembershipLevel(userId, level, isConfirmed);
 
         if (await CommitAsync(repoId, cancellationToken) is false)
         {

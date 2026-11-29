@@ -55,7 +55,6 @@ public partial class ProfileHistoryPageViewModel : PageViewModel, IDisposable
     private readonly IModalService _modalService;
     private readonly IErrorReporter _errorReporter;
     private readonly TimeProvider _time;
-    private readonly LatestLoad _historyLoad;
     private readonly LatestLoad _modsLoad;
     private readonly LatestLoad _changesLoad;
     private readonly IToastService _toasts;
@@ -66,7 +65,8 @@ public partial class ProfileHistoryPageViewModel : PageViewModel, IDisposable
     /// <summary>Stops the page's reads when it is closed. What it writes is one short request each, and finishes.</summary>
     private readonly CancellationTokenSource _lifetime = new();
 
-    private ProfileHistory? _fetched;
+    /// <summary>The revision the next reload selects, set by whoever asked for it.</summary>
+    private int? _selectOnReload;
 
     /// <summary>The head of the history on screen, which is what a restore is based on.</summary>
     private int _shownHead;
@@ -92,7 +92,14 @@ public partial class ProfileHistoryPageViewModel : PageViewModel, IDisposable
 
         if (IsLoading is false)
         {
-            ApplyArrival();
+            if (History.Window is ProfileHistory history && ReachesArrival(history))
+            {
+                ApplyArrival();
+            }
+            else
+            {
+                _ = ReloadAsync(Selected?.Number);
+            }
         }
     }
 
@@ -112,7 +119,6 @@ public partial class ProfileHistoryPageViewModel : PageViewModel, IDisposable
     {
         _errorReporter = errorReporter;
         _time = time;
-        _historyLoad = new LatestLoad(loading => IsLoading = loading, logger, _lifetime.Token);
         _modsLoad = new LatestLoad(loading => IsLoadingMods = loading, logger, _lifetime.Token);
         _changesLoad = new LatestLoad(loading => IsLoadingChanges = loading, logger, _lifetime.Token);
         _toasts = toasts;
@@ -130,6 +136,15 @@ public partial class ProfileHistoryPageViewModel : PageViewModel, IDisposable
         // it away is not part of running a repo - it is reclaiming space, which belongs to whoever
         // is responsible for the repo rather than to whoever is editing a profile today.
         CanPrune = repo.MembershipLevel >= RepoMembershipLevel.Admin;
+
+        History = new OlderPages<ProfileHistory>(
+            loading => IsLoading = loading,
+            history => history.HasOlder,
+            Publish,
+            AppendOlder,
+            exception => _errorReporter.ShowAsync(exception, $"reading the history of '{_profile.Name}'"),
+            logger,
+            _lifetime.Token);
 
         Revisions = [];
         Mods = [];
@@ -155,6 +170,9 @@ public partial class ProfileHistoryPageViewModel : PageViewModel, IDisposable
     public bool CanEdit { get; }
 
     public ObservableCollection<ProfileRevisionViewModel> Revisions { get; }
+
+    /// <summary>The revisions read so far, and Load older for the rest.</summary>
+    public OlderPages<ProfileHistory> History { get; }
 
     /// <summary>
     /// The picked revisions. One pick is a revision to read, which is what <see cref="Selected"/>
@@ -227,17 +245,8 @@ public partial class ProfileHistoryPageViewModel : PageViewModel, IDisposable
     [NotifyCanExecuteChangedFor(nameof(PruneCommand))]
     private bool _isWorking;
 
-    /// <summary>
-    /// Set when the listing was windowed. Nothing pages further yet, and saying so beats a list that
-    /// quietly stops.
-    /// </summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasOlder))]
-    private bool _hasMore;
-
 
     public bool HasSelection => Selected is not null;
-    public bool HasOlder => HasMore;
 
     public bool ShowContents => ShowChanges is false;
 
@@ -495,37 +504,19 @@ public partial class ProfileHistoryPageViewModel : PageViewModel, IDisposable
             : $"{deleted} · {(blocked == 1 ? "1 kept" : $"{blocked} kept")}";
     }
 
-    protected override async Task InitAsync()
+    protected override void Init()
     {
-        _fetched = await _profileService.GetHistory(_repo.Id, _profile.Id, _lifetime.Token);
-    }
-
-    protected override void OnInitFailed(Exception ex)
-    {
-        if (ex is not OperationCanceledException)
-        {
-            base.OnInitFailed(ex);
-        }
-    }
-
-    protected override void OnInitCompleted()
-    {
-        // Closed while the first read was out: nothing is left to show it on.
+        // Closed before it was first shown: nothing is left to show it on.
         if (_lifetime.IsCancellationRequested)
         {
             return;
         }
 
-        if (_fetched is not null)
-        {
-            Publish(_fetched);
-        }
+        _ = ReloadAsync(null);
 
         // Retention and other people's saves change the history without a word to this page; the
         // profiles being read again is when it may have.
         _profileStore.Reread += OnProfilesReread;
-
-        IsLoading = false;
     }
 
 
@@ -698,11 +689,28 @@ public partial class ProfileHistoryPageViewModel : PageViewModel, IDisposable
     }
 
 
+    /// <summary>
+    /// Reads the history again from the newest revision, down as far as was read before, and further
+    /// where the revision to select or a link's revisions are older than that.
+    /// </summary>
     private Task ReloadAsync(int? select)
-        => _historyLoad.RunAsync(
-            token => _profileService.GetHistory(_repo.Id, _profile.Id, token),
-            history => Publish(history, select),
-            exception => _errorReporter.ShowAsync(exception, $"reading the history of '{_profile.Name}'"));
+    {
+        _selectOnReload = select;
+
+        var depth = History.Window?.Oldest;
+
+        return History.ReloadAsync(
+            token => _profileService.GetHistory(_repo.Id, _profile.Id, null, token),
+            async (history, token) => history.Append(
+                await _profileService.GetHistory(_repo.Id, _profile.Id, history.NextCursor, token)),
+            history => (depth is int oldest && history.Reaches(oldest) is false)
+                || (select is int wanted && history.Reaches(wanted) is false)
+                || ReachesArrival(history) is false);
+    }
+
+    private bool ReachesArrival(ProfileHistory history)
+        => (_arrival?.Revision is not int revision || history.Reaches(revision))
+            && (_arrival?.CompareWith is not int other || history.Reaches(other));
 
     private void OnProfilesReread(Guid repoId)
     {
@@ -718,9 +726,11 @@ public partial class ProfileHistoryPageViewModel : PageViewModel, IDisposable
         _lifetime.Cancel();
     }
 
-    private void Publish(ProfileHistory history, int? select = null)
+    private void Publish(ProfileHistory history)
     {
-        var wanted = select ?? _arrival?.Revision ?? Selected?.Number ?? history.HeadRevision;
+        var wanted = _selectOnReload ?? _arrival?.Revision ?? Selected?.Number ?? history.HeadRevision;
+
+        _selectOnReload = null;
 
         _shownHead = history.HeadRevision;
 
@@ -731,19 +741,7 @@ public partial class ProfileHistoryPageViewModel : PageViewModel, IDisposable
 
         Revisions.Clear();
 
-        var today = DateOnly.FromDateTime(_time.GetLocalNow().DateTime);
-
-        foreach (var revision in history.Revisions)
-        {
-            var row = new ProfileRevisionViewModel(revision, revision.Number == history.HeadRevision, today);
-
-            // A row's checkbox writes its flag without going through the selection.
-            row.PropertyChanged += OnRevisionChanged;
-
-            Revisions.Add(row);
-        }
-
-        HasMore = history.HasMore;
+        AddRows(history, history.Revisions);
 
         // The rows are new, so nothing is picked - including after a prune, where the picks that are
         // gone were the whole point. Picking one is what loads its mod list, so it happens after the
@@ -761,9 +759,47 @@ public partial class ProfileHistoryPageViewModel : PageViewModel, IDisposable
     }
 
     /// <summary>
+    /// Adds the rows of an older page below the ones shown, leaving the selection, the picks and the
+    /// comparison as they are.
+    /// </summary>
+    private void AppendOlder(ProfileHistory history)
+    {
+        var added = AddRows(history, history.Revisions.Skip(Revisions.Count));
+
+        if (Selected is not null)
+        {
+            foreach (var row in added)
+            {
+                ComparisonTargets.Add(row);
+            }
+        }
+
+        Selection.Recount();
+    }
+
+    private List<ProfileRevisionViewModel> AddRows(ProfileHistory history, IEnumerable<ProfileRevisionDto> revisions)
+    {
+        var today = DateOnly.FromDateTime(_time.GetLocalNow().DateTime);
+        var added = new List<ProfileRevisionViewModel>();
+
+        foreach (var revision in revisions)
+        {
+            var row = new ProfileRevisionViewModel(revision, revision.Number == history.HeadRevision, today);
+
+            // A row's checkbox writes its flag without going through the selection.
+            row.PropertyChanged += OnRevisionChanged;
+
+            Revisions.Add(row);
+            added.Add(row);
+        }
+
+        return added;
+    }
+
+    /// <summary>
     /// Selects the revision a link asked for and, where it asked for a comparison, shows the changes
-    /// against that revision. A revision that has been pruned or is older than the listing is left
-    /// out: the selection then stays on what is shown and the comparison on its default.
+    /// against that revision. The reload before it reads far enough to hold both. A revision that has
+    /// been pruned is left out: the selection then stays on what is shown and the comparison on its default.
     /// </summary>
     private void ApplyArrival()
     {

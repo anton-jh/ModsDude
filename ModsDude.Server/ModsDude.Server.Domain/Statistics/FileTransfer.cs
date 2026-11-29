@@ -19,7 +19,7 @@ public class FileTransfer
         TransferredFile file,
         TransferDirection direction,
         long sizeBytes,
-        DateTime at)
+        DateTimeOffset at)
     {
         if (sizeBytes < 0)
         {
@@ -42,7 +42,7 @@ public class FileTransfer
     public TransferredFile File { get; private set; }
     public TransferDirection Direction { get; private set; }
     public long SizeBytes { get; private set; }
-    public DateTime At { get; private set; }
+    public DateTimeOffset At { get; private set; }
 }
 
 

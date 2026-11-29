@@ -2,13 +2,11 @@
 using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
+using ModsDude.Server.Domain.Mods;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Persistence.DbContexts;
 using ModsDude.Server.Persistence.Extensions.EntityExtensions;
-using System.Buffers.Text;
-using System.Globalization;
-using System.Text;
 
 namespace ModsDude.Server.Api.Endpoints.Mods;
 
@@ -53,7 +51,7 @@ public class GetModUsageV1Endpoint : IEndpoint
     }
 
 
-    /// <param name="cursor">Opaque, from a previous response's <c>NextCursor</c>.</param>
+    /// <param name="cursor">From a previous response's <c>NextCursor</c>.</param>
     public async Task<Results<Ok<GetModUsageResponse>, BadRequest<CustomProblemDetails>>> Get(
         Guid repoId,
         string? cursor,
@@ -61,26 +59,30 @@ public class GetModUsageV1Endpoint : IEndpoint
         ApplicationDbContext dbContext,
         CancellationToken cancellationToken)
     {
-        UsageCursor? resumePoint = null;
-        if (cursor is not null && !UsageCursor.TryDecode(cursor, out resumePoint))
+        UsageCursor? after = null;
+        if (cursor is not null
+            && (PageCursor.TryDecode(cursor, out after) is false || after.IsValid is false))
         {
             return TypedResults.BadRequest(Problems.InvalidCursor(cursor));
         }
 
         var pageSize = Math.Clamp(limit ?? _defaultLimit, 1, _maximumLimit);
-        var taken = resumePoint?.Taken ?? 0;
 
-        var page = await dbContext.ProfileRevisions.GetModUsageAsync(dbContext.Profiles, new RepoId(repoId), taken, pageSize, cancellationToken);
+        var page = await dbContext.Database.GetModUsageAsync(
+            new RepoId(repoId),
+            after is null ? null : (new ModId(after.ModId), new ModVersionId(after.VersionId)),
+            pageSize,
+            cancellationToken);
 
         return TypedResults.Ok(new GetModUsageResponse(
-            page.Select(ModUsageDto.FromModel),
-            page.Count < pageSize ? null : new UsageCursor(taken + page.Count).Encode()));
+            page.Items.Select(ModUsageDto.FromModel),
+            page.HasMore ? PageCursor.Encode(new UsageCursor(page.Items[^1].ModId.Value, page.Items[^1].VersionId.Value)) : null));
     }
 
 
     /// <param name="Usage">
     /// One entry per version at least one profile pins, ordered by mod and then version. A version
-    /// that does not appear is unused — but only once the whole listing has been read, so a client
+    /// that does not appear is unused - but only once the whole listing has been read, so a client
     /// must exhaust <paramref name="NextCursor"/> before treating an absence as an answer. Acting on
     /// a partial view is the hazard this endpoint exists to remove.
     /// </param>
@@ -91,41 +93,9 @@ public class GetModUsageV1Endpoint : IEndpoint
     public record GetModUsageResponse(IEnumerable<ModUsageDto> Usage, string? NextCursor);
 
 
-    /// <summary>
-    /// How far into the listing the client has read. An offset rather than the last key returned,
-    /// because the ids are value objects and a provider cannot translate a comparison on one — the
-    /// same constraint the mod listing's cursor works around.
-    /// </summary>
-    /// <remarks>
-    /// An offset shifts under concurrent profile edits, so a page can repeat or miss a row while
-    /// somebody else is saving a profile. That is acceptable here and only here: the answer is
-    /// advisory, and the delete endpoints re-ask the database the moment it matters.
-    /// </remarks>
-    private record UsageCursor(int Taken)
+    /// <summary>The last version read. A keyset, so a profile saved between pages neither repeats nor skips a row.</summary>
+    private sealed record UsageCursor(string ModId, string VersionId)
     {
-        public string Encode()
-        {
-            return Base64Url.EncodeToString(Encoding.UTF8.GetBytes(Taken.ToString(CultureInfo.InvariantCulture)));
-        }
-
-        public static bool TryDecode(string cursor, out UsageCursor? decoded)
-        {
-            decoded = null;
-
-            if (!Base64Url.IsValid(cursor))
-            {
-                return false;
-            }
-
-            if (!int.TryParse(Encoding.UTF8.GetString(Base64Url.DecodeFromChars(cursor)), CultureInfo.InvariantCulture, out var taken)
-                || taken < 0)
-            {
-                return false;
-            }
-
-            decoded = new UsageCursor(taken);
-
-            return true;
-        }
+        public bool IsValid => Domain.Mods.ModId.IsValid(ModId) && ModVersionId.IsValid(VersionId);
     }
 }

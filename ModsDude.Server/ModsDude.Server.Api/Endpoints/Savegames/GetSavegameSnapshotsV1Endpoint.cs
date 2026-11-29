@@ -32,13 +32,19 @@ public class GetSavegameSnapshotsV1Endpoint : IEndpoint
     }
 
 
-    /// <param name="skip">How many of the newest snapshots to pass over. See the response for why this is an offset.</param>
+    /// <param name="cursor">From a previous response's <c>NextCursor</c>.</param>
     private static async Task<Results<Ok<GetSavegameSnapshotsResponse>, BadRequest<CustomProblemDetails>>> Get(
         Guid repoId, Guid savegameId,
-        int? skip, int? limit,
+        string? cursor, int? limit,
         ApplicationDbContext dbContext,
         CancellationToken cancellationToken)
     {
+        SnapshotCursor? after = null;
+        if (cursor is not null && PageCursor.TryDecode(cursor, out after) is false)
+        {
+            return TypedResults.BadRequest(Problems.InvalidCursor(cursor));
+        }
+
         var savegame = await dbContext.Savegames.GetAsync(new RepoId(repoId), new SavegameId(savegameId), cancellationToken);
         if (savegame is null)
         {
@@ -46,22 +52,19 @@ public class GetSavegameSnapshotsV1Endpoint : IEndpoint
         }
 
         var pageSize = Math.Clamp(limit ?? _defaultLimit, 1, _maximumLimit);
-        var offset = Math.Max(skip ?? 0, 0);
 
-        var rows = await dbContext.SavegameSnapshots.GetHistoryAsync(
-            savegame.RepoId, savegame.Id, offset, pageSize, cancellationToken);
+        var page = await dbContext.SavegameSnapshots.GetHistoryAsync(
+            savegame.RepoId, savegame.Id,
+            after is null ? null : new SavegameSnapshotNumber(after.Before),
+            pageSize,
+            cancellationToken);
 
-        // Counted rather than inferred from the head. Snapshot numbers are not contiguous - pruning
-        // leaves the gap where an old snapshot was - so the head says nothing about how many rows are
-        // behind it, unlike a profile's revision number.
-        var total = await dbContext.SavegameSnapshots.CountSnapshotsAsync(savegame.RepoId, savegame.Id, cancellationToken);
-
-        var snapshots = await SavegameReads.ToDtosAsync(dbContext, savegame.RepoId, rows, cancellationToken);
+        var snapshots = await SavegameReads.ToDtosAsync(dbContext, savegame.RepoId, page.Items, cancellationToken);
 
         return TypedResults.Ok(new GetSavegameSnapshotsResponse(
             snapshots,
             savegame.HeadSnapshot.Value,
-            offset + snapshots.Count < total));
+            page.HasMore ? PageCursor.Encode(new SnapshotCursor(page.Items[^1].Number.Value)) : null));
     }
 
 
@@ -71,10 +74,10 @@ public class GetSavegameSnapshotsV1Endpoint : IEndpoint
     /// from the highest number either, since a restore makes the newest row the head while an older
     /// number is what it was copied from.
     /// </param>
-    /// <param name="HasMore">
-    /// Whether older snapshots remain. The window is an offset from the newest, because
-    /// <see cref="SavegameSnapshotNumber"/> is a value object and a provider cannot translate a
-    /// comparison on one - so a page read while somebody is checking in can repeat a row.
-    /// </param>
-    public record GetSavegameSnapshotsResponse(IEnumerable<SavegameSnapshotDto> Snapshots, int HeadSnapshot, bool HasMore);
+    /// <param name="NextCursor">Asks for the next older page; <c>null</c> once no older snapshot remains.</param>
+    public record GetSavegameSnapshotsResponse(IEnumerable<SavegameSnapshotDto> Snapshots, int HeadSnapshot, string? NextCursor);
+
+
+    /// <summary>The oldest snapshot read. A keyset, so a check-in between pages never repeats a row.</summary>
+    private sealed record SnapshotCursor(int Before);
 }

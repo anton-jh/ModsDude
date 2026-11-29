@@ -37,6 +37,10 @@ public class MembershipService(
         {
             throw new UserFriendlyException("A repo needs an admin", "The only admin cannot be demoted.", ex) { Hint = "Promote somebody else first." };
         }
+        catch (ApiException<CustomProblemDetails> ex) when (ex.Result.Type == ProblemType.UnconfirmedCannotBeAdmin)
+        {
+            throw new UserFriendlyException("They cannot be an admin yet", "They have not confirmed their email.", ex);
+        }
         catch (ApiException<CustomProblemDetails> ex) when (ex.Result.Type == ProblemType.InsufficientRepoAccess)
         {
             throw new UserFriendlyException("You cannot change that membership", ex.Result.Detail, ex);

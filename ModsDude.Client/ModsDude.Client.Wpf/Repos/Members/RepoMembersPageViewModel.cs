@@ -201,7 +201,7 @@ public partial class RepoMembersPageViewModel : PageViewModel, IDisposable
             _inviteRequestIds.For((NewInviteLevel, maximumUses, NewInviteExpiry.Duration)),
             NewInviteLevel,
             maximumUses,
-            _time.GetUtcNow().UtcDateTime + NewInviteExpiry.Duration,
+            _time.GetUtcNow() + NewInviteExpiry.Duration,
             cancellationToken);
 
         // Another invite with the same settings is another invite, not a repeat of this one.

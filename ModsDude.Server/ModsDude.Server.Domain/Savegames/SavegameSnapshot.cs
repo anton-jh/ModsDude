@@ -53,7 +53,7 @@ public class SavegameSnapshot
         string contentHash,
         long sizeBytes,
         UserId createdBy,
-        DateTime created,
+        DateTimeOffset created,
         string? label,
         SavegameSnapshotOrigin origin,
         SavegameSnapshotNumber? baseSnapshot,
@@ -124,7 +124,7 @@ public class SavegameSnapshot
     public long SizeBytes { get; private set; }
 
     public UserId CreatedBy { get; private set; }
-    public DateTime Created { get; private set; }
+    public DateTimeOffset Created { get; private set; }
 
     /// <summary>
     /// What somebody called this snapshot, or <c>null</c> where nobody named it.

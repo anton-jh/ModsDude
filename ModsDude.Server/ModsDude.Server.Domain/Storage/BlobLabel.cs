@@ -21,7 +21,7 @@ public abstract record BlobLabel(
     AdapterIdentifier Game,
     UserId? AddedBy,
     string? AddedByName,
-    DateTime AddedAt)
+    DateTimeOffset AddedAt)
 {
     public const string RepoIdKey = "repoid";
     public const string RepoNameKey = "reponame";
@@ -119,7 +119,7 @@ public sealed record ModBlobLabel(
     AdapterIdentifier Game,
     UserId? AddedBy,
     string? AddedByName,
-    DateTime AddedAt,
+    DateTimeOffset AddedAt,
     ModId ModId,
     ModVersionId VersionId,
     string DisplayName,
@@ -145,7 +145,7 @@ public sealed record SavegameBlobLabel(
     AdapterIdentifier Game,
     UserId? AddedBy,
     string? AddedByName,
-    DateTime AddedAt,
+    DateTimeOffset AddedAt,
     SavegameId SavegameId,
     string SavegameName)
     : BlobLabel(RepoId, RepoName, Game, AddedBy, AddedByName, AddedAt)

@@ -112,7 +112,7 @@ internal static class ProfileRevisionWrites
         Profile profile,
         UserId userId,
         ProfileRevisionRequestId requestId,
-        DateTime now,
+        DateTimeOffset now,
         RevisionNumber answeredWith)
     {
         if (previous is null)

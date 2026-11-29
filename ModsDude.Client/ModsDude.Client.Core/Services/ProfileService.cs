@@ -23,11 +23,6 @@ public class ProfileService(
         }
     }
 
-    public async Task<IReadOnlyList<ProfileDto>> GetArchivedProfiles(Guid repoId, CancellationToken cancellationToken)
-    {
-        return [.. await profileClient.GetArchivedProfilesV1Async(repoId, cancellationToken)];
-    }
-
     public async Task<ProfileModStatistics> GetModStatistics(Guid repoId, Guid profileId, CancellationToken cancellationToken)
     {
         var response = await pinsClient.GetProfileModPinsV1Async(repoId, profileId, null, cancellationToken);
@@ -35,11 +30,11 @@ public class ProfileService(
         return ProfileModStatistics.From(response);
     }
 
-    public async Task<ProfileHistory> GetHistory(Guid repoId, Guid profileId, CancellationToken cancellationToken)
+    public async Task<ProfileHistory> GetHistory(Guid repoId, Guid profileId, string? cursor, CancellationToken cancellationToken)
     {
-        var response = await profileClient.GetProfileRevisionsV1Async(repoId, profileId, null, null, cancellationToken);
+        var response = await profileClient.GetProfileRevisionsV1Async(repoId, profileId, cursor, null, cancellationToken);
 
-        return new ProfileHistory([.. response.Revisions], response.HeadRevision, response.HasMore);
+        return new ProfileHistory([.. response.Revisions], response.HeadRevision, response.NextCursor);
     }
 
     public Task<PruneProfileRevisionsResponse> PruneRevisions(
@@ -127,10 +122,3 @@ public class ProfileService(
         return byKey;
     }
 }
-
-
-/// <param name="HasMore">
-/// Whether older revisions were left unread. The listing is windowed from the newest, and nothing
-/// yet asks for a second page.
-/// </param>
-public sealed record ProfileHistory(IReadOnlyList<ProfileRevisionDto> Revisions, int HeadRevision, bool HasMore);

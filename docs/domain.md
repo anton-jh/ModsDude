@@ -13,11 +13,20 @@ takes a trust code, at least one repo invite, or both, and redeems every one of 
 to the same repo are refused. The display name is typed at sign-up and changed in the app afterwards.
 
 Joining a repo by invite goes through `Repo.Join`, which judges the invite against its inviter's current
-level in the repo. Sign-up and the in-app invite redemption both use it.
+level in the repo and records the invite on the membership (`RepoMembership.InviteId`). Sign-up and the
+in-app invite redemption both use it.
 
-Display names are not unique. Where one list shows two users with the same name, each gets a four-digit
-`UserTag` derived from their ID. Repos get a `RepoTag` the same way. The tag belongs to the list, not to
-the person, so it only shows when there is something to tell apart.
+A sign-up's codes are held until its email is confirmed. A user whose email is still unconfirmed 7 days
+after sign-up is removed, and `Repo.UndoJoin`, `RepoInvite.Release` and `TrustCode.Release` give back the
+invite uses and the trust code it redeemed. An expired or revoked invite stays that way. An unconfirmed
+user can't be an Admin: promoting them, or adding them as one, is refused.
+
+Display names are not unique. Each user has a stored four-digit `FourDigitTag`, unique per `NameKey`
+(the name compatibility-normalized and upper-cased). It starts as the digits derived from the user's ID.
+A rename keeps the tag if it is free under the new name, otherwise the first free one of a fixed
+sequence derived from the ID. Repos have tags the same way. Clients show a tag only where one list holds
+two names with the same key, and group by the same key, so those two always have different tags. A
+user's avatar colour is seeded from their ID, not their tag.
 
 A user also has two flags that an operator controls:
 
@@ -31,8 +40,10 @@ A user also has two flags that an operator controls:
 
 ### Repos and membership
 
-A repo has a name, a game adapter ID and the adapter's base settings (`AdapterData`), which the server
-stores but never reads. Repo names are not unique either.
+A repo has a name, a game adapter ID and the adapter's base settings (`AdapterData`). The adapter ID must
+be in `KnownAdapters`, the IDs of the client's adapters; creating a repo with any other answers
+`UnknownAdapter`. The server stores the base settings but never reads them. Repo names are not unique
+either.
 
 Members have one of three levels:
 
@@ -56,7 +67,7 @@ create invites, on the admin pages.
   at least at the level the code grants. Kicking, demoting or leaving pauses the inviter's codes
   without touching them.
 - Only the code's creator can read it, and only while they are at least a Member. The creator or an
-  admin can revoke it.
+  admin can revoke it. Revoking an invite that is already off the list changes nothing.
 - Codes use Crockford base32 and are entered through the request body, never the URL.
 
 ### Mod versions
@@ -69,6 +80,12 @@ There is no `Mod` row. A `ModVersion`, keyed `(RepoId, ModId, VersionId)`, is on
 - `FileName`: the bare name the file gets in a game's mod folder.
 - `Locked`: whether the adapter considers the mod version-sensitive (see [Mods](mods.md#locking)).
 - Attributes and image references: display data only.
+- `AttributesRevision`: which revision of the adapter's attribute logic produced the attributes. 0 means
+  no adapter has reported them, which an empty set alone can't say.
+
+A version holds at most 32 attributes, each with a key of 1 to 32 characters and a value of at most 32.
+`SetAttributes` replaces the whole set and ignores a set from a lower revision than the stored one, so a
+repeat or a late arrival changes nothing.
 
 The client says where a new version goes ("after A, before B"), and `ModVersionSequencer` places it.
 Moving a version vacates its slot, then renumbers, because the unique index would otherwise collide
@@ -182,17 +199,21 @@ problem that the client turns into "this changed, reload":
 | Entity | Tokens | Problem |
 | --- | --- | --- |
 | Repo | `Version`, `MembersVersion` | `RepoChanged` |
-| Profile | `Version`, `IgnoredVersion` | `ProfileChanged` |
+| Profile | `Version`, `IgnoredVersion` (including delete) | `ProfileChanged` |
 | Profile revisions | The head revision number | `ProfileRevisionStale` |
-| Savegame | `Version` (rename, archive, restore) | `SavegameChanged` |
+| Savegame | `Version` (rename, archive, restore, delete) | `SavegameChanged` |
 | Savegame snapshots | The head snapshot (check-in, restore) | `SavegameSnapshotStale` |
 | Savegame check-out | The expected head and the open claim | `SavegameHeadMoved`, `SavegameClaimChanged`, `SavegameCheckoutConflict` |
-| Invites, trust codes | `Version` | `InviteRedemptionConflict`, `TrustCodeRedemptionConflict` |
+| Invites, trust codes | `Version` | `InviteRedemptionConflict`, `InviteChanged`, `TrustCodeRedemptionConflict` |
+
+Deleting a savegame or profile that a concurrent request has already deleted answers Ok, since that is
+the outcome asked for.
 
 ## Decisions
 
 **Names are not unique; tags tell duplicates apart.** Two groups can both call their repo "Farm". Making
-names unique would have forced the second to invent a name, and gained nothing.
+names unique would have forced the second to invent a name, and gained nothing. Tags are stored and unique
+per name key, so two of the same name never also share a tag.
 
 **Joining is the joiner's act.** Invite codes mean nobody can be added by a stranger who guessed their
 name, and nobody can list users. The limits on a code make up for codes travelling further than meant.
@@ -224,6 +245,10 @@ would mean diffing two-thousand-mod snapshots for every history row.
 
 **No navigation from a profile or savegame to its history.** Histories run to hundreds of thousands of
 rows, and every load of the parent would drag them in. Histories are queried through their own sets.
+
+**Owned collections load with their owner.** `ProfileRevision.Pins` and a `ModVersion`'s attributes and
+images are owned, so loading the owner loads all of them. A query that needs only the owner projects to
+the columns it reads instead of loading entities.
 
 **Anything history names can't be deleted.** Pinned versions and played profiles are protected by
 `Restrict` foreign keys, so every revision and snapshot stays reproducible. Retention frees them once

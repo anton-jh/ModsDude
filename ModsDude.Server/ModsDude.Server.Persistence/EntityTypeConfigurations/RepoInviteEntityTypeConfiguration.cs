@@ -24,6 +24,7 @@ internal class RepoInviteEntityTypeConfiguration : IEntityTypeConfiguration<Repo
         {
             x.HasCheckConstraint("CK_RepoInvites_GrantedLevel", RepoMembershipLevelValueConverter.CheckConstraintSql("GrantedLevel"));
             x.HasCheckConstraint("CK_RepoInvites_ExpiresAfterCreated", "\"ExpiresAt\" > \"Created\"");
+            x.HasCheckConstraint("CK_RepoInvites_UsesNotNegative", "\"Uses\" >= 0");
         });
 
         // Two people redeeming the last use of a capped invite at the same moment would otherwise

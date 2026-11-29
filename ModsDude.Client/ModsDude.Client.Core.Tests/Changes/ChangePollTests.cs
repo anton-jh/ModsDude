@@ -304,7 +304,7 @@ public class ChangePollTests
     public async Task The_update_announcement_follows_every_poll()
     {
         var harness = new Harness();
-        var announcedAt = new DateTime(2026, 10, 18, 12, 0, 0, DateTimeKind.Utc);
+        var announcedAt = new DateTimeOffset(2026, 10, 18, 12, 0, 0, TimeSpan.Zero);
 
         harness.Changes.UpdateAnnouncedAt = announcedAt;
         await harness.PollAsync();
@@ -321,7 +321,7 @@ public class ChangePollTests
     public async Task A_poll_whose_store_reads_failed_still_carries_the_update_announcement()
     {
         var harness = new Harness();
-        var announcedAt = new DateTime(2026, 10, 18, 12, 0, 0, DateTimeKind.Utc);
+        var announcedAt = new DateTimeOffset(2026, 10, 18, 12, 0, 0, TimeSpan.Zero);
 
         harness.Changes.UpdateAnnouncedAt = announcedAt;
         harness.CurrentUser.FailNext = true;
@@ -335,7 +335,7 @@ public class ChangePollTests
     public async Task A_poll_while_offline_leaves_the_update_announcement_as_it_was()
     {
         var harness = new Harness();
-        var announcedAt = new DateTime(2026, 10, 18, 12, 0, 0, DateTimeKind.Utc);
+        var announcedAt = new DateTimeOffset(2026, 10, 18, 12, 0, 0, TimeSpan.Zero);
         harness.Changes.UpdateAnnouncedAt = announcedAt;
         await harness.PollAsync();
 
@@ -361,7 +361,7 @@ public class ChangePollTests
     {
         Id = Guid.NewGuid(),
         User = new UserDto { Id = userId, DisplayName = name, Tag = "0001" },
-        TakenAt = DateTime.UtcNow.AddHours(-1),
+        TakenAt = DateTimeOffset.UtcNow.AddHours(-1),
         Status = SavegameCheckoutStatus.Held
     };
 
@@ -450,7 +450,7 @@ public class ChangePollTests
                 Keys.Slot("savegame1"),
                 1,
                 "aaaa",
-                DateTime.UtcNow));
+                DateTimeOffset.UtcNow));
 
             await LoadSavegamesAsync();
         }
@@ -481,7 +481,7 @@ public class ChangePollTests
 
         public long User { get; set; }
 
-        public DateTime? UpdateAnnouncedAt { get; set; }
+        public DateTimeOffset? UpdateAnnouncedAt { get; set; }
 
         public async Task<GetChangesResponse> GetChangesV1Async(CancellationToken cancellationToken = default)
         {

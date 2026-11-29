@@ -9,3 +9,7 @@ deploy/*.sh text eol=lf
 
 # systemd units, which systemd reads on the same server and would read a CR into every value of.
 deploy/systemd/* text eol=lf
+
+# The generated API client is compared against a fresh nswag run in CI. Marked as text so the comparison
+# is normalised whatever line endings nswag writes on the machine running it.
+ModsDude.Client/ModsDude.Client.Core/ModsDudeServer/Generated.cs text

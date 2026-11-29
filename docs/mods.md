@@ -161,6 +161,33 @@ repos.
 Measured on a real FS25 folder of 540 mods, store art was about 1% of the archive bytes, and the
 renditions came to a median of 2.7 KB per thumbnail and 21 KB per full image.
 
+### Attributes
+
+A version's attributes are tags the adapter reads from the file (see
+[Adapters](adapters.md#other-adapter-knowledge)), for search, sorting and grouping. Search runs in the
+client. A registered version uses the server's attributes, even when the file is on this machine; an
+unregistered one uses its archive's. Registration sends the attributes with the adapter's
+`AttributesRevision`.
+
+#### Attribute backfill
+
+Versions tagged by an older revision of the adapter's attribute logic, or registered before the adapter
+reported attributes, get them from `ModAttributeBackfill`:
+
+- **Runs:** once the repo list is in after sign-in, and after an apply or a download that put files in
+  a content store (`ModAttributeBackfillRunner`).
+- **Picks:** registered versions below the adapter's revision, in repos where the user is a member or
+  above, whose file a content store on this machine holds. The file is addressed by hash, so it is read
+  without hashing.
+- **Does:** reads the attributes, four versions at a time, and replaces each version's set on the server
+  (`PUT .../versions/{versionId}/attributes`). Then it re-reads the mods of each repo it changed.
+- **Shows:** "Updating missing mod attributes" in the progress strip, only when something is picked.
+  Cancel stops the run; the next trigger starts again.
+- **Failures:** a file that isn't a mod or can't be read, and a version the server refuses, are logged and
+  skipped. They keep their revision and are picked again next run. Losing the server ends the run.
+
+A version that no member holds in a content store keeps the attributes it has.
+
 ### Mod details
 
 The mod details modal shows a version's metadata, images and full description. Find in the description
@@ -196,6 +223,8 @@ downloads, plus ignore list changes.
 - Status chips show imports on save, downloads on save, likely copies and same-version conflicts. Filter
   chips include an updates count.
 - It also offers paste a list, copy from another profile, revert, sort, and ignore or dismiss.
+- When somebody else saves the profile or changes its ignore list, a draft without unsaved changes
+  reloads by itself. One with unsaved changes shows "Changed elsewhere" with Reload, which asks first.
 - Sorting by an attribute orders a mod by its first value for that key, in the attribute's order (see
   [Adapters](adapters.md#other-adapter-knowledge)). Mods without the key go last either way. Each row
   shows its first two values and a count of the rest; the tooltip lists them all.
@@ -208,6 +237,9 @@ kept alive while hidden, with an attention dot on its tab (see [Client](client.m
 A stale save asks "save mine anyway" or "load theirs". Both are safe, because history keeps the other.
 
 ### Deleting mods
+
+Usage (`GetModUsage`) is read to the end before the page uses it, since a version missing from it is
+unused. It pages by keyset on `(ModId, VersionId)`, so a profile saved meanwhile can't shift a page.
 
 The repo's Mods page lists every registered version, with usage and deletion schedule. Members can delete
 one or many. A mod's only version can't be deleted on its own; deleting every version deletes the mod.

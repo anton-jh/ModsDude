@@ -1,9 +1,10 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using ModsDude.Server.Api.Accounts;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Backups;
 using ModsDude.Server.Domain.Invites;
+using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Statistics;
 using ModsDude.Server.Domain.Storage;
 using ModsDude.Server.Domain.Users;
@@ -15,7 +16,8 @@ namespace ModsDude.Server.Api.Admin;
 public class OverviewPageModel(
     ApplicationDbContext dbContext,
     IBackupStorageService backupStorage,
-    ITimeService timeService)
+    TokenCertificateStatus tokenCertificates,
+    TimeProvider time)
     : PageModel
 {
     private const int _largestListed = 10;
@@ -29,6 +31,9 @@ public class OverviewPageModel(
     public int RepoCount { get; private set; }
     public int ArchivedRepoCount { get; private set; }
     public int OpenInviteCount { get; private set; }
+
+    public IReadOnlyList<AdapterRow> Adapters { get; private set; } = [];
+    public IReadOnlyList<AdapterRow> UnknownAdapters => [.. Adapters.Where(x => x.IsKnown is false)];
 
     public DateOnly? StorageSampledOn { get; private set; }
     public IReadOnlyList<ContainerRow> Containers { get; private set; } = [];
@@ -49,12 +54,18 @@ public class OverviewPageModel(
     public IReadOnlyList<string> StorageRefusals { get; private set; } = [];
     public int MissingBlobCount { get; private set; }
 
+    public IReadOnlyList<TokenCertificateExpiry> ExpiringTokenCertificates { get; private set; } = [];
+    public DateTimeOffset TokenCertificatesCheckedAt { get; private set; }
+
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        var now = timeService.Now();
+        var now = time.GetUtcNow();
 
+        ExpiringTokenCertificates = tokenCertificates.ExpiringBy(now);
+        TokenCertificatesCheckedAt = now;
         await LoadUsersAndReposAsync(now, cancellationToken);
+        await LoadAdaptersAsync(cancellationToken);
         await LoadStorageAsync(cancellationToken);
         await LoadBackupsAsync(now, cancellationToken);
         await LoadTrafficAsync(now, cancellationToken);
@@ -70,7 +81,7 @@ public class OverviewPageModel(
     }
 
 
-    private async Task LoadUsersAndReposAsync(DateTime now, CancellationToken cancellationToken)
+    private async Task LoadUsersAndReposAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var activeShortSince = now.AddDays(-AdminWindows.ActiveUserShortDays);
         var activeLongSince = now.AddDays(-AdminWindows.ActiveUserLongDays);
@@ -98,6 +109,24 @@ public class OverviewPageModel(
             is InviteStatus.Active);
     }
 
+    private async Task LoadAdaptersAsync(CancellationToken cancellationToken)
+    {
+        var repos = await dbContext.Repos
+            .AsNoTracking()
+            .IgnoreAutoIncludes()
+            .Select(x => new { x.AdapterData.Id, IsArchived = x.ArchivedAt != null })
+            .ToListAsync(cancellationToken);
+
+        Adapters = [.. repos
+            .GroupBy(x => x.Id)
+            .OrderBy(x => x.Key.Value, StringComparer.Ordinal)
+            .Select(x => new AdapterRow(
+                x.Key.Value,
+                KnownAdapters.IsKnown(x.Key),
+                x.Count(y => y.IsArchived is false),
+                x.Count(y => y.IsArchived)))];
+    }
+
     private async Task LoadStorageAsync(CancellationToken cancellationToken)
     {
         var latest = await dbContext.StorageUsageSamples.GetLatestDateAsync(cancellationToken);
@@ -123,16 +152,16 @@ public class OverviewPageModel(
             : null;
     }
 
-    private async Task LoadBackupsAsync(DateTime now, CancellationToken cancellationToken)
+    private async Task LoadBackupsAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         BackupListing = await backupStorage.ListBackups(cancellationToken);
-        BackupsCheckedAt = new DateTimeOffset(now, TimeSpan.Zero);
+        BackupsCheckedAt = now;
         Backups = BackupListing is BackupListing.Listed listed
             ? BackupStatus.Summarise(listed.Blobs, BackupsCheckedAt)
             : null;
     }
 
-    private async Task LoadTrafficAsync(DateTime now, CancellationToken cancellationToken)
+    private async Task LoadTrafficAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         Traffic = TrafficRow.PerFile(await dbContext.FileTransfers.GetTotalsSinceAsync(now.AddDays(-AdminWindows.TrafficDays), cancellationToken));
     }
@@ -142,7 +171,7 @@ public class OverviewPageModel(
         var repos = await dbContext.Repos
             .AsNoTracking()
             .IgnoreAutoIncludes()
-            .ToDictionaryAsync(x => x.Id, x => AdminFormat.Repo(x.Id, x.Name), cancellationToken);
+            .ToDictionaryAsync(x => x.Id, x => AdminFormat.Repo(x.Name, x.Tag), cancellationToken);
 
         var versions = await dbContext.ModVersions
             .AsNoTracking()
@@ -183,6 +212,8 @@ public class OverviewPageModel(
 
     /// <param name="RegisteredBytes">What the database accounts for, or <c>null</c> where it does not record sizes.</param>
     public record ContainerRow(StorageContainer Container, long StoredBytes, int BlobCount, long? RegisteredBytes);
+
+    public record AdapterRow(string AdapterId, bool IsKnown, int RepoCount, int ArchivedRepoCount);
 
     public record LargestModVersionRow(string Repo, string Mod, string Version, long SizeBytes);
 

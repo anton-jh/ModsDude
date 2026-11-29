@@ -248,6 +248,21 @@ public static class Problems
         Detail = "You cannot demote the only admin of the repo."
     };
 
+    public static CustomProblemDetails UnconfirmedCannotBeAdmin => new()
+    {
+        Type = ProblemType.UnconfirmedCannotBeAdmin,
+        Title = "Email not confirmed",
+        Detail = "Only a user who has confirmed their email can be an admin."
+    };
+
+    /// <summary>Every tag under the name is taken, by other users or by other repos.</summary>
+    public static CustomProblemDetails NoFreeTag => new()
+    {
+        Type = ProblemType.NoFreeTag,
+        Title = "Name taken",
+        Detail = "Too many have this name. Choose another."
+    };
+
     public static CustomProblemDetails CannotKickOnlyAdmin => new()
     {
         Type = ProblemType.CannotKickOnlyAdmin,
@@ -467,6 +482,13 @@ public static class Problems
         Detail = $"The images offered for version '{modVersionId.Value}' of mod '{modId.Value}' in repo '{repoId.Value}' contain more than one icon of a rendition, or two images of a kind at the same rendition and position."
     };
 
+    public static CustomProblemDetails InvalidModAttributes(ModId modId, ModVersionId modVersionId) => new()
+    {
+        Type = ProblemType.InvalidModAttributes,
+        Title = "The attributes do not fit a mod version",
+        Detail = $"The attributes offered for version '{modVersionId.Value}' of mod '{modId.Value}' are more than {ModVersion.MaximumAttributes}, or have a key that is blank or longer than {ModAttribute.MaximumKeyLength} characters, or a value longer than {ModAttribute.MaximumValueLength}."
+    };
+
     /// <summary>
     /// The head snapshot is what a check-out hands people, so a savegame whose current snapshot is
     /// missing is a savegame nobody can play. Deleting the savegame itself is a different act.
@@ -513,6 +535,13 @@ public static class Problems
         Type = ProblemType.UnknownModHubGame,
         Title = "Not a game ModHub is crawled for",
         Detail = $"'{game}' is not one of the ModHub games this server keeps track of."
+    };
+
+    public static CustomProblemDetails UnknownAdapter(string? adapterId) => new()
+    {
+        Type = ProblemType.UnknownAdapter,
+        Title = "Unknown game adapter",
+        Detail = $"'{adapterId}' is not a game adapter this server knows."
     };
 
     public static CustomProblemDetails InvalidCursor(string cursor) => new()
@@ -574,6 +603,13 @@ public static class Problems
         Type = ProblemType.InviteRedemptionConflict,
         Title = "The invite changed while you were joining",
         Detail = "Somebody else used or revoked this invite at the same moment. Try again."
+    };
+
+    public static CustomProblemDetails InviteChanged => new()
+    {
+        Type = ProblemType.InviteChanged,
+        Title = "Invite changed",
+        Detail = "Somebody else changed the invite at the same moment. Reload it and try again."
     };
 
     public static CustomProblemDetails InviteCannotGrantAdmin => new()
@@ -683,6 +719,14 @@ public static class Problems
         [JsonStringEnumMemberName(_typeBaseUri + "cannot-demote-only-admin")]
         CannotDemoteOnlyAdmin,
 
+        [EnumMember(Value = _typeBaseUri + "unconfirmed-cannot-be-admin")]
+        [JsonStringEnumMemberName(_typeBaseUri + "unconfirmed-cannot-be-admin")]
+        UnconfirmedCannotBeAdmin,
+
+        [EnumMember(Value = _typeBaseUri + "no-free-tag")]
+        [JsonStringEnumMemberName(_typeBaseUri + "no-free-tag")]
+        NoFreeTag,
+
         [EnumMember(Value = _typeBaseUri + "already-exists")]
         [JsonStringEnumMemberName(_typeBaseUri + "already-exists")]
         AlreadyExists,
@@ -747,6 +791,10 @@ public static class Problems
         [JsonStringEnumMemberName(_typeBaseUri + "invalid-image-set")]
         InvalidImageSet,
 
+        [EnumMember(Value = _typeBaseUri + "invalid-mod-attributes")]
+        [JsonStringEnumMemberName(_typeBaseUri + "invalid-mod-attributes")]
+        InvalidModAttributes,
+
         [EnumMember(Value = _typeBaseUri + "cannot-delete-head-savegame-snapshot")]
         [JsonStringEnumMemberName(_typeBaseUri + "cannot-delete-head-savegame-snapshot")]
         CannotDeleteHeadSavegameSnapshot,
@@ -782,6 +830,10 @@ public static class Problems
         [EnumMember(Value = _typeBaseUri + "invite-redemption-conflict")]
         [JsonStringEnumMemberName(_typeBaseUri + "invite-redemption-conflict")]
         InviteRedemptionConflict,
+
+        [EnumMember(Value = _typeBaseUri + "invite-changed")]
+        [JsonStringEnumMemberName(_typeBaseUri + "invite-changed")]
+        InviteChanged,
 
         [EnumMember(Value = _typeBaseUri + "invalid-invite-limits")]
         [JsonStringEnumMemberName(_typeBaseUri + "invalid-invite-limits")]
@@ -898,6 +950,10 @@ public static class Problems
         [EnumMember(Value = _typeBaseUri + "invalid-game-key")]
         [JsonStringEnumMemberName(_typeBaseUri + "invalid-game-key")]
         InvalidGameKey,
+
+        [EnumMember(Value = _typeBaseUri + "unknown-adapter")]
+        [JsonStringEnumMemberName(_typeBaseUri + "unknown-adapter")]
+        UnknownAdapter,
 
         [EnumMember(Value = _typeBaseUri + "invalid-request")]
         [JsonStringEnumMemberName(_typeBaseUri + "invalid-request")]

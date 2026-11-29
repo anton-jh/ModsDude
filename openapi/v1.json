@@ -673,12 +673,13 @@
       "GetProfileRevisionsResponse": {
         "additionalProperties": false,
         "properties": {
-          "hasMore": {
-            "type": "boolean"
-          },
           "headRevision": {
             "format": "int32",
             "type": "integer"
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
           },
           "revisions": {
             "items": {
@@ -698,8 +699,9 @@
             },
             "type": "array"
           },
-          "hasMore": {
-            "type": "boolean"
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "type": "object"
@@ -707,12 +709,13 @@
       "GetSavegameSnapshotsResponse": {
         "additionalProperties": false,
         "properties": {
-          "hasMore": {
-            "type": "boolean"
-          },
           "headSnapshot": {
             "format": "int32",
             "type": "integer"
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
           },
           "snapshots": {
             "items": {
@@ -815,6 +818,10 @@
               "$ref": "#/components/schemas/ModAttributeDto"
             },
             "type": "array"
+          },
+          "attributesRevision": {
+            "format": "int32",
+            "type": "integer"
           },
           "contentHash": {
             "type": "string"
@@ -1058,6 +1065,8 @@
           "https://server.modsdude.com/api/problems/not-authenticated",
           "https://server.modsdude.com/api/problems/cannot-kick-only-admin",
           "https://server.modsdude.com/api/problems/cannot-demote-only-admin",
+          "https://server.modsdude.com/api/problems/unconfirmed-cannot-be-admin",
+          "https://server.modsdude.com/api/problems/no-free-tag",
           "https://server.modsdude.com/api/problems/already-exists",
           "https://server.modsdude.com/api/problems/file-not-found",
           "https://server.modsdude.com/api/problems/user-already-member",
@@ -1074,6 +1083,7 @@
           "https://server.modsdude.com/api/problems/invalid-hash",
           "https://server.modsdude.com/api/problems/invalid-file-size",
           "https://server.modsdude.com/api/problems/invalid-image-set",
+          "https://server.modsdude.com/api/problems/invalid-mod-attributes",
           "https://server.modsdude.com/api/problems/cannot-delete-head-savegame-snapshot",
           "https://server.modsdude.com/api/problems/not-archived",
           "https://server.modsdude.com/api/problems/batch-too-large",
@@ -1083,6 +1093,7 @@
           "https://server.modsdude.com/api/problems/invite-not-usable",
           "https://server.modsdude.com/api/problems/invite-code-not-yours",
           "https://server.modsdude.com/api/problems/invite-redemption-conflict",
+          "https://server.modsdude.com/api/problems/invite-changed",
           "https://server.modsdude.com/api/problems/invalid-invite-limits",
           "https://server.modsdude.com/api/problems/invite-cannot-grant-admin",
           "https://server.modsdude.com/api/problems/profile-revision-stale",
@@ -1112,6 +1123,7 @@
           "https://server.modsdude.com/api/problems/invalid-name",
           "https://server.modsdude.com/api/problems/invalid-label",
           "https://server.modsdude.com/api/problems/invalid-game-key",
+          "https://server.modsdude.com/api/problems/unknown-adapter",
           "https://server.modsdude.com/api/problems/invalid-request",
           "https://server.modsdude.com/api/problems/unexpected"
         ],
@@ -1125,6 +1137,8 @@
           "NotAuthenticated",
           "CannotKickOnlyAdmin",
           "CannotDemoteOnlyAdmin",
+          "UnconfirmedCannotBeAdmin",
+          "NoFreeTag",
           "AlreadyExists",
           "FileNotFound",
           "UserAlreadyMember",
@@ -1141,6 +1155,7 @@
           "InvalidHash",
           "InvalidFileSize",
           "InvalidImageSet",
+          "InvalidModAttributes",
           "CannotDeleteHeadSavegameSnapshot",
           "NotArchived",
           "BatchTooLarge",
@@ -1150,6 +1165,7 @@
           "InviteNotUsable",
           "InviteCodeNotYours",
           "InviteRedemptionConflict",
+          "InviteChanged",
           "InvalidInviteLimits",
           "InviteCannotGrantAdmin",
           "ProfileRevisionStale",
@@ -1179,6 +1195,7 @@
           "InvalidName",
           "InvalidLabel",
           "InvalidGameKey",
+          "UnknownAdapter",
           "InvalidRequest",
           "Unexpected"
         ]
@@ -1221,6 +1238,10 @@
           "id": {
             "format": "guid",
             "type": "string"
+          },
+          "ignoreListVersion": {
+            "format": "int32",
+            "type": "integer"
           },
           "name": {
             "type": "string"
@@ -1554,6 +1575,10 @@
               "$ref": "#/components/schemas/ModAttributeDto"
             },
             "type": "array"
+          },
+          "attributesRevision": {
+            "format": "int32",
+            "type": "integer"
           },
           "contentHash": {
             "type": "string"
@@ -2124,6 +2149,22 @@
         "properties": {
           "displayName": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SetModVersionAttributesRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "items": {
+              "$ref": "#/components/schemas/ModAttributeDto"
+            },
+            "type": "array"
+          },
+          "attributesRevision": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -5221,6 +5262,123 @@
         ]
       }
     },
+    "/api/v1/repos/{repoId}/mods/{modId}/versions/{versionId}/attributes": {
+      "put": {
+        "operationId": "SetModVersionAttributesV1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repoId",
+            "required": true,
+            "schema": {
+              "format": "guid",
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "in": "path",
+            "name": "modId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          },
+          {
+            "in": "path",
+            "name": "versionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 3
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetModVersionAttributesRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-name": "request",
+          "x-position": 4
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "ModsDude": []
+          }
+        ],
+        "tags": [
+          "Mods"
+        ]
+      }
+    },
     "/api/v1/repos/{repoId}/mods/{modId}/versions/{versionId}/dependents": {
       "get": {
         "operationId": "GetModVersionDependentsV1",
@@ -6651,11 +6809,10 @@
           },
           {
             "in": "query",
-            "name": "skip",
+            "name": "cursor",
             "schema": {
-              "format": "int32",
               "nullable": true,
-              "type": "integer"
+              "type": "string"
             },
             "x-position": 3
           },
@@ -7854,11 +8011,10 @@
           },
           {
             "in": "query",
-            "name": "skip",
+            "name": "cursor",
             "schema": {
-              "format": "int32",
               "nullable": true,
-              "type": "integer"
+              "type": "string"
             },
             "x-position": 3
           },
@@ -8269,11 +8425,10 @@
           },
           {
             "in": "query",
-            "name": "skip",
+            "name": "cursor",
             "schema": {
-              "format": "int32",
               "nullable": true,
-              "type": "integer"
+              "type": "string"
             },
             "x-position": 3
           },
@@ -8770,74 +8925,6 @@
         ],
         "tags": [
           "TrustCodes"
-        ]
-      }
-    },
-    "/api/v1/users": {
-      "get": {
-        "operationId": "GetUsersV1",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/UserDto"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": ""
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          },
-          "412": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "ModsDude": []
-          }
-        ],
-        "tags": [
-          "Users"
         ]
       }
     },

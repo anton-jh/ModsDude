@@ -11,7 +11,7 @@ namespace ModsDude.Client.Core.Tests.Connectivity;
 /// </summary>
 public class ConnectionRetryTests
 {
-    private readonly TestTimeProvider _time = new();
+    private readonly CountingTimeProvider _time = new();
     private readonly ConnectionRetry _retry;
 
 
@@ -190,11 +190,11 @@ public class ConnectionRetryTests
     /// </summary>
     private static async Task WaitUntil(Func<bool> condition)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(5);
 
         while (condition() is false)
         {
-            if (DateTime.UtcNow > deadline)
+            if (DateTimeOffset.UtcNow > deadline)
             {
                 throw new TimeoutException("The retry never got there.");
             }

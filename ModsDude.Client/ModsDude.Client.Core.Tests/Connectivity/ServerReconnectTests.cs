@@ -10,7 +10,7 @@ namespace ModsDude.Client.Core.Tests.Connectivity;
 /// <summary>Probing a server that stopped answering, and reading everything again once it does.</summary>
 public sealed class ServerReconnectTests : IDisposable
 {
-    private readonly TestTimeProvider _time = new();
+    private readonly CountingTimeProvider _time = new();
     private readonly ServerConnection _connection = new();
     private readonly ConnectionRetry _retry;
     private readonly Probe _probe;
@@ -134,11 +134,11 @@ public sealed class ServerReconnectTests : IDisposable
 
     private static async Task WaitUntil(Func<bool> condition)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(5);
 
         while (condition() is false)
         {
-            if (DateTime.UtcNow > deadline)
+            if (DateTimeOffset.UtcNow > deadline)
             {
                 throw new TimeoutException("The reconnect never got there.");
             }

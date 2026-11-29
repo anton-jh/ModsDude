@@ -44,7 +44,7 @@ internal sealed class FakeSavegameServer : ISavegamesClient, IFilesClient
             RepoId = RepoId,
             Name = "Season 4",
             ProfileId = ProfileId,
-            Created = DateTime.UtcNow
+            Created = DateTimeOffset.UtcNow
         };
     }
 
@@ -349,13 +349,24 @@ internal sealed class FakeSavegameServer : ISavegamesClient, IFilesClient
         return Task.FromResult(response);
     }
 
-    public Task<GetSavegameSnapshotsResponse> GetSavegameSnapshotsV1Async(Guid repoId, Guid savegameId, int? skip = null, int? limit = null, CancellationToken cancellationToken = default)
-        => Task.FromResult(new GetSavegameSnapshotsResponse
+    /// <summary>Overrides the page size the client asks for, so paging shows up without hundreds of snapshots.</summary>
+    public int? SnapshotPageSize { get; set; }
+
+    /// <summary>Pages newest first, with the last number read as the cursor, as the server does.</summary>
+    public Task<GetSavegameSnapshotsResponse> GetSavegameSnapshotsV1Async(Guid repoId, Guid savegameId, string? cursor = null, int? limit = null, CancellationToken cancellationToken = default)
+    {
+        var before = cursor is null ? int.MaxValue : int.Parse(cursor, System.Globalization.CultureInfo.InvariantCulture);
+        var pageSize = SnapshotPageSize ?? limit ?? 50;
+        var older = _snapshots.Where(x => x.Number < before).OrderByDescending(x => x.Number).ToList();
+        var page = older.Take(pageSize).ToList();
+
+        return Task.FromResult(new GetSavegameSnapshotsResponse
         {
-            Snapshots = [.. _snapshots],
+            Snapshots = page,
             HeadSnapshot = _savegame.Head?.Number ?? 0,
-            HasMore = false
+            NextCursor = older.Count > pageSize ? page[^1].Number.ToString(System.Globalization.CultureInfo.InvariantCulture) : null
         });
+    }
 
     public Task<CreateSavegameDownloadLinkResponse> CreateSavegameDownloadLinkV1Async(CreateSavegameDownloadLinkRequest request, CancellationToken cancellationToken = default)
     {
@@ -383,7 +394,7 @@ internal sealed class FakeSavegameServer : ISavegamesClient, IFilesClient
     }
 
 
-    public Task<GetSavegameCheckoutsResponse> GetSavegameCheckoutsV1Async(Guid repoId, Guid savegameId, int? skip = null, int? limit = null, CancellationToken cancellationToken = default)
+    public Task<GetSavegameCheckoutsResponse> GetSavegameCheckoutsV1Async(Guid repoId, Guid savegameId, string? cursor = null, int? limit = null, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
     public Task ArchiveSavegameV1Async(Guid repoId, Guid savegameId, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
@@ -461,7 +472,7 @@ internal sealed class FakeSavegameServer : ISavegamesClient, IFilesClient
             ProfileRevision = profileRevision,
             ContentHash = contentHash,
             SizeBytes = sizeBytes,
-            Created = DateTime.UtcNow,
+            Created = DateTimeOffset.UtcNow,
             CreatedBy = new UserDto { Id = "someone", DisplayName = "Someone", Tag = "0001" },
             Label = label,
             Origin = origin,
@@ -480,7 +491,7 @@ internal sealed class FakeSavegameServer : ISavegamesClient, IFilesClient
         RepoId = RepoId,
         SavegameId = _savegame.Id,
         User = user ?? _me,
-        TakenAt = DateTime.UtcNow,
+        TakenAt = DateTimeOffset.UtcNow,
         Status = SavegameCheckoutStatus.Held
     };
 

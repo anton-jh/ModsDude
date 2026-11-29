@@ -6,7 +6,7 @@ namespace ModsDude.Server.Domain.Tests.Savegames;
 
 public class SavegameSnapshotRequestTests
 {
-    private static readonly DateTime _at = new(2026, 3, 3, 20, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _at = new(2026, 3, 3, 20, 0, 0, TimeSpan.Zero);
 
 
     [Fact]

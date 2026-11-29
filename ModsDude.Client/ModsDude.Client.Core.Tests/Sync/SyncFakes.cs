@@ -120,8 +120,8 @@ internal sealed class FakeSyncServer : IProfileModPinsClient, IModsClient, IFile
             Locked = locked,
             Attributes = [],
             Images = [],
-            Created = DateTime.UtcNow,
-            Updated = DateTime.UtcNow
+            Created = DateTimeOffset.UtcNow,
+            Updated = DateTimeOffset.UtcNow
         };
     }
 
@@ -202,6 +202,8 @@ internal sealed class FakeSyncServer : IProfileModPinsClient, IModsClient, IFile
         => throw new NotSupportedException();
     public Task<MoveModVersionResponse> MoveModVersionV1Async(Guid repoId, string modId, string versionId, MoveModVersionRequest request, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
+    public Task<ModDto> SetModVersionAttributesV1Async(Guid repoId, string modId, string versionId, SetModVersionAttributesRequest request, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
     public Task<ModDto> SetModVersionImagesV1Async(Guid repoId, string modId, string versionId, SetModVersionImagesRequest request, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
     public Task<CreateModUploadLinkResponse> CreateModUploadLinkV1Async(CreateModUploadLinkRequest request, CancellationToken cancellationToken = default)
@@ -254,6 +256,11 @@ internal sealed class FakeModFolderAdapter(string modFolder, bool supportsHardli
     public ModTargets ModTargets => new(Target);
 
     public SavegameCompatibilityPolicy SavegameCompatibility { get; } = new(1, 1, 5, 50);
+
+    public int AttributesRevision => 1;
+
+    public Task<IReadOnlyList<ModAttribute>?> ReadAttributesAsync(string path, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<ModAttribute>?>([]);
 
 
     /// <summary>Every file the adapter has opened, by name - which is what a scan costs.</summary>
@@ -475,7 +482,7 @@ internal sealed class FakeHeldSavegames(SyncManifestStore manifests)
 
     private void Add(Guid? profileId, int? targetRevision)
         => _held.Add(new SavegameCheckoutBinding(
-            Guid.NewGuid(), Guid.NewGuid(), Keys.Slot("savegame1"), 1, "aaaa", DateTime.UtcNow)
+            Guid.NewGuid(), Guid.NewGuid(), Keys.Slot("savegame1"), 1, "aaaa", DateTimeOffset.UtcNow)
         {
             ProfileId = profileId,
             ProfileRevision = targetRevision ?? 1,

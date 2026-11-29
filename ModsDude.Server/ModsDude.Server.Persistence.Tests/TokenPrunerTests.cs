@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using ModsDude.Server.Application.Services;
+using Microsoft.Extensions.Time.Testing;
 using ModsDude.Server.Persistence.Accounts;
 using ModsDude.Server.Persistence.DbContexts;
 using OpenIddict.Abstractions;
@@ -11,11 +11,11 @@ namespace ModsDude.Server.Persistence.Tests;
 [Collection(nameof(DatabaseCollection))]
 public class TokenPrunerTests : IAsyncLifetime
 {
-    private static readonly DateTime _now = new(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _now = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
 
     private readonly ServiceProvider _services = new ServiceCollection()
         .AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(DatabaseFixture.ConnectionString))
-        .AddSingleton<ITimeService>(new FixedTime(_now))
+        .AddSingleton<TimeProvider>(new FakeTimeProvider(_now))
         .AddScoped<ITokenPruner, TokenPruner>()
         .AddOpenIddict()
         .AddCore(options => options.UseEntityFrameworkCore().UseDbContext<ApplicationDbContext>())
@@ -64,7 +64,7 @@ public class TokenPrunerTests : IAsyncLifetime
         return await scope.ServiceProvider.GetRequiredService<ITokenPruner>().PruneAsync(CancellationToken.None);
     }
 
-    private async Task<string> GivenAToken(string status, DateTime created, DateTime? expires = null)
+    private async Task<string> GivenAToken(string status, DateTimeOffset created, DateTimeOffset? expires = null)
     {
         using var scope = _services.CreateScope();
         var tokens = scope.ServiceProvider.GetRequiredService<IOpenIddictTokenManager>();
@@ -74,8 +74,8 @@ public class TokenPrunerTests : IAsyncLifetime
             Status = status,
             Subject = Guid.NewGuid().ToString(),
             Type = TokenTypeHints.RefreshToken,
-            CreationDate = new DateTimeOffset(created),
-            ExpirationDate = expires is DateTime expiry ? new DateTimeOffset(expiry) : null
+            CreationDate = created,
+            ExpirationDate = expires
         });
 
         return (await tokens.GetIdAsync(token))!;
@@ -86,11 +86,5 @@ public class TokenPrunerTests : IAsyncLifetime
         using var scope = _services.CreateScope();
 
         return await scope.ServiceProvider.GetRequiredService<IOpenIddictTokenManager>().FindByIdAsync(id) is not null;
-    }
-
-
-    private sealed class FixedTime(DateTime now) : ITimeService
-    {
-        public DateTime Now() => now;
     }
 }

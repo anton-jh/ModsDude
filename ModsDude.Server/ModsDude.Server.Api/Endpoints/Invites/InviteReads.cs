@@ -14,7 +14,7 @@ internal static class InviteReads
         ApplicationDbContext dbContext,
         RepoId repoId,
         IReadOnlyList<RepoInvite> invites,
-        DateTime now,
+        DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         var levels = await dbContext.RepoMemberships.GetLevelsAsync(repoId, cancellationToken);

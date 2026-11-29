@@ -1,6 +1,5 @@
 using Hangfire;
 using Microsoft.Extensions.Options;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Persistence.Retention;
 
 namespace ModsDude.Server.Api.Maintenance;
@@ -11,7 +10,7 @@ namespace ModsDude.Server.Api.Maintenance;
 /// </summary>
 public class RetentionJobs(
     IRetentionSweeper sweeper,
-    ITimeService timeService,
+    TimeProvider time,
     IOptions<RetentionOptions> options)
 {
     public const string ScheduleJobId = "retention-schedule";
@@ -65,7 +64,7 @@ public class RetentionJobs(
 
     private (DateOnly Today, DateTimeOffset Now) Now()
     {
-        DateTimeOffset now = timeService.Now();
+        var now = time.GetUtcNow();
         var zone = TimeZoneInfo.FindSystemTimeZoneById(options.Value.TimeZone);
 
         return (DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime), now);

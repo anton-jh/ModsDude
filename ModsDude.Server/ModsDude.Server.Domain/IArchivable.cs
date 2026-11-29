@@ -28,7 +28,7 @@ namespace ModsDude.Server.Domain;
 public interface IArchivable
 {
     /// <summary>When this was archived, or null while it is not.</summary>
-    DateTime? ArchivedAt { get; }
+    DateTimeOffset? ArchivedAt { get; }
 
     bool IsArchived => ArchivedAt is not null;
 }

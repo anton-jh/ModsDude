@@ -136,7 +136,7 @@ public class ModImageCacheTests : IDisposable
     }
 
 
-    private ModImageCache CreateCache() => new(() => _settings, NullLogger<ModImageCache>.Instance);
+    private ModImageCache CreateCache() => new(() => _settings, TimeProvider.System, NullLogger<ModImageCache>.Instance);
 
     /// <summary>
     /// Writes an entry and backdates it, since least-recently-used is approximated by last-write

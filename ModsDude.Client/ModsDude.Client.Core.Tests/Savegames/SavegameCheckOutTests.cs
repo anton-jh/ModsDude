@@ -112,7 +112,7 @@ public class SavegameCheckOutTests
             RepoId = harness.Server.RepoId,
             SavegameId = harness.Server.SavegameId,
             User = new UserDto { Id = "bob", DisplayName = "Bob", Tag = "0001" },
-            TakenAt = DateTime.UtcNow,
+            TakenAt = DateTimeOffset.UtcNow,
             Status = SavegameCheckoutStatus.Held
         };
 
@@ -132,7 +132,7 @@ public class SavegameCheckOutTests
         using var harness = new SavegameHarness();
         await harness.SeedHeadAsync("a savegame");
 
-        var since = DateTime.UtcNow.AddHours(-3);
+        var since = DateTimeOffset.UtcNow.AddHours(-3);
         harness.Server.HeldBySomebodyElse = new SavegameCheckoutDto
         {
             Id = Guid.NewGuid(),
@@ -140,7 +140,7 @@ public class SavegameCheckOutTests
             SavegameId = harness.Server.SavegameId,
             User = new UserDto { Id = "bob", DisplayName = "Bob", Tag = "0001" },
             TakenAt = since,
-            EndedAt = DateTime.UtcNow,
+            EndedAt = DateTimeOffset.UtcNow,
             EndedReason = SavegameCheckoutEndReason.TakenOver,
             Status = SavegameCheckoutStatus.Ended
         };
@@ -447,6 +447,21 @@ public class SavegameCheckOutTests
     }
 
     [Fact]
+    public async Task Taking_a_copy_of_a_snapshot_beyond_the_first_page_finds_it()
+    {
+        using var harness = new SavegameHarness();
+        var first = await harness.SeedHeadAsync("a savegame");
+
+        harness.Server.CheckInFromAnotherMachine(await harness.PackedAsync("a savegame, played once"));
+        harness.Server.CheckInFromAnotherMachine(await harness.PackedAsync("a savegame, played twice"));
+        harness.Server.SnapshotPageSize = 1;
+
+        await harness.CheckOut.TakeCopyAsync(harness.Game, harness.Server.Savegame, first.Number, _slot1, CancellationToken.None);
+
+        Assert.Equal("a savegame", harness.ReadSlotFile(_slot1));
+    }
+
+    [Fact]
     public async Task Taking_a_copy_of_a_pruned_snapshot_says_so()
     {
         using var harness = new SavegameHarness();
@@ -659,7 +674,7 @@ public class SavegameCheckOutTests
         var id = Guid.NewGuid();
         var hash = await harness.HashSlotAsync(slot);
 
-        harness.Bindings.Bind(harness.Game.Identity, new SavegameCheckoutBinding(harness.Server.RepoId, id, slot, 1, hash, DateTime.UtcNow)
+        harness.Bindings.Bind(harness.Game.Identity, new SavegameCheckoutBinding(harness.Server.RepoId, id, slot, 1, hash, DateTimeOffset.UtcNow)
         {
             ProfileId = null
         });

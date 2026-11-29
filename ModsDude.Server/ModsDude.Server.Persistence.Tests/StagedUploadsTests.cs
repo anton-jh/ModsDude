@@ -227,7 +227,7 @@ public class StagedUploadsTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var label = new ModBlobLabel(repoId, "A repo", new AdapterIdentifier("_test@1"), userId, "Anton", DateTime.UtcNow, _modId, _versionId, "A mod", "a_mod.zip");
+        var label = new ModBlobLabel(repoId, "A repo", new AdapterIdentifier("_test@1"), userId, "Anton", DateTimeOffset.UtcNow, _modId, _versionId, "A mod", "a_mod.zip");
 
         return await StagedUploads(dbContext).StoreModAsync(repoId, _modId, _versionId, userId, uploadId, contentHash, label, CancellationToken.None);
     }
@@ -236,7 +236,7 @@ public class StagedUploadsTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var label = new SavegameBlobLabel(repoId, "A repo", new AdapterIdentifier("_test@1"), userId, "Anton", DateTime.UtcNow, savegameId, "A save");
+        var label = new SavegameBlobLabel(repoId, "A repo", new AdapterIdentifier("_test@1"), userId, "Anton", DateTimeOffset.UtcNow, savegameId, "A save");
 
         return await StagedUploads(dbContext).StoreSavegameAsync(repoId, savegameId, _hash, userId, uploadId, sizeBytes, label, CancellationToken.None);
     }

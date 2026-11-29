@@ -17,7 +17,7 @@ namespace ModsDude.Server.Domain.Profiles;
 public class Profile(
     RepoId repoId,
     ProfileName name,
-    DateTime created,
+    DateTimeOffset created,
     ProfileCreateRequestId createRequestId)
     : IArchivable
 {
@@ -40,7 +40,7 @@ public class Profile(
     /// its own editor, so a rename does not make an ignore list change look stale, nor the other way round.
     /// </summary>
     public int IgnoredVersion { get; private set; }
-    public DateTime Created { get; } = created;
+    public DateTimeOffset Created { get; } = created;
 
     /// <summary>
     /// The revision a read means when it does not say, and the only one a write may produce a
@@ -50,7 +50,7 @@ public class Profile(
     public RevisionNumber HeadRevision { get; private set; } = RevisionNumber.None;
 
     /// <inheritdoc cref="IArchivable.ArchivedAt"/>
-    public DateTime? ArchivedAt { get; private set; }
+    public DateTimeOffset? ArchivedAt { get; private set; }
 
     public bool IsArchived => ArchivedAt is not null;
 
@@ -77,7 +77,7 @@ public class Profile(
         IgnoredVersion++;
     }
 
-    public void Archive(DateTime now)
+    public void Archive(DateTimeOffset now)
     {
         if (ArchivedAt is not null)
         {
@@ -124,7 +124,7 @@ public class Profile(
         IReadOnlyCollection<ProfileModPin> pins,
         IReadOnlyCollection<ProfileModPin> previousPins,
         UserId createdBy,
-        DateTime now,
+        DateTimeOffset now,
         string? label = null,
         ProfileRevisionOrigin origin = ProfileRevisionOrigin.Saved,
         ProfileId? sourceProfileId = null,

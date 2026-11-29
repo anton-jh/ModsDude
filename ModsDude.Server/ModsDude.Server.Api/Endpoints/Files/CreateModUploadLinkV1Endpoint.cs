@@ -1,11 +1,11 @@
 ﻿using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Api.Maintenance;
 using ModsDude.Server.Application.Authorization;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Mods;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
@@ -50,7 +50,7 @@ public class CreateModUploadLinkV1Endpoint : IEndpoint
         IModStorageService modStorageService,
         IStorageMaintenance storageMaintenance,
         IOptions<StorageMaintenanceOptions> maintenanceOptions,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         CancellationToken cancellationToken)
     {
@@ -80,17 +80,20 @@ public class CreateModUploadLinkV1Endpoint : IEndpoint
         // registration that never committed is finished by registering without re-uploading; and the file
         // of a deleted version is deleted here so the version can be uploaded again, or makes the client
         // try again later.
-        var modVersion = await dbContext.ModVersions.GetAsync(new RepoId(request.RepoId), new ModId(request.ModId), new ModVersionId(request.VersionId), cancellationToken);
-        if (modVersion is not null)
+        var repoId = new RepoId(request.RepoId);
+        var modId = new ModId(request.ModId);
+        var versionId = new ModVersionId(request.VersionId);
+
+        if (await dbContext.ModVersions.AnyAsync(x => x.RepoId == repoId && x.ModId == modId && x.Id == versionId, cancellationToken))
         {
-            return TypedResults.BadRequest(Problems.ModVersionAlreadyRegistered(new(request.RepoId), new(request.ModId), new(request.VersionId)));
+            return TypedResults.BadRequest(Problems.ModVersionAlreadyRegistered(repoId, modId, versionId));
         }
 
-        if (await modStorageService.GetStoredMod(new(request.RepoId), new(request.ModId), new(request.VersionId), cancellationToken) is { } stored)
+        if (await modStorageService.GetStoredMod(repoId, modId, versionId, cancellationToken) is { } stored)
         {
             var deletion = maintenanceOptions.Value.Enabled
                 ? await storageMaintenance.DeleteReleasedModFileAsync(
-                    new RepoId(request.RepoId), new ModId(request.ModId), new ModVersionId(request.VersionId),
+                    repoId, modId, versionId,
                     maintenanceOptions.Value.MinimumSoftDeleteDays,
                     cancellationToken)
                 : ReleasedModFileDeletion.Refused;
@@ -100,11 +103,11 @@ public class CreateModUploadLinkV1Endpoint : IEndpoint
                 case ReleasedModFileDeletion.Deleted:
                     break;
                 case ReleasedModFileDeletion.NotReleased:
-                    return TypedResults.BadRequest(Problems.ModFileAlreadyPresent(new(request.RepoId), new(request.ModId), new(request.VersionId), stored.RecordedContentHash));
+                    return TypedResults.BadRequest(Problems.ModFileAlreadyPresent(repoId, modId, versionId, stored.RecordedContentHash));
                 case ReleasedModFileDeletion.Registered:
-                    return TypedResults.BadRequest(Problems.ModVersionAlreadyRegistered(new(request.RepoId), new(request.ModId), new(request.VersionId)));
+                    return TypedResults.BadRequest(Problems.ModVersionAlreadyRegistered(repoId, modId, versionId));
                 case ReleasedModFileDeletion.Refused:
-                    return TypedResults.BadRequest(Problems.ModFileAwaitingDeletion(new(request.RepoId), new(request.ModId), new(request.VersionId)));
+                    return TypedResults.BadRequest(Problems.ModFileAwaitingDeletion(repoId, modId, versionId));
             }
         }
 
@@ -114,14 +117,14 @@ public class CreateModUploadLinkV1Endpoint : IEndpoint
         // when the link is renewed, so an upload under way stays queued as long as it needs.
         await dbContext.QueueUploadAsync(
             StorageContainer.Mods,
-            BlobNames.Upload(new RepoId(request.RepoId), userId, uploadId),
-            new RepoId(request.RepoId),
+            BlobNames.Upload(repoId, userId, uploadId),
+            repoId,
             userId,
             cancellationToken);
 
-        var link = await modStorageService.GetUploadLink(new(request.RepoId), userId, uploadId, cancellationToken);
+        var link = await modStorageService.GetUploadLink(repoId, userId, uploadId, cancellationToken);
 
-        dbContext.FileTransfers.Add(new FileTransfer(new(request.RepoId), userId, TransferredFile.Mod, TransferDirection.Upload, request.SizeBytes, timeService.Now()));
+        dbContext.FileTransfers.Add(new FileTransfer(repoId, userId, TransferredFile.Mod, TransferDirection.Upload, request.SizeBytes, time.GetUtcNow()));
         await unitOfWork.CommitAsync(cancellationToken);
 
         return TypedResults.Ok(new CreateModUploadLinkResponse(link, uploadId.Value, modStorageService.ContentHashMetadataKey));

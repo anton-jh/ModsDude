@@ -7,10 +7,10 @@ public class StorageMaintenanceStatus
 
 
     public int Id { get; private set; } = SingletonId;
-    public DateTime? LastRun { get; private set; }
+    public DateTimeOffset? LastRun { get; private set; }
 
     /// <summary>When the findings were last replaced.</summary>
-    public DateTime? LastAudit { get; private set; }
+    public DateTimeOffset? LastAudit { get; private set; }
 
     /// <summary>Why the last run wrote or deleted nothing. Empty when it was free to.</summary>
     public List<string> Refusals { get; private set; } = [];
@@ -18,7 +18,7 @@ public class StorageMaintenanceStatus
     public int DeletedInLastRun { get; private set; }
 
 
-    public void RecordRun(DateTime now, bool audited, IReadOnlyList<string> refusals, int deleted)
+    public void RecordRun(DateTimeOffset now, bool audited, IReadOnlyList<string> refusals, int deleted)
     {
         LastRun = now;
 

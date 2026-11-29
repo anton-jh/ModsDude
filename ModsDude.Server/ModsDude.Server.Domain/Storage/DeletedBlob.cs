@@ -10,12 +10,12 @@ public class DeletedBlob
     {
     }
 
-    public DeletedBlob(BlobDeletionCandidate candidate, StoredBlob blob, DateTime deleted)
+    public DeletedBlob(BlobDeletionCandidate candidate, StoredBlob blob, DateTimeOffset deleted)
     {
         Container = candidate.Container;
         BlobName = blob.Name;
         SizeBytes = blob.Length;
-        LastModified = blob.LastModified.UtcDateTime;
+        LastModified = blob.LastModified;
         Metadata = new Dictionary<string, string>(blob.Metadata, StringComparer.OrdinalIgnoreCase);
         Reason = candidate.Reason;
         RequestedBy = candidate.RequestedBy;
@@ -27,9 +27,9 @@ public class DeletedBlob
     public StorageContainer Container { get; private set; }
     public string BlobName { get; private set; } = string.Empty;
     public long SizeBytes { get; private set; }
-    public DateTime LastModified { get; private set; }
+    public DateTimeOffset LastModified { get; private set; }
     public IReadOnlyDictionary<string, string> Metadata { get; private set; } = new Dictionary<string, string>();
     public BlobDeletionReason Reason { get; private set; }
     public string? RequestedBy { get; private set; }
-    public DateTime Deleted { get; private set; }
+    public DateTimeOffset Deleted { get; private set; }
 }

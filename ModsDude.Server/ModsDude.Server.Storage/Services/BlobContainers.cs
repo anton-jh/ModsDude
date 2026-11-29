@@ -6,7 +6,6 @@ using Azure.Storage.Sas;
 using Microsoft.Extensions.Logging;
 using ModsDude.Server.Application.Dependencies;
 using ModsDude.Server.Application.Exceptions;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Storage;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -16,7 +15,7 @@ namespace ModsDude.Server.Storage.Services;
 internal class BlobContainers(
     BlobServiceClient blobServiceClient,
     IUserDelegationKeyCache keyCache,
-    ITimeService timeService,
+    TimeProvider time,
     ILogger<BlobContainers> logger)
     : IBlobContainers
 {
@@ -133,7 +132,7 @@ internal class BlobContainers(
 
         var source = Client(container).GetBlobClient(upload.Name);
         var target = Client(container).GetBlockBlobClient(destination);
-        var sourceLink = new Uri(await BlobSasLinks.CreateAsync(keyCache, source, BlobSasPermissions.Read, new DateTimeOffset(timeService.Now()), cancellationToken));
+        var sourceLink = new Uri(await BlobSasLinks.CreateAsync(keyCache, source, BlobSasPermissions.Read, time.GetUtcNow(), cancellationToken));
 
         // Ids of their own for every copy, so two copies to one destination at once never commit each
         // other's blocks. Every id has the same length, as storage requires.

@@ -23,7 +23,7 @@ namespace ModsDude.Client.Core.Imagery;
 /// refreshes the timestamp once it has gone stale.
 /// </para>
 /// </remarks>
-public sealed class ModImageCache(Func<ImageCacheSettings> getSettings, ILogger<ModImageCache> logger) : IModImageCache
+public sealed class ModImageCache(Func<ImageCacheSettings> getSettings, TimeProvider time, ILogger<ModImageCache> logger) : IModImageCache
 {
     /// <summary>
     /// Walking the directory costs the same whether one file or a thousand were added since, so
@@ -237,10 +237,11 @@ public sealed class ModImageCache(Func<ImageCacheSettings> getSettings, ILogger<
         try
         {
             var written = File.GetLastWriteTimeUtc(path);
+            var now = time.GetUtcNow().UtcDateTime;
 
-            if (DateTime.UtcNow - written > _timestampRefreshInterval)
+            if (now - written > _timestampRefreshInterval)
             {
-                File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+                File.SetLastWriteTimeUtc(path, now);
             }
         }
         catch (Exception exception)

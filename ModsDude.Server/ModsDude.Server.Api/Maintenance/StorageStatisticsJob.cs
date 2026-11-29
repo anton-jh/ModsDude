@@ -1,5 +1,4 @@
 using Hangfire;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Persistence.Statistics;
 
 namespace ModsDude.Server.Api.Maintenance;
@@ -9,7 +8,7 @@ namespace ModsDude.Server.Api.Maintenance;
 /// </summary>
 public class StorageStatisticsJob(
     IStorageStatisticsRecorder recorder,
-    ITimeService timeService)
+    TimeProvider time)
 {
     public const string JobId = "storage-statistics";
 
@@ -24,6 +23,6 @@ public class StorageStatisticsJob(
     [DisableConcurrentExecution(timeoutInSeconds: 60)]
     public Task RecordAsync(CancellationToken cancellationToken)
     {
-        return recorder.RecordAsync(DateOnly.FromDateTime(timeService.Now()), cancellationToken);
+        return recorder.RecordAsync(DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime), cancellationToken);
     }
 }

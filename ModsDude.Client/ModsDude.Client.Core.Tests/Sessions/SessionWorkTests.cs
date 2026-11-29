@@ -138,18 +138,18 @@ public class SessionWorkTests
         }
 
         public ResourceLeases Leases { get; } = new();
-        public TestTimeProvider Time { get; } = new();
+        public CountingTimeProvider Time { get; } = new();
         public List<string> Events { get; } = [];
         public FakePresence Presence { get; }
         public SessionWork Work { get; }
 
         public async Task WaitForTimerAsync()
         {
-            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+            var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(5);
 
             while (Time.PendingTimers == 0)
             {
-                Assert.True(DateTime.UtcNow < deadline, "The stop never started waiting.");
+                Assert.True(DateTimeOffset.UtcNow < deadline, "The stop never started waiting.");
 
                 await Task.Delay(10);
             }

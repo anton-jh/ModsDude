@@ -201,9 +201,18 @@ internal static class FarmingSimulatorModAttributes
             kinds.Add(Map);
         }
 
+        // Most important first, because a version keeps only the first ModAttributeLimits.MaximumAttributes:
+        // a map lists far more categories and brands than that.
         var attributes = new List<ModAttribute>();
 
-        attributes.AddRange(categories.Distinct(StringComparer.OrdinalIgnoreCase).Select(x => new ModAttribute(CategoryKey, x)));
+        // Declared order rather than the order the items happened to be listed in, so two versions
+        // with the same contents tag themselves identically.
+        attributes.AddRange(_kinds.Where(kinds.Contains).Select(x => new ModAttribute(KindKey, x)));
+
+        if (bool.TryParse(desc.Element("multiplayer")?.Attribute("supported")?.Value, out var multiplayer))
+        {
+            attributes.Add(new ModAttribute(MultiplayerKey, multiplayer ? "yes" : "no"));
+        }
 
         if (gameVersion is FarmingSimulatorGameVersion.Fs25)
         {
@@ -213,15 +222,8 @@ internal static class FarmingSimulatorModAttributes
             attributes.AddRange(_fs25Groups.Where(groups.Contains).Select(x => new ModAttribute(CategoryGroupKey, x)));
         }
 
+        attributes.AddRange(categories.Distinct(StringComparer.OrdinalIgnoreCase).Select(x => new ModAttribute(CategoryKey, x)));
         attributes.AddRange(brands.Distinct(StringComparer.Ordinal).Select(x => new ModAttribute(BrandKey, x)));
-        // Declared order rather than the order the items happened to be listed in, so two versions
-        // with the same contents tag themselves identically.
-        attributes.AddRange(_kinds.Where(kinds.Contains).Select(x => new ModAttribute(KindKey, x)));
-
-        if (bool.TryParse(desc.Element("multiplayer")?.Attribute("supported")?.Value, out var multiplayer))
-        {
-            attributes.Add(new ModAttribute(MultiplayerKey, multiplayer ? "yes" : "no"));
-        }
 
         return attributes;
     }

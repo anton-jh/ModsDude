@@ -300,6 +300,8 @@ internal sealed class FakeModsDudeServer : IFilesClient, IModsClient
     public Task DeleteModVersionV1Async(Guid repoId, string modId, string versionId, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
 
+    public Task<ModDto> SetModVersionAttributesV1Async(Guid repoId, string modId, string versionId, SetModVersionAttributesRequest request, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
     public Task<ModDto> SetModVersionImagesV1Async(Guid repoId, string modId, string versionId, SetModVersionImagesRequest request, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
 
@@ -367,8 +369,8 @@ internal sealed class FakeModsDudeServer : IFilesClient, IModsClient
                 Locked = false,
                 Attributes = [],
                 Images = [],
-                Created = DateTime.UtcNow,
-                Updated = DateTime.UtcNow
+                Created = DateTimeOffset.UtcNow,
+                Updated = DateTimeOffset.UtcNow
             };
 
             order.Insert(beforePosition, identity.VersionId);

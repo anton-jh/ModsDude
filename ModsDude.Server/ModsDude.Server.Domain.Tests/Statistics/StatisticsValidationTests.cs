@@ -16,13 +16,13 @@ public class StatisticsValidationTests
     public void A_transfer_cannot_have_a_negative_size()
     {
         Assert.Throws<DomainValidationException>(() =>
-            new FileTransfer(_repoId, new UserId("user"), TransferredFile.Mod, TransferDirection.Upload, -1, DateTime.UnixEpoch));
+            new FileTransfer(_repoId, new UserId("user"), TransferredFile.Mod, TransferDirection.Upload, -1, DateTimeOffset.UnixEpoch));
     }
 
     [Fact]
     public void An_empty_file_is_a_valid_transfer()
     {
-        var transfer = new FileTransfer(_repoId, new UserId("user"), TransferredFile.Savegame, TransferDirection.Download, 0, DateTime.UnixEpoch);
+        var transfer = new FileTransfer(_repoId, new UserId("user"), TransferredFile.Savegame, TransferDirection.Download, 0, DateTimeOffset.UnixEpoch);
 
         Assert.Equal(0, transfer.SizeBytes);
     }

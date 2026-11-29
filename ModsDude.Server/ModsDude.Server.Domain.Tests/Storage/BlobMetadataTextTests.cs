@@ -44,7 +44,7 @@ public class BlobMetadataTextTests
     {
         var huge = string.Concat(Enumerable.Repeat("農", 5000));
         var label = new ModBlobLabel(
-            new RepoId(Guid.NewGuid()), huge, new AdapterIdentifier("FarmingSimulator25"), new UserId("user-1"), huge, DateTime.UnixEpoch,
+            new RepoId(Guid.NewGuid()), huge, new AdapterIdentifier("FarmingSimulator25"), new UserId("user-1"), huge, DateTimeOffset.UnixEpoch,
             new ModId("a_mod"), new ModVersionId("1.0.0.0"), huge, huge);
         var existing = new Dictionary<string, string> { ["sha256"] = new string('a', 64) };
 

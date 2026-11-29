@@ -10,4 +10,4 @@ namespace ModsDude.Server.Api.Dtos;
 /// When the mod arrived at this version - see <see cref="Domain.Profiles.ProfileModPin.Added"/>. What
 /// the editor's right list sorts by.
 /// </param>
-public record ProfileModPinDto(string ModId, string ModVersionId, string FileName, string ContentHash, long SizeBytes, bool Locked, DateTime Added);
+public record ProfileModPinDto(string ModId, string ModVersionId, string FileName, string ContentHash, long SizeBytes, bool Locked, DateTimeOffset Added);

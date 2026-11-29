@@ -17,7 +17,7 @@ public class SavegamePublishRequest
         SavegameId savegameId,
         UserId userId,
         SavegamePublishRequestId requestId,
-        DateTime at,
+        DateTimeOffset at,
         bool callerHoldsClaim)
     {
         RepoId = repoId;
@@ -34,7 +34,7 @@ public class SavegamePublishRequest
     public UserId UserId { get; private set; }
 
     public SavegamePublishRequestId RequestId { get; private set; }
-    public DateTime At { get; private set; }
+    public DateTimeOffset At { get; private set; }
 
     public bool CallerHoldsClaim { get; private set; }
 }

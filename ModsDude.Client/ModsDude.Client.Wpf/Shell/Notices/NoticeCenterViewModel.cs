@@ -146,6 +146,7 @@ public partial class NoticeCenterViewModel : ObservableObject, IDisposable
         // loaded by a command on the shell underneath it. Everything a notice says about membership
         // is unknowable until they land, and nothing else would re-ask.
         _repoStore.Repos.CollectionChanged += OnReposChanged;
+        _repoStore.UnsupportedRepos.CollectionChanged += OnUnsupportedReposChanged;
 
         // Everything else that can change the answer, wired here rather than remembered at each call
         // site. A user who edits a profile, repoints a game or checks a save out and then tabs back
@@ -316,6 +317,7 @@ public partial class NoticeCenterViewModel : ObservableObject, IDisposable
         _monitor.Changed -= OnDriftChanged;
         _gameRepository.Games.CollectionChanged -= OnGamesChanged;
         _repoStore.Repos.CollectionChanged -= OnReposChanged;
+        _repoStore.UnsupportedRepos.CollectionChanged -= OnUnsupportedReposChanged;
         _gameRepository.GameChanged -= OnFactsChanged;
         _profileStore.Changed -= OnProfilesChanged;
         _bindingStore.BindingsChanged -= OnFactsChanged;
@@ -608,6 +610,8 @@ public partial class NoticeCenterViewModel : ObservableObject, IDisposable
         _monitor.RequestCheck();
     });
 
+    private void OnUnsupportedReposChanged(object? sender, NotifyCollectionChangedEventArgs e) => Post(Refresh);
+
     private void OnGamesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         // A folder that just arrived is not being watched yet, and one that left is being watched for
@@ -652,9 +656,10 @@ public partial class NoticeCenterViewModel : ObservableObject, IDisposable
         // arrived.
         var built = _connection.Build()
             // Next, because it has a deadline: the user has minutes to save before the server goes.
-            .Concat(_updateAnnouncement.AnnouncedAt is DateTime announcedAt ? [UpdateAnnouncementNotice.For(announcedAt)] : [])
+            .Concat(_updateAnnouncement.AnnouncedAt is DateTimeOffset announcedAt ? [UpdateAnnouncementNotice.For(announcedAt)] : [])
             .Concat(NoticeBuilder.Build(_monitor.Drifted, _monitor.StoreCorruption, _environment))
             .Concat(_problems.Build())
+            .Concat(_repoStore.UnsupportedRepos.Select(UnsupportedRepoNotice.For))
             .Concat(_updates.ReadyBuild is BuildNumber ready ? [UpdateNotice.For(ready)] : [])
             // Last: somebody else's evening is worth a card, never more than what is wrong here.
             .Concat(FriendActivityRules.BuildNotices(_friends.News, _friendEnvironment))

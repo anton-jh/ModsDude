@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Mods;
 using ModsDude.Server.Domain.Profiles;
 using ModsDude.Server.Domain.Repos;
@@ -28,7 +27,7 @@ namespace ModsDude.Server.Persistence.Retention;
 /// reported, and nothing is ever deleted because of it.
 /// </para>
 /// </remarks>
-public class RetentionUpkeep(ApplicationDbContext dbContext, ITimeService timeService, ILogger<RetentionUpkeep> logger) : IRetentionUpkeep
+public class RetentionUpkeep(ApplicationDbContext dbContext, TimeProvider time, ILogger<RetentionUpkeep> logger) : IRetentionUpkeep
 {
     public Task ReleaseSavegameAsync(RepoId repoId, SavegameId savegameId, CancellationToken cancellationToken)
     {
@@ -56,7 +55,7 @@ public class RetentionUpkeep(ApplicationDbContext dbContext, ITimeService timeSe
     {
         return GuardAsync("mods", string.Join(", ", modIds.Select(x => x.Value)), async () =>
         {
-            DateTimeOffset now = timeService.Now();
+            var now = time.GetUtcNow();
 
             foreach (var (id, history) in await RetentionHistories.LoadModsAsync(dbContext, repoId, modIds, cancellationToken))
             {

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using ModsDude.Client.Core.GameAdapters;
 using ModsDude.Client.Core.Models;
 using ModsDude.Client.Core.ModsDudeServer.Generated;
 using ModsDude.Client.Core.Profiles;
@@ -34,11 +35,14 @@ namespace ModsDude.Client.Wpf.Repos.Archive;
 /// Profiles and savegames share one page because they share one question - what has this repo put
 /// away - and two pages called Archive under one repo would be two places to look.
 /// </para>
+/// <para>
+/// Both lists are the stores' and are shown again whenever either store changes, so the change poll
+/// keeps the page current.
+/// </para>
 /// </remarks>
 public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
 {
     private readonly Repo _repo;
-    private readonly IProfileService _profileService;
     private readonly IProfileStore _profileStore;
     private readonly IGameRepository _games;
     private readonly ISavegamesClient _savegamesClient;
@@ -51,13 +55,9 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
 
     private Guid? _highlightOnce;
 
-    private IReadOnlyList<ProfileDto> _fetchedProfiles = [];
-    private IReadOnlyList<SavegameDto> _fetchedSavegames = [];
-
 
     public RepoArchivePageViewModel(
         Repo repo,
-        IProfileService profileService,
         IProfileStore profileStore,
         IGameRepository games,
         ISavegamesClient savegamesClient,
@@ -67,7 +67,6 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
         IToastService toasts)
     {
         _repo = repo;
-        _profileService = profileService;
         _profileStore = profileStore;
         _games = games;
         _savegamesClient = savegamesClient;
@@ -82,6 +81,9 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
         CanDelete = repo.MembershipLevel >= RepoMembershipLevel.Admin;
 
         RepoName = repo.Name;
+
+        _profileStore.Changed += OnStoreChanged;
+        _savegames.Changed += OnStoreChanged;
     }
 
 
@@ -118,19 +120,27 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
     public bool IsEmpty => IsLoading is false && HasProfiles is false && HasSavegames is false;
 
 
+    /// <summary>Whether the repo's game has profiles, and so whether archived ones are read at all.</summary>
+    private bool HasProfileSupport => _repo.Adapter.HasProfiles;
+
     /// <summary>
-    /// The first load runs off the UI thread, so it only fetches. The rows are filled in
+    /// The first load runs off the UI thread, so it only reads into the stores. The rows are filled in
     /// <see cref="OnInitCompleted"/>: both lists are bound, and a bound collection refuses to be
     /// changed from any thread but the dispatcher's.
     /// </summary>
     protected override async Task InitAsync()
     {
-        (_fetchedProfiles, _fetchedSavegames) = await FetchAsync();
+        if (HasProfileSupport)
+        {
+            await _profileStore.EnsureArchivedLoadedAsync(_repo.Id, _lifetime.Token);
+        }
+
+        await _savegames.EnsureArchivedLoadedAsync(_repo.Id, _lifetime.Token);
     }
 
     protected override void OnInitCompleted()
     {
-        Publish(_fetchedProfiles, _fetchedSavegames);
+        Publish();
 
         IsLoading = false;
         Notify();
@@ -138,6 +148,8 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
 
     public void Dispose()
     {
+        _profileStore.Changed -= OnStoreChanged;
+        _savegames.Changed -= OnStoreChanged;
         _lifetime.Cancel();
     }
 
@@ -163,21 +175,25 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
     private async Task Refresh() => await ReloadAsync();
 
 
-    private async Task<(IReadOnlyList<ProfileDto> Profiles, IReadOnlyList<SavegameDto> Savegames)> FetchAsync()
+    /// <summary>Raised on the stores' thread, which is the dispatcher.</summary>
+    private void OnStoreChanged(Guid repoId)
     {
-        var profiles = await _profileService.GetArchivedProfiles(_repo.Id, _lifetime.Token);
-        await _savegames.RefreshArchivedAsync(_repo.Id, _lifetime.Token);
-
-        return (profiles, _savegames.Archived(_repo.Id));
+        if (repoId == _repo.Id)
+        {
+            Publish();
+            Notify();
+        }
     }
 
-    /// <summary>Fills the two lists. Dispatcher thread only.</summary>
-    private void Publish(IReadOnlyList<ProfileDto> profiles, IReadOnlyList<SavegameDto> savegames)
+    /// <summary>Fills the two lists from the stores, most recently archived first. Dispatcher thread only.</summary>
+    private void Publish()
     {
         Profiles.Clear();
         Savegames.Clear();
 
-        foreach (var profile in profiles)
+        var profiles = HasProfileSupport ? _profileStore.Archived(_repo.Id) : [];
+
+        foreach (var profile in profiles.OrderByDescending(x => x.ArchivedAt).ThenBy(x => x.Name, StringComparer.CurrentCulture).ThenBy(x => x.Id))
         {
             Profiles.Add(new ArchivedItemViewModel(
                 profile.Id, profile.Name, profile.ArchivedAt, CanRestore, CanDelete, RestoreProfileAsync, DeleteProfileAsync)
@@ -186,7 +202,9 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
             });
         }
 
-        foreach (var savegame in savegames)
+        var savegames = _savegames.Archived(_repo.Id);
+
+        foreach (var savegame in savegames.OrderByDescending(x => x.ArchivedAt).ThenBy(x => x.Name, StringComparer.CurrentCulture).ThenBy(x => x.Id))
         {
             Savegames.Add(new ArchivedItemViewModel(
                 savegame.Id, savegame.Name, savegame.ArchivedAt, CanRestore, CanDelete, RestoreSavegameAsync, DeleteSavegameAsync)
@@ -200,8 +218,9 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
     }
 
     /// <summary>
-    /// Rereads the archive from somewhere the user is already standing - a refresh, or the tail of a
-    /// restore or a delete. Those all run on the dispatcher, so this one publishes where it stands.
+    /// Reads the archive again from somewhere the user is already standing - a refresh, or a delete
+    /// refused because somebody else changed the row. Those all run on the dispatcher, so this one
+    /// publishes where it stands.
     /// </summary>
     private async Task ReloadAsync()
     {
@@ -209,9 +228,14 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
 
         try
         {
-            var (profiles, savegames) = await FetchAsync();
+            if (HasProfileSupport)
+            {
+                await _profileStore.RefreshArchivedAsync(_repo.Id, _lifetime.Token);
+            }
 
-            Publish(profiles, savegames);
+            await _savegames.RefreshArchivedAsync(_repo.Id, _lifetime.Token);
+
+            Publish();
         }
         catch (OperationCanceledException)
         {
@@ -298,8 +322,6 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
                     return;
                 }
             }
-
-            await ReloadAsync();
         }
         catch (Exception exception)
         {
@@ -331,8 +353,6 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
             _games.StopTracking(item.Id);
 
             _toasts.Show($"Deleted '{item.Name}'");
-
-            await ReloadAsync();
         }
         catch (ApiException<CustomProblemDetails> exception) when (exception.Result.Type is ProblemType.ProfileInUseBySavegame)
         {
@@ -341,6 +361,10 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
             await _modalService.Show(ConfirmationModalViewModel.Refusal(
                 "A savegame still uses it",
                 $"Savegames still use '{item.Name}'. Archive or delete them first."));
+        }
+        catch (ApiException<CustomProblemDetails> exception) when (exception.Result.Type is ProblemType.ProfileChanged)
+        {
+            await RefuseChangedAsync(item);
         }
         catch (Exception exception)
         {
@@ -366,8 +390,10 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
             await _savegames.WriteAsync(_repo.Id, token => _savegamesClient.DeleteSavegameV1Async(_repo.Id, item.Id, token), CancellationToken.None);
 
             _toasts.Show($"Deleted '{item.Name}'");
-
-            await ReloadAsync();
+        }
+        catch (ApiException<CustomProblemDetails> exception) when (exception.Result.Type is ProblemType.SavegameChanged)
+        {
+            await RefuseChangedAsync(item);
         }
         catch (Exception exception)
         {
@@ -377,6 +403,16 @@ public partial class RepoArchivePageViewModel : PageViewModel, IDisposable
         {
             IsWorking = false;
         }
+    }
+
+    /// <summary>Somebody else changed it while it was being deleted, so it is shown again as it is now.</summary>
+    private async Task RefuseChangedAsync(ArchivedItemViewModel item)
+    {
+        await _modalService.Show(ConfirmationModalViewModel.Refusal(
+            "Not deleted",
+            $"Somebody else changed '{item.Name}' at the same time."));
+
+        await ReloadAsync();
     }
 
     private async Task<bool> ConfirmDeleteAsync(ArchivedItemViewModel item)

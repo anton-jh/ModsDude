@@ -46,8 +46,10 @@ The main window has an icon **rail**:
 - Account
 
 A repo has sections (Overview, Admin, Members, Mods, Savegames, Archive) and a list of its profiles. Mods
-and Savegames are left out when the adapter doesn't support them. Connect game and the game page are
-sub-pages of Overview. A profile has tabs: Overview, Mods (the editor, or a read-only list for guests)
+and Savegames are left out when the adapter doesn't support them. A profile is a mod list, so only a game
+with mods has profiles (`HasProfiles`, derived from `CanSupportMods`). Without them, the repo page has no
+profile list, the Overview no profile count or members' profiles, and the Archive no archived profiles.
+Connect game and the game page are sub-pages of Overview. A profile has tabs: Overview, Mods (the editor, or a read-only list for guests)
 and History.
 
 - `NavigationManager` builds pages lazily when they are selected. Sub-pages use `Parent` and `GoBack`.
@@ -158,6 +160,7 @@ combines:
 | `ConnectionRetry` | Sign-in retries |
 | `BackgroundProblemSource` | Background failures (image upload, image display, rows) |
 | `UpdateNotice`, `UpdateAnnouncementNotice` | An update ready, the server about to move on |
+| `UnsupportedRepoNotice` | A repo this build can't open |
 | `FriendActivityRules` | Friend activity |
 
 The column shows up to six cards, with the rest behind "N more":
@@ -228,8 +231,17 @@ The app is useless without the server, so it never falls back to cached data.
 
 Server data lives in **stores** (`RepoStore`, `ProfileStore`, `ModStore`, `SavegameStore`, ...). Pages
 read lists from stores rather than calling the API to refresh themselves. A store load is a promise
-(`StoreLoads`), so several readers share one request. Some detail data is still read straight from the
-API (see [Known issues](known-issues.md#hygiene)).
+(`StoreLoads`), so several readers share one request.
+
+- `ProfileStore` and `SavegameStore` hold each repo's archived list beside its live one. An archived list
+  is read only once something asks for it (the Archive page, a link into an archived profile), and is
+  then read again with the live one.
+- `IProfileStore.Reread` and `ISavegameStore.Reread` fire after every read of a repo's profiles or live
+  savegames, changed or not. Detail data beside the list that can move without the list changing reads
+  again then: the profile history and the savegame timeline.
+- The mod list editor keeps the head revision and ignore list version its draft was read from
+  (`ProfileEditorBasis`). When the store's profile moves past either, a clean draft reloads by itself and
+  a draft with unsaved changes shows "Changed elsewhere" with Reload, which asks first.
 
 `ChangePoll` polls `GET changes` a minute after the previous poll finished, whether or not the window is
 visible, and not while offline. It re-reads only the loaded stores whose counters moved. A poll where any
@@ -237,8 +249,24 @@ read failed keeps the old counters, so the next poll tries again. It also reads 
 savegames that local drift checks depend on, even when no page holds them. That is how a user hears that
 their save was taken over.
 
+`RepoStore` lists a repo whose adapter this build doesn't have, or whose base settings it can't read, in
+`UnsupportedRepos` instead of `Repos`. It can't be opened, and it still counts as a repo this account is
+in, so its local state isn't treated as belonging to a gone repo.
+
 `ObservableCollectionSynchronizer` updates bound collections in place, so selection and scroll survive
 a refresh. `LatestLoad` drops results from superseded selection-driven loads.
+
+Histories (a profile's revisions, a savegame's timeline) are read a page at a time, newest first,
+through `OlderPages`. Its "Load older" control (`SharedTemplates.xaml`) sits at the foot of the list:
+
+- Load older adds the next older page below the rows shown. Selection, picks and scroll stay.
+- A reload reads from the top again, down to the depth already read.
+- A link to a profile revision that isn't read yet reads on until it is.
+- Pruning, selecting what's deletable and comparing work on the revisions read so far.
+- The savegame timeline merges two logs, snapshots and checkouts (`SavegameTimeline`). It shows only
+  moments both logs have been read past, so reading further only adds rows older than those shown.
+- `RepoSavegamesPageViewModel.ReloadTimelineAsync` is where the timeline is read. A reload keeps the
+  selected entry where it is still there.
 
 Server errors are matched by problem type, never by status code.
 
@@ -253,14 +281,16 @@ Server errors are matched by problem type, never by status code.
   Windows shutdown is blocked with a reason.
 - **Switching user.** `AccountSwitcher` opens the browser sign-in first. Only once the new account is
   confirmed does it ask the same question and stop the work. If the work doesn't stop within 15 seconds,
-  the switch is refused. The old session is never dropped before the new one exists. User-scoped services
+  the switch is refused. The old session is never dropped before the new one exists. A refused switch
+  revokes the new sign-in's refresh token. User-scoped services
   (`IUserScopedState`) are rebuilt.
 - **Sign-in.** The authorization code flow with PKCE, in the system browser, with the redirect received on
   a loopback port (`InteractiveSignIn`). The browser opens only when the user asks to sign in or create
   an account, and always shows the sign-in page, so it never lets the previous user through by itself.
   `TokenSession` refreshes the access token a minute before it runs out, one refresh at a time, and keeps
-  the refresh token encrypted with DPAPI (`ProtectedTokenStore`). A refused refresh shows the sign-in
-  overlay. There is no sign-out.
+  the refresh token encrypted with DPAPI (`ProtectedTokenStore`). Adopting a sign-in revokes the
+  refresh token it replaces. A revocation is given up after 5 seconds, and the token then runs out by
+  itself. A refused refresh shows the sign-in overlay. There is no sign-out.
 - **Account.** The account page shows the email from the server. Changing the password or the email
   opens the server's account pages in the browser.
 
@@ -279,7 +309,7 @@ user, and only the friend-activity marker is kept per user. It holds:
 `Store<T>` reads and writes it under one lock:
 
 - The file is **versioned and migrated**. The original is copied aside, then carried forward one version
-  at a time. (It is at version 7 with no migrations yet.)
+  at a time. It is at version 8; the step from 7 reads times stored without an offset as UTC.
 - A file this build can't read (newer, too old, or corrupt) is moved aside and logged, never written
   over.
 - A failed write is dropped from memory too, so memory never runs ahead of disk.

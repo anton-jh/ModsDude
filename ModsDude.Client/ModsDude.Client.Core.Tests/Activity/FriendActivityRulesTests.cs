@@ -11,7 +11,7 @@ public class FriendActivityRulesTests
 {
     private static readonly Guid _repoId = Guid.NewGuid();
     private static readonly Guid _profileId = Guid.NewGuid();
-    private static readonly DateTime _at = new(2026, 9, 21, 18, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _at = new(2026, 9, 21, 18, 0, 0, TimeSpan.Zero);
 
 
     [Fact]
@@ -204,7 +204,7 @@ public class FriendActivityRulesTests
     }
 
 
-    private static GameActivityDto Row(int? pinned = null, GameActivityKind kind = GameActivityKind.Activated, DateTime? changedAt = null) => new()
+    private static GameActivityDto Row(int? pinned = null, GameActivityKind kind = GameActivityKind.Activated, DateTimeOffset? changedAt = null) => new()
     {
         User = new UserDto { Id = "alex", DisplayName = "alex", Tag = "0001" },
         Game = "_farming_simulator#fs25",
@@ -217,7 +217,7 @@ public class FriendActivityRulesTests
         TouchedAt = changedAt ?? _at
     };
 
-    private static GameActivityDto Playing(DateTime since, DateTime until, DateTime? changedAt = null)
+    private static GameActivityDto Playing(DateTimeOffset since, DateTimeOffset until, DateTimeOffset? changedAt = null)
     {
         var row = Row(changedAt: changedAt ?? _at);
         row.PlayingSince = since;

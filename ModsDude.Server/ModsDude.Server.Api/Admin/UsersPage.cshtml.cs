@@ -2,12 +2,12 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Users;
 using ModsDude.Server.Persistence.DbContexts;
 using ModsDude.Server.Persistence.Extensions.EntityExtensions;
+using ModsDude.Server.Persistence.Tags;
 
 namespace ModsDude.Server.Api.Admin;
 
@@ -15,7 +15,7 @@ public class UsersPageModel(
     ApplicationDbContext dbContext,
     IUnitOfWork unitOfWork,
     IAdminMemberships memberships,
-    ITimeService timeService,
+    TimeProvider time,
     ILogger<UsersPageModel> logger)
     : PageModel
 {
@@ -44,7 +44,7 @@ public class UsersPageModel(
         var repoOptions = repos.Values
             .OrderBy(x => x.Name.Value, StringComparer.OrdinalIgnoreCase)
             .ThenBy(x => x.Id.Value)
-            .Select(x => new RepoOption(x.Id.Value, AdminFormat.Repo(x.Id, x.Name)))
+            .Select(x => new RepoOption(x.Id.Value, AdminFormat.Repo(x.Name, x.Tag)))
             .ToList();
 
         var membershipsByUser = (await dbContext.RepoMemberships
@@ -52,7 +52,7 @@ public class UsersPageModel(
             .ToListAsync(cancellationToken))
             .ToLookup(x => x.UserId);
 
-        var trafficTotals = await dbContext.FileTransfers.GetTotalsSinceAsync(timeService.Now().AddDays(-AdminWindows.TrafficDays), cancellationToken);
+        var trafficTotals = await dbContext.FileTransfers.GetTotalsSinceAsync(time.GetUtcNow().AddDays(-AdminWindows.TrafficDays), cancellationToken);
         var traffic = trafficTotals.ToLookup(x => x.UserId);
         var trafficPerRepo = trafficTotals.ToLookup(x => (x.UserId, x.RepoId));
 
@@ -66,7 +66,7 @@ public class UsersPageModel(
                     .ThenBy(x => x.RepoId.Value)
                     .Select(x => new MembershipRow(
                         x.RepoId.Value,
-                        AdminFormat.Repo(x.RepoId, repos[x.RepoId].Name),
+                        AdminFormat.Repo(repos[x.RepoId].Name, repos[x.RepoId].Tag),
                         x.Level,
                         repos[x.RepoId].MembersVersion,
                         TrafficRow.DownloadedBytesOf(trafficPerRepo[(user.Id, x.RepoId)]),
@@ -77,7 +77,7 @@ public class UsersPageModel(
 
                 return new UserRow(
                     user.Id.Value,
-                    AdminFormat.User(user.Id, user.DisplayName),
+                    AdminFormat.User(user.DisplayName, user.Tag),
                     user.DisplayName.Value,
                     user.AvatarHash is not null,
                     user.Created,
@@ -98,7 +98,7 @@ public class UsersPageModel(
             return ShowError(userId, _userGone);
         }
 
-        user.Block(timeService.Now());
+        user.Block(time.GetUtcNow());
         await unitOfWork.CommitAsync(cancellationToken);
         logger.LogInformation("Admin {Operator} blocked user {UserId}.", User.OperatorName(), userId);
 
@@ -160,8 +160,13 @@ public class UsersPageModel(
         }
 
         var previous = user.DisplayName;
-        user.Rename(displayName, timeService.Now());
-        await unitOfWork.CommitAsync(cancellationToken);
+        user.Rename(displayName, time.GetUtcNow());
+
+        if (!await dbContext.SaveWithFreeTagAsync(user, logger, cancellationToken))
+        {
+            return ShowError(userId, "Every tag under that name is taken. Choose another name.");
+        }
+
         logger.LogInformation("Admin {Operator} renamed user {UserId} from {Previous} to {Name}.",
             User.OperatorName(), userId, previous.Value, displayName.Value);
 
@@ -175,7 +180,7 @@ public class UsersPageModel(
             return ShowError(userId, _userGone);
         }
 
-        user.SetAvatar(null, timeService.Now());
+        user.SetAvatar(null, time.GetUtcNow());
         await unitOfWork.CommitAsync(cancellationToken);
         logger.LogInformation("Admin {Operator} removed the avatar of user {UserId}.", User.OperatorName(), userId);
 
@@ -232,7 +237,7 @@ public class UsersPageModel(
         return RedirectToPage(null, null, new { open = userId }, RowAnchor(userId));
     }
 
-    private static string Describe(User user) => AdminFormat.User(user.Id, user.DisplayName);
+    private static string Describe(User user) => AdminFormat.User(user.DisplayName, user.Tag);
 
 
     public static string RowAnchor(string userId) => $"user-{userId}";
@@ -245,10 +250,10 @@ public class UsersPageModel(
         string Name,
         string DisplayName,
         bool HasAvatar,
-        DateTime Created,
-        DateTime LastSeen,
+        DateTimeOffset Created,
+        DateTimeOffset LastSeen,
         bool IsTrusted,
-        DateTime? BlockedAt,
+        DateTimeOffset? BlockedAt,
         IReadOnlyList<MembershipRow> Memberships,
         IReadOnlyList<RepoOption> AvailableRepos,
         long DownloadedBytes,

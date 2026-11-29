@@ -6,25 +6,25 @@ namespace ModsDude.Client.Core.Updates;
 public interface IUpdateAnnouncementStore
 {
     /// <summary>When the update was announced, in UTC. Null where none is on its way.</summary>
-    DateTime? AnnouncedAt { get; }
+    DateTimeOffset? AnnouncedAt { get; }
 
     /// <summary>Raised, from any thread, when <see cref="AnnouncedAt"/> changed.</summary>
     event EventHandler? Changed;
 
-    void Set(DateTime? announcedAt);
+    void Set(DateTimeOffset? announcedAt);
 }
 
 
 public sealed class UpdateAnnouncementStore : IUpdateAnnouncementStore
 {
     private readonly Lock _lock = new();
-    private DateTime? _announcedAt;
+    private DateTimeOffset? _announcedAt;
 
 
     public event EventHandler? Changed;
 
 
-    public DateTime? AnnouncedAt
+    public DateTimeOffset? AnnouncedAt
     {
         get
         {
@@ -35,7 +35,7 @@ public sealed class UpdateAnnouncementStore : IUpdateAnnouncementStore
         }
     }
 
-    public void Set(DateTime? announcedAt)
+    public void Set(DateTimeOffset? announcedAt)
     {
         lock (_lock)
         {

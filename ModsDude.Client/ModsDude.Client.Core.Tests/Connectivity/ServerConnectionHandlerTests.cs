@@ -59,7 +59,7 @@ public class ServerConnectionHandlerTests
     [Fact]
     public async Task A_server_that_never_answers_is_offline_and_thrown_as_a_timeout()
     {
-        var time = new TestTimeProvider();
+        var time = new CountingTimeProvider();
         using var client = new HttpClient(new ServerConnectionHandler(_connection, time) { InnerHandler = new Hanging() })
         {
             Timeout = Timeout.InfiniteTimeSpan
@@ -78,7 +78,7 @@ public class ServerConnectionHandlerTests
     [Fact]
     public async Task A_caller_giving_up_on_a_slow_server_changes_nothing()
     {
-        var time = new TestTimeProvider();
+        var time = new CountingTimeProvider();
         using var client = new HttpClient(new ServerConnectionHandler(_connection, time) { InnerHandler = new Hanging() })
         {
             Timeout = Timeout.InfiniteTimeSpan
@@ -109,19 +109,19 @@ public class ServerConnectionHandlerTests
 
     private async Task SendAsync(Func<HttpRequestMessage, HttpResponseMessage> answer)
     {
-        using var client = new HttpClient(new ServerConnectionHandler(_connection, new TestTimeProvider()) { InnerHandler = new Answering(answer) });
+        using var client = new HttpClient(new ServerConnectionHandler(_connection, new CountingTimeProvider()) { InnerHandler = new Answering(answer) });
 
         using var _ = await client.GetAsync("https://modsdude.test/api/v1/changes");
     }
 
 
-    private static async Task WaitForTimerAsync(TestTimeProvider time)
+    private static async Task WaitForTimerAsync(CountingTimeProvider time)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(5);
 
         while (time.PendingTimers == 0)
         {
-            Assert.True(DateTime.UtcNow < deadline, "The request never started waiting.");
+            Assert.True(DateTimeOffset.UtcNow < deadline, "The request never started waiting.");
 
             await Task.Delay(10);
         }

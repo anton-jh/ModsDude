@@ -4,7 +4,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Mods;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
@@ -44,7 +43,7 @@ public class MoveModVersionV1Endpoint : IEndpoint
         Guid repoId, string modId, string versionId,
         MoveModVersionRequest request,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         IRetentionUpkeep retentionUpkeep,
         CancellationToken cancellationToken)
@@ -76,7 +75,7 @@ public class MoveModVersionV1Endpoint : IEndpoint
             // ordering this move was planned against, which is the same conflict the check gives.
             try
             {
-                await ApplyMoveAsync(dbContext, unitOfWork, siblings, modVersion, after, before, timeService.Now(), cancellationToken);
+                await ApplyMoveAsync(dbContext, unitOfWork, siblings, modVersion, after, before, time.GetUtcNow(), cancellationToken);
             }
             catch (DbUpdateException exception) when (exception.IsUniqueViolation(ModVersionConstraints.SequenceIndex) || exception is DbUpdateConcurrencyException)
             {

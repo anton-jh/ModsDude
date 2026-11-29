@@ -10,7 +10,7 @@ namespace ModsDude.Client.Wpf.Account;
 /// <remarks>
 /// There is no signing out. A new sign-in is prompted for and held as a <see cref="PendingSignIn"/>
 /// before the current account is replaced, so a cancelled or refused switch leaves the current user
-/// exactly where they were.
+/// exactly where they were. The dropped sign-in is revoked.
 /// </remarks>
 public sealed class AuthenticationService(
     ITokenSession session,
@@ -99,6 +99,8 @@ public sealed class AuthenticationService(
 
         Adopted(before);
     }
+
+    public Task DiscardAsync(PendingSignIn signIn) => session.DiscardAsync(signIn.Tokens);
 
 
     private void Adopted(string? previousSubject)

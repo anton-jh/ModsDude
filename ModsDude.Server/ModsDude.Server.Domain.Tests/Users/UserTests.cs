@@ -1,11 +1,33 @@
+using ModsDude.Server.Domain.Tags;
 using ModsDude.Server.Domain.Users;
 
 namespace ModsDude.Server.Domain.Tests.Users;
 
 public class UserTests
 {
-    private static readonly DateTime _now = new(2026, 1, 1);
+    private static readonly DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
+
+    [Fact]
+    public void A_new_user_starts_with_the_tag_derived_from_their_id()
+    {
+        var user = CreateUser();
+
+        Assert.Equal(FourDigitTag.Derive(user.Id.Value), user.Tag);
+        Assert.Equal(NameKey.For(user.DisplayName.Value), user.NameKey);
+    }
+
+    [Fact]
+    public void Renaming_changes_the_name_key_and_keeps_the_tag()
+    {
+        var user = CreateUser();
+        var tag = user.Tag;
+
+        user.Rename(new DisplayName("Bertil"), _now);
+
+        Assert.Equal(new NameKey("BERTIL"), user.NameKey);
+        Assert.Equal(tag, user.Tag);
+    }
 
     [Fact]
     public void A_new_user_is_not_blocked()

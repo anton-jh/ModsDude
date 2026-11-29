@@ -56,7 +56,7 @@ public class GameActivity
         RevisionNumber? pinnedRevision,
         GameActivityKind kind,
         SavegameId? savegameId,
-        DateTime now)
+        DateTimeOffset now)
     {
         UserId = userId;
         Game = game;
@@ -98,28 +98,28 @@ public class GameActivity
     public SavegameId? SavegameId { get; private set; }
 
     /// <summary>When this game last moved onto something - another profile, or a savegame.</summary>
-    public DateTime ChangedAt { get; private set; }
+    public DateTimeOffset ChangedAt { get; private set; }
 
     /// <summary>When this game was last reported at all, re-applies and heartbeats included.</summary>
-    public DateTime TouchedAt { get; private set; }
+    public DateTimeOffset TouchedAt { get; private set; }
 
     /// <summary>When the current play session started, or null where the game is not being played.</summary>
-    public DateTime? PlayingSince { get; private set; }
+    public DateTimeOffset? PlayingSince { get; private set; }
 
     /// <summary>The last heartbeat of the current play session, or null where the game is not being played.</summary>
-    public DateTime? PlayingSeenAt { get; private set; }
+    public DateTimeOffset? PlayingSeenAt { get; private set; }
 
     /// <summary>Until when the game counts as playing without another heartbeat, or null where it is not being played.</summary>
-    public DateTime? PlayingUntil => PlayingSeenAt + PlayingTimeout;
+    public DateTimeOffset? PlayingUntil => PlayingSeenAt + PlayingTimeout;
 
 
-    public bool IsPlaying(DateTime now) => PlayingUntil is DateTime until && now < until;
+    public bool IsPlaying(DateTimeOffset now) => PlayingUntil is DateTimeOffset until && now < until;
 
     /// <summary>
     /// Folds in a heartbeat. A session starts where the game was not playing - never, stopped, or
     /// timed out - and goes on otherwise.
     /// </summary>
-    public void SeenPlaying(DateTime now)
+    public void SeenPlaying(DateTimeOffset now)
     {
         if (IsPlaying(now) is false)
         {
@@ -151,7 +151,7 @@ public class GameActivity
         RevisionNumber? pinnedRevision,
         GameActivityKind kind,
         SavegameId? savegameId,
-        DateTime now)
+        DateTimeOffset now)
     {
         var sameProfile = repoId == RepoId && profileId == ProfileId;
 

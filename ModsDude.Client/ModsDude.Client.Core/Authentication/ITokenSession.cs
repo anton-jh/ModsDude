@@ -15,6 +15,9 @@ public interface ITokenSession
     /// <exception cref="SignInRequiredException">Nobody is signed in, or the server refused the refresh token.</exception>
     Task<string> GetAccessTokenAsync(CancellationToken cancellationToken);
 
-    /// <summary>Makes these the tokens, replacing whatever account was signed in.</summary>
+    /// <summary>Makes these the tokens, replacing whatever account was signed in, and revokes the refresh token they replace.</summary>
     Task AdoptAsync(TokenSet tokens, CancellationToken cancellationToken);
+
+    /// <summary>Revokes tokens that will never be adopted. Gives up quietly after a short time rather than being cancelled.</summary>
+    Task DiscardAsync(TokenSet discarded);
 }

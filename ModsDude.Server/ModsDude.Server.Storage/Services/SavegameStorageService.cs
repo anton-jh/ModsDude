@@ -1,7 +1,6 @@
 using Azure.Storage.Blobs;
 using Azure.Storage.Sas;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Savegames;
 using ModsDude.Server.Domain.Storage;
@@ -18,7 +17,7 @@ internal class SavegameStorageService(
     BlobServiceClient blobServiceClient,
     IBlobContainers blobContainers,
     IUserDelegationKeyCache keyCache,
-    ITimeService timeService)
+    TimeProvider time)
     : ISavegameStorageService
 {
     public string ContentHashMetadataKey => StoredBlob.ContentHashKey;
@@ -37,7 +36,7 @@ internal class SavegameStorageService(
             keyCache,
             Container().GetBlobClient(BlobNames.Upload(repoId, userId, uploadId)),
             BlobSasPermissions.Create | BlobSasPermissions.Write,
-            new DateTimeOffset(timeService.Now()),
+            time.GetUtcNow(),
             cancellationToken);
     }
 
@@ -47,7 +46,7 @@ internal class SavegameStorageService(
             keyCache,
             Container().GetBlobClient(BlobNames.Savegame(repoId, savegameId, contentHash)),
             BlobSasPermissions.Read,
-            new DateTimeOffset(timeService.Now()),
+            time.GetUtcNow(),
             cancellationToken);
     }
 

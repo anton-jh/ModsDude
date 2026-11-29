@@ -1,3 +1,4 @@
+using ModsDude.Client.Core.GameAdapters;
 using ModsDude.Client.Core.Models;
 using ModsDude.Client.Core.ModsDudeServer.Generated;
 using ModsDude.Client.Core.Profiles;
@@ -156,12 +157,12 @@ public sealed class SavegameCheckOutWizard
         var mode = revisionMode ?? SavegameRevisionMode.Latest;
         var pinned = SavegameRevisionRules.PinnedRevision(mode, _playedRevision);
 
-        var profile = _repo.Adapter.CanSupportMods
+        var profile = _repo.Adapter.HasProfiles
             ? _profileStore.Find(_repo.Id, _savegame.ProfileId)
             : null;
 
         // The same rule the row drew its button from, read again: the folder may have moved since.
-        var offer = _repo.Adapter.CanSupportMods && _offers.ReadHost(_repo) is SavegameHost host
+        var offer = _repo.Adapter.HasProfiles && _offers.ReadHost(_repo) is SavegameHost host
             ? SavegameRowRules.Describe(
                 _savegame.Id, _savegame.ProfileId, profile?.HeadRevision, pinned, host.Held, host.GoneHolds, host.AppliedProfileId, host.AppliedRevision)
             : null;

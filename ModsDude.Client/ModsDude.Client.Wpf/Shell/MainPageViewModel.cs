@@ -7,6 +7,7 @@ using ModsDude.Client.Core.GameAdapters;
 using ModsDude.Client.Wpf.Account;
 using ModsDude.Client.Wpf.Games;
 using ModsDude.Client.Wpf.Home;
+using ModsDude.Client.Wpf.Mods;
 using ModsDude.Client.Wpf.Profiles;
 using ModsDude.Client.Wpf.Repos.Archive;
 using ModsDude.Client.Wpf.Repos;
@@ -39,6 +40,7 @@ public partial class MainPageViewModel
     private readonly ICurrentUserStore _currentUser;
     private readonly IProfileSyncStatusService _syncStatus;
     private readonly IConnectionRetry _connection;
+    private readonly IModAttributeBackfillRunner _attributeBackfill;
     private readonly CancellationTokenSource _disposed = new();
 
     private bool _selectionRestored;
@@ -58,11 +60,13 @@ public partial class MainPageViewModel
         ICurrentUserStore currentUser,
         IFactory<ArchivePageViewModel> archivePageViewModelFactory,
         IProfileSyncStatusService syncStatus,
-        IConnectionRetry connection)
+        IConnectionRetry connection,
+        IModAttributeBackfillRunner attributeBackfill)
     {
         _currentUser = currentUser;
         _syncStatus = syncStatus;
         _connection = connection;
+        _attributeBackfill = attributeBackfill;
 
         _homeMenuItem = new MenuItemViewModel("Home", homePageViewModelFactory.Create)
             .WithIcon(MenuIcons.Home);
@@ -233,6 +237,9 @@ public partial class MainPageViewModel
         };
 
         await _connection.RunAsync(ConnectionTarget.Server, attempt, _disposed.Token);
+
+        // Once per signed-in shell: the repo list is what it plans from.
+        _attributeBackfill.Request();
     }
 
     /// <summary>

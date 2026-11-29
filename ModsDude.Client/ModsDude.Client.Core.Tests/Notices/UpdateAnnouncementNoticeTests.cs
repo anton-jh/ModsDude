@@ -4,7 +4,7 @@ namespace ModsDude.Client.Core.Tests.Notices;
 
 public class UpdateAnnouncementNoticeTests
 {
-    private static readonly DateTime _announcedAt = new(2026, 10, 18, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _announcedAt = new(2026, 10, 18, 12, 0, 0, TimeSpan.Zero);
 
 
     [Fact]

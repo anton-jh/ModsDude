@@ -1,4 +1,4 @@
-using ModsDude.Client.Core.Exceptions;
+﻿using ModsDude.Client.Core.Exceptions;
 using ModsDude.Client.Core.GameProcesses;
 using ModsDude.Client.Core.Models;
 using ModsDude.Client.Core.ModsDudeServer.Generated;
@@ -18,7 +18,7 @@ public sealed class SavegameCheckOut(
     TimeProvider time)
     : ISavegameCheckOut
 {
-    /// <summary>One page is every snapshot a savegame will have; retention keeps ten.</summary>
+    /// <summary>One page is usually every snapshot a savegame has, since retention keeps ten.</summary>
     private const int _snapshotPageSize = 200;
 
 
@@ -93,7 +93,7 @@ public sealed class SavegameCheckOut(
             slot,
             head.Number,
             head.ContentHash,
-            time.GetUtcNow().UtcDateTime)
+            time.GetUtcNow())
         {
             ProfileId = head.ProfileId,
             ProfileRevision = head.ProfileRevision,
@@ -268,12 +268,25 @@ public sealed class SavegameCheckOut(
             return head.ContentHash;
         }
 
-        var snapshots = await savegamesClient.GetSavegameSnapshotsV1Async(savegame.RepoId, savegame.Id, null, _snapshotPageSize, ct);
+        string? cursor = null;
 
-        return snapshots.Snapshots.FirstOrDefault(x => x.Number == snapshotNumber)?.ContentHash
-            ?? throw new UserFriendlyException(
-                $"Snapshot {snapshotNumber} of '{savegame.Name}' is not there any more",
-                $"Savegame '{savegame.Id}' has no snapshot {snapshotNumber}. Retention keeps the last few snapshots and anything labelled; pruning leaves the gap where an old one was.");
+        do
+        {
+            var page = await savegamesClient.GetSavegameSnapshotsV1Async(savegame.RepoId, savegame.Id, cursor, _snapshotPageSize, ct);
+
+            if (page.Snapshots.FirstOrDefault(x => x.Number == snapshotNumber) is SavegameSnapshotDto found)
+            {
+                return found.ContentHash;
+            }
+
+            // Newest first: once the listing is below the number, it is not there.
+            cursor = page.Snapshots.Any(x => x.Number < snapshotNumber) ? null : page.NextCursor;
+        }
+        while (cursor is not null);
+
+        throw new UserFriendlyException(
+            $"Snapshot {snapshotNumber} of '{savegame.Name}' is not there any more",
+            $"Savegame '{savegame.Id}' has no snapshot {snapshotNumber}. Retention keeps the last few snapshots and anything labelled; pruning leaves the gap where an old one was.");
     }
 
     private static UserFriendlyException NothingToWrite(SavegameDto savegame)

@@ -14,7 +14,7 @@ namespace ModsDude.Server.Persistence.Tests;
 [Collection(nameof(DatabaseCollection))]
 public class UserAccountConstraintTests(DatabaseFixture fixture)
 {
-    private static readonly DateTime _now = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
 
     [Fact]
@@ -103,7 +103,7 @@ public class UserAccountConstraintTests(DatabaseFixture fixture)
         return id;
     }
 
-    private static User User(string id) => new(new UserId(id), new DisplayName("Someone"), _now);
+    private static User User(string id) => TestTags.WithTestTag(new(new UserId(id), new DisplayName("Someone"), _now));
 
     /// <summary>Normalized the way Identity's default normalizer does it.</summary>
     private static UserAccount Account(string id, string email, Guid? requestId = null) => new()

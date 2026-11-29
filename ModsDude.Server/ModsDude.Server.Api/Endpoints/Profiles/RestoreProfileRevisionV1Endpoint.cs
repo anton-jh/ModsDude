@@ -4,7 +4,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Profiles;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
@@ -52,7 +51,7 @@ public class RestoreProfileRevisionV1Endpoint : IEndpoint
         RestoreProfileRevisionRequest request,
         ClaimsPrincipal claimsPrincipal,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         IRetentionUpkeep retentionUpkeep,
         CancellationToken cancellationToken)
@@ -102,7 +101,7 @@ public class RestoreProfileRevisionV1Endpoint : IEndpoint
             return TypedResults.BadRequest(problem);
         }
 
-        var now = timeService.Now();
+        var now = time.GetUtcNow();
 
         var revision = profile.CreateRevision(
             pins,

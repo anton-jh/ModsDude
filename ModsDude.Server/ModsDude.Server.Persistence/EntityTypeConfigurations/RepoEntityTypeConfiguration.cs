@@ -21,9 +21,10 @@ internal class RepoEntityTypeConfiguration : IEntityTypeConfiguration<Repo>
         builder.Property(x => x.Version).IsConcurrencyToken();
         builder.Property(x => x.MembersVersion).IsConcurrencyToken();
 
-        // No index on the name, unique or otherwise. Nothing looks a repo up by name - the only way
-        // into one is an invite code - so the name is display text, and two repos called the same
-        // are simply two repos called the same. RepoTag is what tells them apart on screen.
+        // The name is not unique: nothing looks a repo up by name, and two repos called the same are
+        // told apart on screen by their tag.
+        builder.Property(x => x.Tag).HasMaxLength(4);
+        builder.HasIndex(x => new { x.NameKey, x.Tag }).IsUnique().HasDatabaseName(RepoConstraints.TagIndex);
 
         if (typeof(Repo).GetField(MembershipsField, BindingFlags.NonPublic | BindingFlags.Instance) is null)
         {
@@ -33,4 +34,10 @@ internal class RepoEntityTypeConfiguration : IEntityTypeConfiguration<Repo>
         builder.HasMany<RepoMembership>(MembershipsField).WithOne().HasForeignKey(x => x.RepoId);
         builder.Navigation(MembershipsField).AutoInclude();
     }
+}
+
+public static class RepoConstraints
+{
+    /// <summary>Violated by a second repo with the same tag under the same name key.</summary>
+    public const string TagIndex = "IX_Repos_NameKey_Tag";
 }

@@ -21,7 +21,7 @@ public class StorageAuditFinding
     public long SizeBytes { get; private set; }
 
     /// <summary>Null for <see cref="StorageFindingKind.Missing"/>, which has no blob to describe.</summary>
-    public DateTime? LastModified { get; private set; }
+    public DateTimeOffset? LastModified { get; private set; }
 
     /// <inheritdoc cref="StoredBlob.Version"/>
     public string? Version { get; private set; }
@@ -38,7 +38,7 @@ public class StorageAuditFinding
             Kind = kind,
             RepoId = BlobNames.OwningRepo(container, blob.Name),
             SizeBytes = blob.Length,
-            LastModified = blob.LastModified.UtcDateTime,
+            LastModified = blob.LastModified,
             Version = blob.Version,
             Metadata = new Dictionary<string, string>(blob.Metadata, StringComparer.OrdinalIgnoreCase)
         };

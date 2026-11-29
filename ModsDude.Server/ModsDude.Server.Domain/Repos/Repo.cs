@@ -1,10 +1,12 @@
 ﻿using ModsDude.Server.Domain.Exceptions;
 using ModsDude.Server.Domain.Invites;
 using ModsDude.Server.Domain.RepoMemberships;
+using ModsDude.Server.Domain.Tags;
 using ModsDude.Server.Domain.Users;
+using System.Globalization;
 
 namespace ModsDude.Server.Domain.Repos;
-public class Repo : IArchivable
+public class Repo : IArchivable, ITagged
 {
     private readonly HashSet<RepoMembership> _memberships = [];
 
@@ -12,22 +14,28 @@ public class Repo : IArchivable
     // ef
     private Repo() { }
 
-    public Repo(RepoName name, DateTime created, User firstAdmin)
+    /// <param name="firstAdmin">The signed-in user creating it, whose email is therefore confirmed.</param>
+    public Repo(RepoName name, DateTimeOffset created, User firstAdmin)
     {
         Name = name;
+        NameKey = NameKey.For(name.Value);
+        Tag = FourDigitTag.Derive(TagSeed);
         Created = created;
-        AddMember(firstAdmin, RepoMembershipLevel.Admin);
+        AddMember(firstAdmin, RepoMembershipLevel.Admin, isConfirmed: true);
     }
 
 
-    public RepoId Id { get; init; } = new(Guid.NewGuid());
+    public RepoId Id { get; private set; } = new(Guid.NewGuid());
 
     public RepoName Name { get; private set; }
+    public NameKey NameKey { get; private set; }
+    public FourDigitTag Tag { get; private set; }
+    public string TagSeed => Id.Value.ToString("D", CultureInfo.InvariantCulture);
     public required AdapterData AdapterData { get; set; }
-    public DateTime Created { get; }
+    public DateTimeOffset Created { get; }
 
     /// <inheritdoc cref="IArchivable.ArchivedAt"/>
-    public DateTime? ArchivedAt { get; private set; }
+    public DateTimeOffset? ArchivedAt { get; private set; }
 
     public bool IsArchived => ArchivedAt is not null;
 
@@ -44,6 +52,7 @@ public class Repo : IArchivable
     public int MembersVersion { get; private set; }
 
 
+    /// <summary>Keeps the tag; the caller then checks it is free under the new name.</summary>
     public void Rename(RepoName name)
     {
         if (Name == name)
@@ -52,7 +61,14 @@ public class Repo : IArchivable
         }
 
         Name = name;
+        NameKey = NameKey.For(name.Value);
         Version++;
+    }
+
+    /// <summary>Part of a creation or a <see cref="Rename"/>, which already counts as the change.</summary>
+    public void AssignTag(FourDigitTag tag)
+    {
+        Tag = tag;
     }
 
     public void Configure(AdapterConfiguration configuration)
@@ -71,7 +87,7 @@ public class Repo : IArchivable
     /// per-person version of this. Idempotent, and it does not restamp: an archive holding several
     /// repos of the same name is read by when each of them was put away.
     /// </summary>
-    public void Archive(DateTime now)
+    public void Archive(DateTimeOffset now)
     {
         if (ArchivedAt is not null)
         {
@@ -98,11 +114,22 @@ public class Repo : IArchivable
     }
 
 
-    public void AddMember(User user, RepoMembershipLevel level)
+    /// <param name="isConfirmed">Whether the user's email is confirmed. Only a confirmed user can be an Admin.</param>
+    public void AddMember(User user, RepoMembershipLevel level, bool isConfirmed)
+    {
+        AddMember(user, level, isConfirmed, invite: null);
+    }
+
+    private void AddMember(User user, RepoMembershipLevel level, bool isConfirmed, RepoInviteId? invite)
     {
         if (!Enum.IsDefined(level))
         {
             throw new DomainValidationException($"'{level}' is not a membership level.");
+        }
+
+        if (level >= RepoMembershipLevel.Admin && !isConfirmed)
+        {
+            throw new DomainValidationException($"User '{user.Id.Value}' has not confirmed their email and cannot be an Admin.");
         }
 
         if (user.IsBlocked)
@@ -115,12 +142,12 @@ public class Repo : IArchivable
             throw new DomainValidationException($"User '{user.Id.Value}' is already a member of repo '{Id.Value}'.");
         }
 
-        _memberships.Add(new RepoMembership(user.Id, Id, level) { User = user });
+        _memberships.Add(new RepoMembership(user.Id, Id, level) { User = user, InviteId = invite });
         MembersVersion++;
     }
 
     /// <summary>The invite's status, judged against its inviter's current level in this repo.</summary>
-    public InviteStatus GetInviteStatus(RepoInvite invite, DateTime now)
+    public InviteStatus GetInviteStatus(RepoInvite invite, DateTimeOffset now)
     {
         if (invite.RepoId != Id)
         {
@@ -130,8 +157,11 @@ public class Repo : IArchivable
         return invite.GetStatus(now, InviterLevelOf(invite));
     }
 
-    /// <summary>Adds the user at the invite's level and charges the invite one use.</summary>
-    public void Join(User user, RepoInvite invite, DateTime now)
+    /// <summary>
+    /// Adds the user at the invite's level, records the invite on the membership and charges it one
+    /// use. An invite never grants Admin, so the user's confirmation does not matter here.
+    /// </summary>
+    public void Join(User user, RepoInvite invite, DateTimeOffset now)
     {
         if (GetInviteStatus(invite, now) is var status and not InviteStatus.Active)
         {
@@ -140,8 +170,33 @@ public class Repo : IArchivable
 
         var inviterLevel = InviterLevelOf(invite);
 
-        AddMember(user, invite.GrantedLevel);
+        AddMember(user, invite.GrantedLevel, isConfirmed: false, invite.Id);
         invite.Redeem(now, inviterLevel);
+    }
+
+    /// <summary>
+    /// Takes back a <see cref="Join"/>: removes the membership and gives the invite its use back.
+    /// For a sign-up whose email was never confirmed.
+    /// </summary>
+    /// <param name="invite">The invite recorded on the membership, or null where none is.</param>
+    public void UndoJoin(UserId userId, RepoInvite? invite)
+    {
+        var membership = GetMembership(userId)
+            ?? throw new DomainValidationException($"User '{userId.Value}' is not a member of repo '{Id.Value}'.");
+
+        if (membership.InviteId != invite?.Id)
+        {
+            throw new DomainValidationException($"Membership of user '{userId.Value}' in repo '{Id.Value}' was not made with invite '{invite?.Id.Value}'.");
+        }
+
+        if (IsOnlyAdmin(userId))
+        {
+            throw new DomainValidationException($"Cannot remove the only Admin of repo '{Id.Value}'.");
+        }
+
+        _memberships.Remove(membership);
+        MembersVersion++;
+        invite?.Release();
     }
 
     /// <summary>
@@ -149,11 +204,17 @@ public class Repo : IArchivable
     /// nobody can administer, and no remaining member can undo it. Setting the level a member already
     /// has changes nothing, so a repeated request does not count as a change.
     /// </summary>
-    public void UpdateMembershipLevel(UserId userId, RepoMembershipLevel level)
+    /// <param name="isConfirmed">Whether the member's email is confirmed. Only a confirmed user can be an Admin.</param>
+    public void UpdateMembershipLevel(UserId userId, RepoMembershipLevel level, bool isConfirmed)
     {
         if (!Enum.IsDefined(level))
         {
             throw new DomainValidationException($"'{level}' is not a membership level.");
+        }
+
+        if (level >= RepoMembershipLevel.Admin && !isConfirmed)
+        {
+            throw new DomainValidationException($"User '{userId.Value}' has not confirmed their email and cannot be an Admin.");
         }
 
         var membership = GetMembership(userId)
@@ -231,7 +292,7 @@ public readonly record struct RepoId(Guid Value);
 /// <summary>
 /// What a repo is called. Nothing makes it unique and nothing here tries to: two groups who both
 /// called theirs Vanilla both have a Vanilla, and a list showing both of them disambiguates at the
-/// point of display with <see cref="RepoTag"/> rather than by making somebody rename theirs. See
+/// point of display with <see cref="Repo.Tag"/> rather than by making somebody rename theirs. See
 /// <see cref="NameRule"/>.
 /// </summary>
 public readonly record struct RepoName

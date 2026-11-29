@@ -1,6 +1,7 @@
 using ModsDude.Server.Domain.Backups;
 using ModsDude.Server.Domain.Invites;
 using ModsDude.Server.Domain.Repos;
+using ModsDude.Server.Domain.Tags;
 using ModsDude.Server.Domain.Users;
 using System.Globalization;
 
@@ -11,9 +12,9 @@ public static class AdminFormat
     private static readonly string[] _byteUnits = ["B", "KiB", "MiB", "GiB", "TiB"];
 
 
-    public static string Time(DateTime time)
+    public static string Time(DateTimeOffset time)
     {
-        return time.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
+        return time.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
     }
 
     public static string Age(TimeSpan age)
@@ -88,13 +89,13 @@ public static class AdminFormat
         return bytes > 0 ? $"+{Bytes(bytes)}" : Bytes(bytes);
     }
 
-    public static string User(UserId userId, DisplayName displayName)
+    public static string User(DisplayName displayName, FourDigitTag tag)
     {
-        return $"{displayName.Value} #{UserTag.For(userId)}";
+        return $"{displayName.Value} #{tag.Value}";
     }
 
-    public static string Repo(RepoId repoId, RepoName name)
+    public static string Repo(RepoName name, FourDigitTag tag)
     {
-        return $"{name.Value} #{RepoTag.For(repoId)}";
+        return $"{name.Value} #{tag.Value}";
     }
 }

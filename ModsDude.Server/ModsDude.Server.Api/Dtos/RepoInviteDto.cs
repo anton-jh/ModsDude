@@ -11,15 +11,15 @@ namespace ModsDude.Server.Api.Dtos;
 public record RepoInviteDto(
     Guid Id,
     RepoMembershipLevel MembershipLevel,
-    DateTime Created,
-    DateTime ExpiresAt,
+    DateTimeOffset Created,
+    DateTimeOffset ExpiresAt,
     int? MaximumUses,
     int Uses,
     InviteStatus Status,
     UserDto? CreatedBy)
 {
     /// <param name="inviterLevel">See <see cref="RepoInvite.GetStatus"/>.</param>
-    public static RepoInviteDto FromModel(RepoInvite invite, DateTime now, RepoMembershipLevel? inviterLevel, UserDto? createdBy)
+    public static RepoInviteDto FromModel(RepoInvite invite, DateTimeOffset now, RepoMembershipLevel? inviterLevel, UserDto? createdBy)
     {
         return new(
             invite.Id.Value,

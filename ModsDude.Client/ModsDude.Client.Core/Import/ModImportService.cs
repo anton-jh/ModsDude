@@ -1263,6 +1263,9 @@ public sealed class ModImportService(
                             Before = placement.Before?.Value
                         },
                         Attributes = [.. mod.Attributes.Select(x => new ModAttributeDto() { Key = x.Key, Value = x.Value })],
+                        // Without an adapter nothing says which logic tagged the file, so the
+                        // backfill reads it again.
+                        AttributesRevision = request.ModAdapter?.AttributesRevision ?? 0,
                         UploadId = uploadId
                     },
                     cancellationToken);

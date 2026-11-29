@@ -15,7 +15,7 @@ public static class UpdateAnnouncementNotice
     public const string Key = "update/announced";
 
 
-    public static Notice For(DateTime announcedAt)
+    public static Notice For(DateTimeOffset announcedAt)
     {
         const string headline = "Update starting soon";
 

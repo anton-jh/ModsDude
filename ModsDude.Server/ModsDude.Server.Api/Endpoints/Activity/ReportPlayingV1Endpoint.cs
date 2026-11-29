@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Activity;
 using ModsDude.Server.Persistence.DbContexts;
 using ModsDude.Server.Persistence.Extensions.EntityExtensions;
@@ -38,7 +37,7 @@ public class ReportPlayingV1Endpoint : IEndpoint
         ReportPlayingRequest request,
         ClaimsPrincipal claimsPrincipal,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         ILogger<ReportPlayingV1Endpoint> logger,
         CancellationToken cancellationToken)
@@ -55,7 +54,7 @@ public class ReportPlayingV1Endpoint : IEndpoint
 
         if (request.IsPlaying)
         {
-            activity.SeenPlaying(timeService.Now());
+            activity.SeenPlaying(time.GetUtcNow());
         }
         else
         {

@@ -73,8 +73,8 @@ public static class FriendActivityRules
     /// <summary>
     /// Whether the friend's game is being played, by the server's last heartbeat and this machine's clock.
     /// </summary>
-    public static bool IsPlaying(GameActivityDto activity, DateTime now)
-        => activity.PlayingUntil is DateTime until && now < until;
+    public static bool IsPlaying(GameActivityDto activity, DateTimeOffset now)
+        => activity.PlayingUntil is DateTimeOffset until && now < until;
 
     /// <summary>
     /// Whether a row says something that happened after <paramref name="since"/>: a switch or a
@@ -83,16 +83,16 @@ public static class FriendActivityRules
     /// <remarks>
     /// A session that has already ended is not news: whoever played it is not there to be joined.
     /// </remarks>
-    public static bool IsNews(GameActivityDto activity, DateTime since, DateTime now)
+    public static bool IsNews(GameActivityDto activity, DateTimeOffset since, DateTimeOffset now)
         => activity.ChangedAt > since
             || (IsPlaying(activity, now) && activity.PlayingSince > since);
 
     /// <summary>The newest thing a row says happened, which is how far the news has been told once it is.</summary>
-    public static DateTime NewsAt(GameActivityDto activity)
-        => activity.PlayingSince is DateTime since && since > activity.ChangedAt ? since : activity.ChangedAt;
+    public static DateTimeOffset NewsAt(GameActivityDto activity)
+        => activity.PlayingSince is DateTimeOffset since && since > activity.ChangedAt ? since : activity.ChangedAt;
 
     /// <summary>The news in a row, or null where it has none.</summary>
-    public static FriendNews? ToNews(GameActivityDto activity, DateTime since, DateTime now)
+    public static FriendNews? ToNews(GameActivityDto activity, DateTimeOffset since, DateTimeOffset now)
         => IsNews(activity, since, now) ? new FriendNews(activity, IsPlaying(activity, now)) : null;
 
     /// <summary>

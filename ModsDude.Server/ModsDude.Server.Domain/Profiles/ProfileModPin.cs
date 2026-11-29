@@ -21,10 +21,10 @@ public sealed class ProfileModPin
     /// A new version, or a mod taken out and put back, starts again. The lock is not part of it,
     /// because toggling one moves no file.
     /// </summary>
-    public DateTime Added { get; private set; }
+    public DateTimeOffset Added { get; private set; }
 
 
-    internal ProfileModPin CopyAddedAt(DateTime added) => new()
+    internal ProfileModPin CopyAddedAt(DateTimeOffset added) => new()
     {
         ModId = ModId,
         VersionId = VersionId,

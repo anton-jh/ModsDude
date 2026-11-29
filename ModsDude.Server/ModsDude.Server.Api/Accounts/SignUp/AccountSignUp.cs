@@ -2,13 +2,13 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Api.Invites;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Invites;
 using ModsDude.Server.Domain.Users;
 using ModsDude.Server.Persistence.Accounts;
 using ModsDude.Server.Persistence.DbContexts;
 using ModsDude.Server.Persistence.EntityTypeConfigurations;
 using ModsDude.Server.Persistence.Extensions;
+using ModsDude.Server.Persistence.Tags;
 
 namespace ModsDude.Server.Api.Accounts.SignUp;
 
@@ -16,7 +16,7 @@ public class AccountSignUp(
     ApplicationDbContext dbContext,
     UserManager<UserAccount> userManager,
     IInviteCodeLookup inviteCodes,
-    ITimeService timeService,
+    TimeProvider time,
     ILogger<AccountSignUp> logger)
     : IAccountSignUp
 {
@@ -63,7 +63,8 @@ public class AccountSignUp(
         var email = form.Email.Trim();
 
         // Tracked but not saved yet: the password rules find the user, and its name, in the change tracker.
-        dbContext.Users.Add(UserSignUp.Create(userId, displayName, timeService.Now(), trustCode, invites));
+        var user = UserSignUp.Create(userId, displayName, time.GetUtcNow(), trustCode, invites);
+        dbContext.Users.Add(user);
 
         var account = new UserAccount
         {
@@ -88,7 +89,13 @@ public class AccountSignUp(
 
         try
         {
-            await dbContext.SaveChangesAsync(cancellationToken);
+            if (!await dbContext.SaveWithFreeTagAsync(user, logger, cancellationToken))
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                dbContext.ChangeTracker.Clear();
+
+                return new SignUpOutcome.Refused([new(SignUpField.DisplayName, "Too many people have this name. Choose another.")]);
+            }
 
             var created = await userManager.CreateAsync(account);
             if (!created.Succeeded)
@@ -179,7 +186,7 @@ public class AccountSignUp(
             return null;
         }
 
-        if (lookup.Value.GetStatus(timeService.Now()) is var status and not TrustCodeStatus.Active)
+        if (lookup.Value.GetStatus(time.GetUtcNow()) is var status and not TrustCodeStatus.Active)
         {
             errors.Add(new(SignUpField.TrustCode, Problems.TrustCodeNotUsable(status).Detail!));
             return null;
@@ -217,7 +224,7 @@ public class AccountSignUp(
                 continue;
             }
 
-            if (repo.GetInviteStatus(invite, timeService.Now()) is var status and not InviteStatus.Active)
+            if (repo.GetInviteStatus(invite, time.GetUtcNow()) is var status and not InviteStatus.Active)
             {
                 errors.Add(new(SignUpField.InviteCode, Problems.InviteNotUsable(status).Detail!, index));
                 continue;

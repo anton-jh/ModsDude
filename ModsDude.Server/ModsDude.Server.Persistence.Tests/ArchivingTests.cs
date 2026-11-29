@@ -17,7 +17,7 @@ namespace ModsDude.Server.Persistence.Tests;
 [Collection(nameof(DatabaseCollection))]
 public class ArchivingTests(DatabaseFixture fixture)
 {
-    private static readonly DateTime _archivedAt = new(2026, 3, 1, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _archivedAt = new(2026, 3, 1, 12, 0, 0, TimeSpan.Zero);
 
 
     [Fact]
@@ -32,7 +32,7 @@ public class ArchivingTests(DatabaseFixture fixture)
 
         Assert.False(await dbContext.Profiles.CheckNameIsTaken(repoId, new ProfileName("Season 4"), CancellationToken.None));
 
-        dbContext.Profiles.Add(new Profile(repoId, new ProfileName("Season 4"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid())));
+        dbContext.Profiles.Add(new Profile(repoId, new ProfileName("Season 4"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid())));
 
         // The index has to permit it too, not merely the check above.
         await dbContext.SaveChangesAsync(CancellationToken.None);
@@ -73,7 +73,7 @@ public class ArchivingTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        dbContext.Profiles.Add(new Profile(repoId, new ProfileName("Season 4"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid())));
+        dbContext.Profiles.Add(new Profile(repoId, new ProfileName("Season 4"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid())));
 
         await Assert.ThrowsAsync<DbUpdateException>(() => dbContext.SaveChangesAsync(CancellationToken.None));
     }
@@ -165,7 +165,7 @@ public class ArchivingTests(DatabaseFixture fixture)
         {
             Assert.False(await dbContext.Savegames.CheckNameIsTaken(repoId, new SavegameName("The main save"), CancellationToken.None));
 
-            dbContext.Savegames.Add(new Savegame(repoId, new SavegameName("The main save"), profileId, DateTime.UtcNow));
+            dbContext.Savegames.Add(new Savegame(repoId, new SavegameName("The main save"), profileId, DateTimeOffset.UtcNow));
 
             await dbContext.SaveChangesAsync(CancellationToken.None);
         }
@@ -197,7 +197,7 @@ public class ArchivingTests(DatabaseFixture fixture)
 
         // The whole point of allowing it: they are still told apart, by something neither of them
         // had to be renamed for.
-        Assert.NotEqual(RepoTag.For(both[0].Id), RepoTag.For(both[1].Id));
+        Assert.NotEqual(both[0].Tag, both[1].Tag);
         Assert.Contains(both, x => x.Id == first);
     }
 
@@ -254,7 +254,9 @@ public class ArchivingTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var user = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("user"), DateTime.UtcNow);
+        var user = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("user"), DateTimeOffset.UtcNow);
+
+        user.AssignTag(TestTags.Next());
         var repo = NewRepo(user, name);
 
         dbContext.Users.Add(user);
@@ -272,7 +274,8 @@ public class ArchivingTests(DatabaseFixture fixture)
     /// </summary>
     private static Repo AddRepo(DbContexts.ApplicationDbContext dbContext, string? name = null)
     {
-        var user = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("user"), DateTime.UtcNow);
+        var user = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("user"), DateTimeOffset.UtcNow);
+        user.AssignTag(TestTags.Next());
         var repo = NewRepo(user, name);
 
         dbContext.Users.Add(user);
@@ -285,7 +288,7 @@ public class ArchivingTests(DatabaseFixture fixture)
     {
         return new Repo(
             new RepoName(name ?? $"repo-{Guid.NewGuid()}"),
-            DateTime.UtcNow,
+            DateTimeOffset.UtcNow,
             firstAdmin)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
@@ -296,7 +299,7 @@ public class ArchivingTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var profile = new Profile(repoId, new ProfileName(name), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var profile = new Profile(repoId, new ProfileName(name), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
 
         dbContext.Profiles.Add(profile);
 
@@ -309,7 +312,7 @@ public class ArchivingTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var savegame = new Savegame(repoId, new SavegameName(name), profileId, DateTime.UtcNow);
+        var savegame = new Savegame(repoId, new SavegameName(name), profileId, DateTimeOffset.UtcNow);
 
         dbContext.Savegames.Add(savegame);
 

@@ -1,3 +1,4 @@
+using ModsDude.Client.Core.GameAdapters;
 using ModsDude.Client.Core.Models;
 using ModsDude.Client.Core.ModsDudeServer.Generated;
 using ModsDude.Client.Core.Profiles;
@@ -112,7 +113,7 @@ public sealed class SavegameCheckOutContextBuilder(
         int? pinnedRevision,
         CancellationToken cancellationToken)
     {
-        if (repo.Adapter.CanSupportMods is false || profileStore.Find(repo.Id, savegame.ProfileId) is not Profile profile)
+        if (repo.Adapter.HasProfiles is false || profileStore.Find(repo.Id, savegame.ProfileId) is not Profile profile)
         {
             return null;
         }

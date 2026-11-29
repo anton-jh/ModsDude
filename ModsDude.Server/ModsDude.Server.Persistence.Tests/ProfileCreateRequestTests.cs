@@ -52,8 +52,10 @@ public class ProfileCreateRequestTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var user = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("user"), DateTime.UtcNow);
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
+        var user = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("user"), DateTimeOffset.UtcNow);
+
+        user.AssignTag(TestTags.Next());
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
@@ -69,7 +71,7 @@ public class ProfileCreateRequestTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var profile = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, requestId);
+        var profile = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, requestId);
 
         dbContext.Profiles.Add(profile);
         await dbContext.SaveChangesAsync(CancellationToken.None);

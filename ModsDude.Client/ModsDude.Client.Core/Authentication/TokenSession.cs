@@ -21,6 +21,9 @@ public sealed class TokenSession(
     /// <summary>Refreshed this long before it runs out, so a token is never sent just as it expires.</summary>
     public static readonly TimeSpan RefreshMargin = TimeSpan.FromMinutes(1);
 
+    /// <summary>A revocation is given up after this long; the token then stays valid until it expires.</summary>
+    public static readonly TimeSpan RevokeTimeout = TimeSpan.FromSeconds(5);
+
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     private TokenSet? _current;
@@ -114,17 +117,27 @@ public sealed class TokenSession(
 
     public async Task AdoptAsync(TokenSet tokens, CancellationToken cancellationToken)
     {
+        string? replaced;
+
         await _gate.WaitAsync(cancellationToken);
 
         try
         {
+            replaced = _current is TokenSet current && !_isRejected ? current.RefreshToken : null;
             await ReplaceAsync(tokens);
         }
         finally
         {
             _gate.Release();
         }
+
+        if (replaced is not null)
+        {
+            await RevokeAsync(replaced);
+        }
     }
+
+    public Task DiscardAsync(TokenSet discarded) => RevokeAsync(discarded.RefreshToken);
 
     public void Dispose()
     {
@@ -148,6 +161,24 @@ public sealed class TokenSession(
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
         {
             logger.LogWarning(exception, "Could not keep the refresh token, so the next start will ask to sign in.");
+        }
+    }
+
+    /// <summary>
+    /// Best effort and never retried: a token that could not be revoked runs out by itself, and keeping
+    /// it to try again later would only keep it around longer.
+    /// </summary>
+    private async Task RevokeAsync(string refreshToken)
+    {
+        using var timeout = new CancellationTokenSource(RevokeTimeout, time);
+
+        try
+        {
+            await tokens.RevokeAsync(refreshToken, timeout.Token);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException)
+        {
+            logger.LogWarning(exception, "Could not revoke a refresh token that is no longer used, so it stays valid until it expires.");
         }
     }
 

@@ -11,7 +11,7 @@ public class RepoCreateRequest
     // ef
     private RepoCreateRequest() { }
 
-    public RepoCreateRequest(UserId userId, RepoCreateRequestId requestId, RepoId repoId, DateTime at)
+    public RepoCreateRequest(UserId userId, RepoCreateRequestId requestId, RepoId repoId, DateTimeOffset at)
     {
         UserId = userId;
         RequestId = requestId;
@@ -23,7 +23,7 @@ public class RepoCreateRequest
     public UserId UserId { get; private set; }
     public RepoCreateRequestId RequestId { get; private set; }
     public RepoId RepoId { get; private set; }
-    public DateTime At { get; private set; }
+    public DateTimeOffset At { get; private set; }
 }
 
 

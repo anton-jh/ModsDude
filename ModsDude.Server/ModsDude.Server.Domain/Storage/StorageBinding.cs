@@ -30,14 +30,14 @@ public class StorageBinding
     public const string MarkerBlobName = "modsdude-storage-binding";
 
 
-    private StorageBinding(Guid bindingId, DateTime created, string storageAccount)
+    private StorageBinding(Guid bindingId, DateTimeOffset created, string storageAccount)
     {
         BindingId = bindingId;
         Created = created;
         StorageAccount = storageAccount;
     }
 
-    public static StorageBinding Create(Guid bindingId, DateTime created, string storageAccount)
+    public static StorageBinding Create(Guid bindingId, DateTimeOffset created, string storageAccount)
     {
         return new StorageBinding(bindingId, created, storageAccount);
     }
@@ -45,7 +45,7 @@ public class StorageBinding
 
     public int Id { get; private set; } = SingletonId;
     public Guid BindingId { get; private set; }
-    public DateTime Created { get; private set; }
+    public DateTimeOffset Created { get; private set; }
 
     /// <summary>The host of the storage account the binding was made against. Null only on a binding from before it was recorded.</summary>
     public string? StorageAccount { get; private set; }

@@ -132,7 +132,7 @@ public sealed record SavegameDrift(
 
 
 /// <summary>Somebody holding a savegame's claim, as the savegame list named them.</summary>
-public sealed record SavegameClaimHolder(string UserId, string DisplayName, DateTime TakenAt);
+public sealed record SavegameClaimHolder(string UserId, string DisplayName, DateTimeOffset TakenAt);
 
 
 /// <summary>

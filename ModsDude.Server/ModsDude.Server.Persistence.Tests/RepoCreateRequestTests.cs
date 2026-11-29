@@ -56,7 +56,7 @@ public class RepoCreateRequestTests(DatabaseFixture fixture)
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
 
-        dbContext.Users.Add(new User(userId, new DisplayName(userId.Value), DateTime.UtcNow));
+        dbContext.Users.Add(new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow));
         await dbContext.SaveChangesAsync(CancellationToken.None);
 
         return userId;
@@ -67,13 +67,13 @@ public class RepoCreateRequestTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var user = (await dbContext.Users.GetAsync(userId, CancellationToken.None))!;
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
 
         dbContext.Repos.Add(repo);
-        dbContext.RepoCreateRequests.Add(new RepoCreateRequest(userId, requestId, repo.Id, DateTime.UtcNow));
+        dbContext.RepoCreateRequests.Add(new RepoCreateRequest(userId, requestId, repo.Id, DateTimeOffset.UtcNow));
         await dbContext.SaveChangesAsync(CancellationToken.None);
 
         return repo.Id;

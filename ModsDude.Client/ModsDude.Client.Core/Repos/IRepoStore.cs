@@ -17,6 +17,12 @@ public interface IRepoStore : IUserScopedState, IKnownRepos
     ObservableCollection<Repo> Repos { get; }
 
     /// <summary>
+    /// The repos this account is in that this build can't open, sorted by name. Never also in
+    /// <see cref="Repos"/>.
+    /// </summary>
+    ObservableCollection<UnsupportedRepo> UnsupportedRepos { get; }
+
+    /// <summary>
     /// Whether this account's repos have been read at least once.
     /// </summary>
     /// <remarks>

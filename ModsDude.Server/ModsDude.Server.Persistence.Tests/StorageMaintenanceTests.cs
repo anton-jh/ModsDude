@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using ModsDude.Server.Application.Services;
+using Microsoft.Extensions.Time.Testing;
 using ModsDude.Server.Domain.Mods;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Storage;
@@ -21,7 +21,9 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
     private static readonly StorageMaintenanceSettings _settings = new(TimeSpan.FromDays(1), 14, 30);
 
     private readonly FakeBlobContainers _blobs = new();
-    private DateTime _now = new(2026, 11, 1, 4, 0, 0, DateTimeKind.Utc);
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 11, 1, 4, 0, 0, TimeSpan.Zero));
+
+    private DateTimeOffset Now => _time.GetUtcNow();
 
 
     public Task InitializeAsync() => fixture.ResetAsync();
@@ -47,7 +49,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
     {
         var (repoId, _) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         var name = BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId("1"));
-        _blobs.Put(StorageContainer.Mods, name, lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, name, lastModified: Now.AddDays(-30));
         await QueueAsync(StorageContainer.Mods, name);
 
         var outcome = await RunAsync();
@@ -64,7 +66,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         await GivenBoundStorageAsync();
         var (repoId, _) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         var name = BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId("1"));
-        _blobs.Put(StorageContainer.Mods, name, length: 42, lastModified: _now.AddDays(-2), metadata: new Dictionary<string, string> { ["sha256"] = "abc" });
+        _blobs.Put(StorageContainer.Mods, name, length: 42, lastModified: Now.AddDays(-2), metadata: new Dictionary<string, string> { ["sha256"] = "abc" });
         await QueueAsync(StorageContainer.Mods, name);
 
         var outcome = await RunAsync();
@@ -84,7 +86,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         await GivenBoundStorageAsync();
         var (repoId, _) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         var name = BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId("1"));
-        _blobs.Put(StorageContainer.Mods, name, lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, name, lastModified: Now.AddDays(-30));
         await QueueAsync(StorageContainer.Mods, name);
         await StorageTestData.GivenAModVersionAsync(fixture.CreateDbContext, repoId, "a_mod", "1");
 
@@ -101,7 +103,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         await GivenBoundStorageAsync();
         var (repoId, _) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         var name = BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId("1"));
-        _blobs.Put(StorageContainer.Mods, name, lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, name, lastModified: Now.AddDays(-30));
         await StorageTestData.GivenAModVersionAsync(fixture.CreateDbContext, repoId, "a_mod", "1");
 
         using (var dbContext = fixture.CreateDbContext())
@@ -122,7 +124,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         var shared = TestHashes.Of("shared");
         var savegameId = await StorageTestData.GivenASavegameAsync(fixture.CreateDbContext, repoId, userId, shared, shared);
         var name = BlobNames.Savegame(repoId, savegameId, shared);
-        _blobs.Put(StorageContainer.Savegames, name, lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Savegames, name, lastModified: Now.AddDays(-30));
 
         using (var dbContext = fixture.CreateDbContext())
         {
@@ -142,7 +144,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         var (repoId, _) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         await StorageTestData.GivenAModVersionAsync(fixture.CreateDbContext, repoId, "lost", "1");
         var garbage = BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId("1"));
-        _blobs.Put(StorageContainer.Mods, garbage, lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, garbage, lastModified: Now.AddDays(-30));
         await QueueAsync(StorageContainer.Mods, garbage, admin: true);
 
         var outcome = await RunAsync();
@@ -163,9 +165,9 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         var (repoId, _) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         await StorageTestData.GivenAModVersionAsync(fixture.CreateDbContext, repoId, "a_mod", "1");
         var referenced = BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId("1"));
-        _blobs.Put(StorageContainer.Mods, referenced, lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, referenced, lastModified: Now.AddDays(-30));
         var garbage = BlobNames.Mod(repoId, new ModId("b_mod"), new ModVersionId("1"));
-        _blobs.Put(StorageContainer.Mods, garbage, lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, garbage, lastModified: Now.AddDays(-30));
         await QueueAsync(StorageContainer.Mods, garbage, admin: true);
         _blobs.SoftDeleteDays = 7;
 
@@ -193,9 +195,9 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         var (repoId, _) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         await StorageTestData.GivenAModVersionAsync(fixture.CreateDbContext, repoId, "a_mod", "1");
         var referenced = BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId("1"));
-        _blobs.Put(StorageContainer.Mods, referenced, lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, referenced, lastModified: Now.AddDays(-30));
         var garbage = BlobNames.Mod(repoId, new ModId("b_mod"), new ModVersionId("1"));
-        _blobs.Put(StorageContainer.Mods, garbage, lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, garbage, lastModified: Now.AddDays(-30));
         await QueueAsync(StorageContainer.Mods, garbage, admin: true);
 
         var outcome = await RunAsync();
@@ -214,7 +216,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         using (var dbContext = fixture.CreateDbContext())
         {
             await dbContext.Database.ExecuteSqlAsync($"""
-                INSERT INTO "StorageBindings" ("Id", "BindingId", "Created", "Generation") VALUES (1, {bindingId}, {_now}, 0)
+                INSERT INTO "StorageBindings" ("Id", "BindingId", "Created", "Generation") VALUES (1, {bindingId}, {Now}, 0)
                 """);
         }
 
@@ -238,7 +240,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         await GivenBoundStorageAsync();
         var (repoId, _) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         var name = BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId("1"));
-        _blobs.Put(StorageContainer.Mods, name, lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, name, lastModified: Now.AddDays(-30));
         await QueueAsync(StorageContainer.Mods, name);
 
         // A registration claiming the blob between the run's read and its delete.
@@ -259,7 +261,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         await GivenBoundStorageAsync();
         var (repoId, _) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         var name = BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId("1"));
-        _blobs.Put(StorageContainer.Mods, name, lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, name, lastModified: Now.AddDays(-30));
         await QueueAsync(StorageContainer.Mods, name);
 
         var recordedWhenSent = new List<string>();
@@ -280,8 +282,8 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         var (repoId, _) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         var unchanged = BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId("1"));
         var changed = BlobNames.Mod(repoId, new ModId("b_mod"), new ModVersionId("1"));
-        _blobs.Put(StorageContainer.Mods, unchanged, lastModified: _now.AddDays(-30));
-        _blobs.Put(StorageContainer.Mods, changed, lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, unchanged, lastModified: Now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, changed, lastModified: Now.AddDays(-30));
 
         await RunAsync();
         var findings = await FindingsAsync(StorageFindingKind.Unreferenced);
@@ -293,8 +295,8 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
             Assert.Equal(2, queued.Count);
         }
 
-        _now = _now.AddDays(2);
-        _blobs.Now = _now.AddDays(-1);
+        _time.AdjustTime(Now.AddDays(2));
+        _blobs.Now = Now.AddDays(-1);
         _blobs.Touch(StorageContainer.Mods, changed);
 
         await RunAsync();
@@ -311,7 +313,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
     public async Task Only_unreferenced_findings_can_be_chosen_for_deletion()
     {
         await GivenBoundStorageAsync();
-        _blobs.Put(StorageContainer.Mods, "stray.txt", lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, "stray.txt", lastModified: Now.AddDays(-30));
         await RunAsync();
 
         var findings = await FindingsAsync(StorageFindingKind.Unrecognised);
@@ -331,7 +333,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         var hash = TestHashes.Of("save");
         var savegameId = await StorageTestData.GivenASavegameAsync(fixture.CreateDbContext, repoId, userId, hash);
         var name = BlobNames.Savegame(repoId, savegameId, hash);
-        _blobs.Put(StorageContainer.Savegames, name, lastModified: _now.AddDays(-30), metadata: new Dictionary<string, string> { ["sha256"] = hash });
+        _blobs.Put(StorageContainer.Savegames, name, lastModified: Now.AddDays(-30), metadata: new Dictionary<string, string> { ["sha256"] = hash });
 
         await RunAsync();
 
@@ -365,7 +367,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         await GivenBoundStorageAsync();
         var (repoId, _) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         var name = BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId("1"));
-        _blobs.Put(StorageContainer.Mods, name, lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, name, lastModified: Now.AddDays(-30));
         await QueueAsync(StorageContainer.Mods, name, admin: true);
 
         _blobs.RefuseMarkerWrite = x => x == StorageContainer.Images;
@@ -392,7 +394,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         var names = Enumerable.Range(1, 3).Select(x => BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId(x.ToString()))).ToList();
         foreach (var name in names)
         {
-            _blobs.Put(StorageContainer.Mods, name, lastModified: _now.AddDays(-30));
+            _blobs.Put(StorageContainer.Mods, name, lastModified: Now.AddDays(-30));
             await QueueAsync(StorageContainer.Mods, name, admin: true);
         }
 
@@ -445,7 +447,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         await GivenBoundStorageAsync();
         var (repoId, _) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         var name = BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId("1"));
-        _blobs.Put(StorageContainer.Mods, name, lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, name, lastModified: Now.AddDays(-30));
         await QueueAsync(StorageContainer.Mods, name);
 
         _blobs.AfterGet = async (container, blobName) =>
@@ -466,13 +468,13 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         var (repoId, _) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         var name = BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId("1"));
         await QueueAsync(StorageContainer.Mods, name);
-        _now = Assert.Single(await CandidatesAsync()).QueuedAt.AddHours(1);
+        _time.AdjustTime(Assert.Single(await CandidatesAsync()).QueuedAt.AddHours(1));
 
         await RunAsync();
         Assert.Single(await CandidatesAsync());
 
-        _blobs.Put(StorageContainer.Mods, name, lastModified: _now);
-        _now = _now.AddDays(2);
+        _blobs.Put(StorageContainer.Mods, name, lastModified: Now);
+        _time.AdjustTime(Now.AddDays(2));
         var outcome = await RunAsync();
 
         Assert.Equal(1, outcome.Deleted);
@@ -486,8 +488,8 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         var (repoId, userId) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         var old = BlobNames.Upload(repoId, userId, new UploadId(Guid.NewGuid()));
         var young = BlobNames.Upload(repoId, userId, new UploadId(Guid.NewGuid()));
-        _blobs.Put(StorageContainer.Savegames, old, lastModified: _now.AddDays(-2));
-        _blobs.Put(StorageContainer.Savegames, young, lastModified: _now.AddHours(-1));
+        _blobs.Put(StorageContainer.Savegames, old, lastModified: Now.AddDays(-2));
+        _blobs.Put(StorageContainer.Savegames, young, lastModified: Now.AddHours(-1));
         await QueueAsync(StorageContainer.Savegames, old);
         await QueueAsync(StorageContainer.Savegames, young);
 
@@ -504,7 +506,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         await GivenBoundStorageAsync();
         var (repoId, _) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         await QueueAsync(StorageContainer.Mods, BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId("1")));
-        _now = Assert.Single(await CandidatesAsync()).QueuedAt.AddDays(1);
+        _time.AdjustTime(Assert.Single(await CandidatesAsync()).QueuedAt.AddDays(1));
 
         await RunAsync();
 
@@ -540,7 +542,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         await GivenBoundStorageAsync();
         var (repoId, _) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         var name = BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId("1"));
-        _blobs.Put(StorageContainer.Mods, name, lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, name, lastModified: Now.AddDays(-30));
         await QueueAsync(StorageContainer.Mods, name, admin: true);
         _blobs.LoseDeleteAnswers = true;
 
@@ -561,14 +563,14 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         var names = Enumerable.Range(1, 3).Select(x => BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId(x.ToString()))).Order(StringComparer.Ordinal).ToList();
         foreach (var name in names)
         {
-            _blobs.Put(StorageContainer.Mods, name, lastModified: _now.AddDays(-30));
+            _blobs.Put(StorageContainer.Mods, name, lastModified: Now.AddDays(-30));
             await QueueAsync(StorageContainer.Mods, name, admin: true);
         }
 
-        var started = _now;
+        var started = Now;
         _blobs.BeforeDelete = (_, _) =>
         {
-            _now = _now.AddMinutes(1);
+            _time.AdjustTime(Now.AddMinutes(1));
 
             if (_blobs.Deleted.Count == 2)
             {
@@ -594,8 +596,8 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         using (var dbContext = fixture.CreateDbContext())
         {
             var candidate = new BlobDeletionCandidate(StorageContainer.Images, "ab/forgotten", BlobDeletionReason.ReferenceRemoved);
-            dbContext.DeletedBlobs.Add(new DeletedBlob(candidate, new StoredBlob("ab/forgotten", _now, 1, "v1", new Dictionary<string, string>()), _now.AddDays(-46)));
-            dbContext.DeletedBlobs.Add(new DeletedBlob(candidate, new StoredBlob("ab/kept", _now, 1, "v1", new Dictionary<string, string>()), _now.AddDays(-44)));
+            dbContext.DeletedBlobs.Add(new DeletedBlob(candidate, new StoredBlob("ab/forgotten", Now, 1, "v1", new Dictionary<string, string>()), Now.AddDays(-46)));
+            dbContext.DeletedBlobs.Add(new DeletedBlob(candidate, new StoredBlob("ab/kept", Now, 1, "v1", new Dictionary<string, string>()), Now.AddDays(-44)));
             await dbContext.SaveChangesAsync();
         }
 
@@ -640,7 +642,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         var (repoId, _) = await StorageTestData.GivenARepoAsync(fixture.CreateDbContext);
         var name = BlobNames.Mod(repoId, new ModId("a_mod"), new ModVersionId("1"));
         await QueueAsync(StorageContainer.Mods, name);
-        _blobs.Put(StorageContainer.Mods, name, lastModified: _now.AddDays(-30));
+        _blobs.Put(StorageContainer.Mods, name, lastModified: Now.AddDays(-30));
 
         Assert.Equal(ReleasedModFileDeletion.NotReleased, await DeleteReleasedAsync(repoId));
         Assert.Empty(_blobs.Deleted);
@@ -694,7 +696,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         await GivenBoundStorageAsync();
         var (repoId, name) = await GivenADeletedModVersionAsync();
         _blobs.Remove(StorageContainer.Mods, name);
-        _now = Assert.Single(await CandidatesAsync()).QueuedAt;
+        _time.AdjustTime(Assert.Single(await CandidatesAsync()).QueuedAt);
 
         Assert.Equal(ReleasedModFileDeletion.Deleted, await DeleteReleasedAsync(repoId));
         Assert.Empty(await CandidatesAsync());
@@ -758,14 +760,12 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
 
     private StorageMaintenance Maintenance(ApplicationDbContext dbContext)
     {
-        var time = new FixedTime(() => _now);
-
         return new StorageMaintenance(
             dbContext,
-            new StorageGatekeeper(dbContext, _blobs, time, NullLogger<StorageGatekeeper>.Instance),
+            new StorageGatekeeper(dbContext, _blobs, _time, NullLogger<StorageGatekeeper>.Instance),
             new StorageAuditor(dbContext, _blobs, NullLogger<StorageAuditor>.Instance),
-            new BlobDeleter(dbContext, _blobs, time, NullLogger<BlobDeleter>.Instance),
-            time,
+            new BlobDeleter(dbContext, _blobs, _time, NullLogger<BlobDeleter>.Instance),
+            _time,
             NullLogger<StorageMaintenance>.Instance);
     }
 
@@ -791,7 +791,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         await StorageTestData.GivenAModVersionAsync(fixture.CreateDbContext, repoId, "a_mod", "1");
 
         // Written this instant, which only deleting at once ignores.
-        _blobs.Put(StorageContainer.Mods, name, lastModified: _now);
+        _blobs.Put(StorageContainer.Mods, name, lastModified: Now);
 
         using var dbContext = fixture.CreateDbContext();
         await dbContext.ModVersions.Where(x => x.RepoId == repoId).ExecuteDeleteAsync();
@@ -848,11 +848,5 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
         using var dbContext = fixture.CreateDbContext();
 
         return await dbContext.StorageAuditFindings.AsNoTracking().Where(x => x.Kind == kind).ToListAsync();
-    }
-
-
-    private sealed class FixedTime(Func<DateTime> now) : ITimeService
-    {
-        public DateTime Now() => now();
     }
 }

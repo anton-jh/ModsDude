@@ -312,8 +312,8 @@ public class ProfileIgnoreListTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
-        var user = new User(userId, new DisplayName(userId.Value), DateTime.UtcNow);
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
+        var user = new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow);
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
@@ -324,14 +324,14 @@ public class ProfileIgnoreListTests(DatabaseFixture fixture)
 
         dbContext.ModVersions.AddRange(pinnedVersion, CreateVersion(repo.Id, _noise));
 
-        var profile = new Profile(repo.Id, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var profile = new Profile(repo.Id, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
 
         dbContext.Profiles.Add(profile);
         dbContext.ProfileRevisions.Add(profile.CreateRevision(
             [new ProfileModPin { ModId = pinnedVersion.ModId, VersionId = pinnedVersion.Id, Locked = false }],
             [],
             _author,
-            DateTime.UtcNow,
+            DateTimeOffset.UtcNow,
             origin: ProfileRevisionOrigin.Created));
 
         await dbContext.SaveChangesAsync(CancellationToken.None);
@@ -343,10 +343,10 @@ public class ProfileIgnoreListTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var profile = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var profile = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
 
         dbContext.Profiles.Add(profile);
-        dbContext.ProfileRevisions.Add(profile.CreateRevision([], [], _author, DateTime.UtcNow, origin: ProfileRevisionOrigin.Created));
+        dbContext.ProfileRevisions.Add(profile.CreateRevision([], [], _author, DateTimeOffset.UtcNow, origin: ProfileRevisionOrigin.Created));
 
         await dbContext.SaveChangesAsync(CancellationToken.None);
 
@@ -365,7 +365,7 @@ public class ProfileIgnoreListTests(DatabaseFixture fixture)
             .Select(x => new ProfileModPin { ModId = x, VersionId = new ModVersionId("1.0.0"), Locked = false })
             .ToList();
 
-        var revision = profile.CreateRevision(pins, previous, _author, DateTime.UtcNow);
+        var revision = profile.CreateRevision(pins, previous, _author, DateTimeOffset.UtcNow);
 
         dbContext.ProfileRevisions.Add(revision);
         await dbContext.ReleasePinnedAsync(profile, pins, CancellationToken.None);

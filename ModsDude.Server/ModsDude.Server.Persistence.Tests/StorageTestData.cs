@@ -19,8 +19,9 @@ internal static class StorageTestData
         using var dbContext = createDbContext();
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
-        var user = new User(userId, new DisplayName("Åsa"), DateTime.UtcNow);
-        var repo = new Repo(new RepoName($"Gården {Guid.NewGuid()}"), DateTime.UtcNow, user)
+        var user = new User(userId, new DisplayName("Åsa"), DateTimeOffset.UtcNow);
+        user.AssignTag(TestTags.Next());
+        var repo = new Repo(new RepoName($"Gården {Guid.NewGuid()}"), DateTimeOffset.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
@@ -79,7 +80,7 @@ internal static class StorageTestData
 
         using (var dbContext = createDbContext())
         {
-            var savegame = new Savegame(repoId, new SavegameName($"Höst {Guid.NewGuid()}"), null, DateTime.UtcNow);
+            var savegame = new Savegame(repoId, new SavegameName($"Höst {Guid.NewGuid()}"), null, DateTimeOffset.UtcNow);
             dbContext.Savegames.Add(savegame);
             await dbContext.SaveChangesAsync(CancellationToken.None);
             savegameId = savegame.Id;
@@ -90,7 +91,7 @@ internal static class StorageTestData
             using var dbContext = createDbContext();
 
             var savegame = (await dbContext.Savegames.GetAsync(repoId, savegameId, CancellationToken.None))!;
-            dbContext.SavegameSnapshots.Add(savegame.CreateSnapshot(null, contentHash, 1024, userId, DateTime.UtcNow));
+            dbContext.SavegameSnapshots.Add(savegame.CreateSnapshot(null, contentHash, 1024, userId, DateTimeOffset.UtcNow));
             await dbContext.SaveChangesAsync(CancellationToken.None);
         }
 

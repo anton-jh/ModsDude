@@ -63,9 +63,9 @@ A change is done only when all of these hold:
 ## Generated API client
 
 - Never hand-edit `ModsDude.Client/ModsDude.Client.Core/ModsDudeServer/Generated.cs`, even when regeneration reorders unrelated operations.
-- After any server API change:
-  1. `pwsh scripts/openapi.ps1 -Update` rewrites `openapi/v1.json`. It generates the document during a build, so the dev server does not need to be running or stopped.
-  2. `nswag run nswag-config.nswag` in `ModsDude.Client/ModsDude.Client.Core` regenerates `Generated.cs` from the checked-in `v1.json`.
+- After any server API change, run `pwsh scripts/openapi.ps1 -Update`. It rewrites `openapi/v1.json` from a build, so the dev server does not need to be running or stopped, then regenerates `Generated.cs` from it.
+- To regenerate `Generated.cs` alone: `dotnet tool restore`, then `dotnet nswag run nswag-config.nswag` in `ModsDude.Client/ModsDude.Client.Core`. The nswag version is pinned in `.config/dotnet-tools.json`.
+- CI fails when either file is behind.
 
 ## Architecture
 
@@ -129,7 +129,7 @@ A change is done only when all of these hold:
   - compute and validate a full plan before touching disk, refusing up front rather than failing halfway;
   - never leave a half-written file or folder that looks complete (write to a temp location, then move atomically);
   - converge on rerun: running again after a crash, kill or cancel reaches the same end state;
-  - never lose user data: anything ModsDude doesn't own is left alone, and anything ModsDude deletes or replaces in a game's folders goes to the Recycle Bin.
+  - never lose user data: anything ModsDude doesn't own is left alone, and anything ModsDude deletes or replaces in a game's folders goes to the Recycle Bin, unless the serving store is proven to hold its exact bytes (the same file, or verified by hash); then it may be deleted or moved into the store.
 - Handle a caught failure deliberately or rethrow it, and always log it with enough context to diagnose it later. Never catch and silently continue.
 - Trust types and nullable annotations internally. Validate only at boundaries: API input, files, game data, network.
 
@@ -149,7 +149,7 @@ A change is done only when all of these hold:
 - Pass `CancellationToken` through every async call chain.
 - No fire-and-forget: every started task is awaited, or explicitly owned with its errors observed.
 - No `async void` and no `.Result` / `.Wait()` / `GetAwaiter().GetResult()`, except where WPF requires it (such as event handlers).
-- Never read the clock directly (`DateTime.Now`, `DateTime.UtcNow`, `DateTimeOffset.Now`). Use the time service or `TimeProvider`.
+- Never read the clock directly (`DateTime.Now`, `DateTime.UtcNow`, `DateTimeOffset.Now`). Use `TimeProvider`.
   - Exception: logging, error handling and startup code may read the clock directly.
 
 ### Files and size
@@ -184,6 +184,7 @@ A change is done only when all of these hold:
 
 - New or changed domain logic (`Server.Domain`) and core logic (`Client.Core`, including adapters) ships with tests in the same change.
 - Background job logic ships with tests.
+- `Server.Api` has `Server.Api.Tests`. Add tests there bit by bit: for API-layer code a change touches where a test makes sense, or anywhere one has a very clear benefit.
 - Test anything else only when it is very specific or critical.
 - Test the unhappy paths too: interruption, retries, cancellation and concurrent requests, not just the happy path.
 

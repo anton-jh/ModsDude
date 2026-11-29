@@ -4,7 +4,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Authorization;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Savegames;
@@ -40,7 +39,7 @@ public class CreateSavegameDownloadLinkV1Endpoint : IEndpoint
         ClaimsPrincipal claimsPrincipal,
         ApplicationDbContext dbContext,
         ISavegameStorageService savegameStorageService,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         CancellationToken cancellationToken)
     {
@@ -82,7 +81,7 @@ public class CreateSavegameDownloadLinkV1Endpoint : IEndpoint
 
         var link = await savegameStorageService.GetDownloadLink(repoId, savegameId, request.ContentHash, cancellationToken);
 
-        dbContext.FileTransfers.Add(new FileTransfer(repoId, userId, TransferredFile.Savegame, TransferDirection.Download, size, timeService.Now()));
+        dbContext.FileTransfers.Add(new FileTransfer(repoId, userId, TransferredFile.Savegame, TransferDirection.Download, size, time.GetUtcNow()));
         await unitOfWork.CommitAsync(cancellationToken);
 
         return TypedResults.Ok(new CreateSavegameDownloadLinkResponse(link));

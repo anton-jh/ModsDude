@@ -191,6 +191,41 @@ public class SavegameStoreTests
         Assert.Equal(2, harness.Server.ArchivedReads);
     }
 
+    /// <summary>Pruning and other people's check-outs change a savegame's history while its row stays the same, so pages are told on every read.</summary>
+    [Fact]
+    public async Task Every_read_of_a_repos_live_savegames_is_announced_even_when_nothing_changed()
+    {
+        var harness = new Harness();
+        harness.Server.Add("Harvest");
+        var reread = new List<Guid>();
+        harness.Store.Reread += reread.Add;
+
+        await harness.Store.RefreshAsync(_repoId, CancellationToken.None);
+        await harness.Store.EnsureArchivedLoadedAsync(_repoId, CancellationToken.None);
+        var changed = harness.Announced();
+        await harness.Store.RefreshAsync(_repoId, CancellationToken.None);
+
+        Assert.Equal([_repoId, _repoId], reread);
+        Assert.Empty(changed);
+    }
+
+    [Fact]
+    public async Task A_read_answered_after_the_user_changed_is_not_announced()
+    {
+        var harness = new Harness();
+        harness.Server.Add("Harvest");
+        var reread = new List<Guid>();
+        harness.Store.Reread += reread.Add;
+        var gate = harness.Server.Hold();
+
+        var read = harness.Store.RefreshAsync(_repoId, CancellationToken.None);
+        harness.Store.ClearUserState();
+        gate.SetResult();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
+        Assert.Empty(reread);
+    }
+
     [Fact]
     public async Task A_read_still_out_when_the_user_changes_holds_nothing_of_theirs()
     {
@@ -213,7 +248,7 @@ public class SavegameStoreTests
         Number = number,
         RepoId = _repoId,
         ContentHash = $"hash-{number}",
-        Created = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc),
+        Created = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero),
         CreatedBy = new UserDto { Id = "me", DisplayName = "Me", Tag = "0001" },
         Details = []
     };
@@ -223,7 +258,7 @@ public class SavegameStoreTests
         Id = Guid.NewGuid(),
         RepoId = _repoId,
         User = new UserDto { Id = userId, DisplayName = userId, Tag = "0001" },
-        TakenAt = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc),
+        TakenAt = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero),
         Status = SavegameCheckoutStatus.Held
     };
 
@@ -293,7 +328,7 @@ public class SavegameStoreTests
 
         public SavegameDto AddArchived(string name)
         {
-            var savegame = new SavegameDto { Id = Guid.NewGuid(), RepoId = _repoId, Name = name, ArchivedAt = DateTime.UtcNow };
+            var savegame = new SavegameDto { Id = Guid.NewGuid(), RepoId = _repoId, Name = name, ArchivedAt = DateTimeOffset.UtcNow };
             _archived.Add(savegame);
 
             return savegame;
@@ -329,12 +364,12 @@ public class SavegameStoreTests
         public Task DeleteSavegameV1Async(Guid repoId, Guid savegameId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<SavegameDto> UpdateSavegameV1Async(Guid repoId, Guid savegameId, UpdateSavegameRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task ArchiveSavegameV1Async(Guid repoId, Guid savegameId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<GetSavegameCheckoutsResponse> GetSavegameCheckoutsV1Async(Guid repoId, Guid savegameId, int? skip = null, int? limit = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<GetSavegameCheckoutsResponse> GetSavegameCheckoutsV1Async(Guid repoId, Guid savegameId, string? cursor = null, int? limit = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<CheckOutSavegameResponse> CheckOutSavegameV1Async(Guid repoId, Guid savegameId, CheckOutSavegameRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task DiscardSavegameCheckoutV1Async(Guid repoId, Guid savegameId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<CheckInSavegameResponse> GetSavegameCheckInV1Async(Guid repoId, Guid savegameId, Guid requestId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task RestoreSavegameV1Async(Guid repoId, Guid savegameId, RestoreRequest? request = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<GetSavegameSnapshotsResponse> GetSavegameSnapshotsV1Async(Guid repoId, Guid savegameId, int? skip = null, int? limit = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<GetSavegameSnapshotsResponse> GetSavegameSnapshotsV1Async(Guid repoId, Guid savegameId, string? cursor = null, int? limit = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<CheckInSavegameResponse> CheckInSavegameV1Async(Guid repoId, Guid savegameId, CheckInSavegameRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task DeleteSavegameSnapshotV1Async(Guid repoId, Guid savegameId, int number, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<SavegameSnapshotDto> RestoreSavegameSnapshotV1Async(Guid repoId, Guid savegameId, int number, RestoreSavegameSnapshotRequest? request = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();

@@ -8,18 +8,18 @@ namespace ModsDude.Client.Core.Activity;
 /// </summary>
 public interface IFriendActivitySeen
 {
-    DateTime? Get(string userId);
+    DateTimeOffset? Get(string userId);
 
-    void Set(string userId, DateTime until);
+    void Set(string userId, DateTimeOffset until);
 }
 
 
 /// <summary><see cref="IFriendActivitySeen"/> over the real <c>state.json</c>.</summary>
 public sealed class StateStoreFriendActivitySeen(IStateStore store) : IFriendActivitySeen
 {
-    public DateTime? Get(string userId)
-        => store.Read(state => state.FriendActivitySeenUntil.TryGetValue(userId, out var until) ? until : (DateTime?)null);
+    public DateTimeOffset? Get(string userId)
+        => store.Read(state => state.FriendActivitySeenUntil.TryGetValue(userId, out var until) ? until : (DateTimeOffset?)null);
 
-    public void Set(string userId, DateTime until)
+    public void Set(string userId, DateTimeOffset until)
         => store.Update(state => state.FriendActivitySeenUntil[userId] = until);
 }

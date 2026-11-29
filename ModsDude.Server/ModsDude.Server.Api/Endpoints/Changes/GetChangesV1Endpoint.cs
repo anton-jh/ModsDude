@@ -43,7 +43,7 @@ public class GetChangesV1Endpoint : IEndpoint
     /// <param name="User">The caller's own record, as <c>users/me</c> describes it.</param>
     /// <param name="Repos">Ordered by repo id.</param>
     /// <param name="UpdateAnnouncedAt">When CI announced the update that will replace this server. Null where none is on its way.</param>
-    public record GetChangesResponse(long User, IReadOnlyList<RepoChangesDto> Repos, DateTime? UpdateAnnouncedAt);
+    public record GetChangesResponse(long User, IReadOnlyList<RepoChangesDto> Repos, DateTimeOffset? UpdateAnnouncedAt);
 
     /// <param name="Repo">The repo's own row: name, settings, archiving.</param>
     /// <param name="Savegames">Savegames, their snapshots and their claims.</param>

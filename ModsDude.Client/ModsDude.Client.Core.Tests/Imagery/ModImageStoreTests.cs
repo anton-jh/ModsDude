@@ -14,7 +14,7 @@ public class ModImageStoreTests : IDisposable
 
     public ModImageStoreTests()
     {
-        _cache = new ModImageCache(() => new ImageCacheSettings() { Path = _directory, MaxSizeBytes = 1024 * 1024 }, NullLogger<ModImageCache>.Instance);
+        _cache = new ModImageCache(() => new ImageCacheSettings() { Path = _directory, MaxSizeBytes = 1024 * 1024 }, TimeProvider.System, NullLogger<ModImageCache>.Instance);
     }
 
 

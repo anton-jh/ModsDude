@@ -10,4 +10,15 @@
         <shared:ConfirmLossModal />
     </DataTemplate>
 
+    <!-- The foot of a history list: reads the next older page. Disabled while anything loads, gone
+         once nothing older remains. -->
+    <DataTemplate DataType="{x:Type shared:OlderPages}">
+        <Button HorizontalAlignment="Center"
+                Margin="0 4"
+                Content="Load older"
+                Command="{Binding LoadOlderCommand}"
+                Style="{StaticResource SubtleTextButton}"
+                Visibility="{Binding HasOlder, Converter={StaticResource BoolToVisibilityConverter}}" />
+    </DataTemplate>
+
 </ResourceDictionary>

@@ -46,8 +46,8 @@ public sealed class FriendActivityService : IFriendActivityService, IDisposable
     private readonly ITimer _tick;
 
     private IReadOnlyList<GameActivityDto> _rows = [];
-    private DateTime? _newsSince;
-    private DateTime _announcedUntil;
+    private DateTimeOffset? _newsSince;
+    private DateTimeOffset _announcedUntil;
 
 
     public FriendActivityService(
@@ -93,7 +93,7 @@ public sealed class FriendActivityService : IFriendActivityService, IDisposable
 
             lock (_lock)
             {
-                return _newsSince is DateTime since
+                return _newsSince is DateTimeOffset since
                     ? [.. _rows.Select(x => FriendActivityRules.ToNews(x, since, now)).OfType<FriendNews>()]
                     : [];
             }
@@ -123,7 +123,7 @@ public sealed class FriendActivityService : IFriendActivityService, IDisposable
     public void Dispose() => _tick.Dispose();
 
 
-    private DateTime Now() => _time.GetUtcNow().UtcDateTime;
+    private DateTimeOffset Now() => _time.GetUtcNow();
 
     private void OnTick()
     {
@@ -154,11 +154,11 @@ public sealed class FriendActivityService : IFriendActivityService, IDisposable
 
         lock (_lock)
         {
-            DateTime? newest = rows.Count > 0 ? rows.Max(FriendActivityRules.NewsAt) : null;
+            DateTimeOffset? newest = rows.Count > 0 ? rows.Max(FriendActivityRules.NewsAt) : null;
 
             if (_newsSince is null)
             {
-                _newsSince = _seen.Get(userId) ?? newest ?? DateTime.MinValue;
+                _newsSince = _seen.Get(userId) ?? newest ?? DateTimeOffset.MinValue;
 
                 _announcedUntil = _newsSince.Value;
             }
@@ -167,12 +167,12 @@ public sealed class FriendActivityService : IFriendActivityService, IDisposable
 
             fresh = [.. rows.Select(x => FriendActivityRules.ToNews(x, until, now)).OfType<FriendNews>()];
 
-            if (newest is DateTime latest && latest > _announcedUntil)
+            if (newest is DateTimeOffset latest && latest > _announcedUntil)
             {
                 _announcedUntil = latest;
             }
 
-            if (_seen.Get(userId) is not DateTime stored || _announcedUntil > stored)
+            if (_seen.Get(userId) is not DateTimeOffset stored || _announcedUntil > stored)
             {
                 _seen.Set(userId, _announcedUntil);
             }

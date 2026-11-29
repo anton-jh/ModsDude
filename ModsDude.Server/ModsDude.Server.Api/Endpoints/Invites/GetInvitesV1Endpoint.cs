@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Persistence.DbContexts;
@@ -28,10 +27,10 @@ public class GetInvitesV1Endpoint : IEndpoint
     private async Task<Ok<IEnumerable<RepoInviteDto>>> GetInvites(
         Guid repoId,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         CancellationToken cancellationToken)
     {
-        var now = timeService.Now();
+        var now = time.GetUtcNow();
         var invites = await dbContext.RepoInvites.GetForRepoAsync(new RepoId(repoId), cancellationToken);
 
         return TypedResults.Ok<IEnumerable<RepoInviteDto>>(await InviteReads.ToDtosAsync(dbContext, new RepoId(repoId), invites, now, cancellationToken));

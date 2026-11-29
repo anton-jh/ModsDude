@@ -4,7 +4,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Profiles;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
@@ -61,7 +60,7 @@ public class CheckInSavegameV1Endpoint : IEndpoint
         ClaimsPrincipal claimsPrincipal,
         ApplicationDbContext dbContext,
         IStagedUploads stagedUploads,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         IRetentionUpkeep retentionUpkeep,
         CancellationToken cancellationToken)
@@ -135,7 +134,7 @@ public class CheckInSavegameV1Endpoint : IEndpoint
         // way, because copying a large save takes a moment.
         var context = await BlobLabelContext.ReadAsync(dbContext, savegame.RepoId, userId, cancellationToken);
         var label = new SavegameBlobLabel(
-            context.RepoId, context.RepoName, context.Game, context.AddedBy, context.AddedByName, timeService.Now(),
+            context.RepoId, context.RepoName, context.Game, context.AddedBy, context.AddedByName, time.GetUtcNow(),
             savegame.Id, savegame.Name.Value);
 
         var uploadId = request.UploadId is Guid upload ? new UploadId(upload) : (UploadId?)null;
@@ -146,7 +145,7 @@ public class CheckInSavegameV1Endpoint : IEndpoint
             return TypedResults.BadRequest(refused);
         }
 
-        var now = timeService.Now();
+        var now = time.GetUtcNow();
 
         var head = await dbContext.SavegameSnapshots.GetRowAsync(
             savegame.RepoId, savegame.Id, savegame.HeadSnapshot, cancellationToken);
@@ -253,7 +252,7 @@ public class CheckInSavegameV1Endpoint : IEndpoint
         SavegameCheckout? open,
         Savegame savegame,
         UserId userId,
-        DateTime now,
+        DateTimeOffset now,
         RevisionNumber? playsFrom)
     {
         switch (claim)

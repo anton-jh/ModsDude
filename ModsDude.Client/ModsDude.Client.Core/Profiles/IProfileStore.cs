@@ -7,7 +7,7 @@ using System.Collections.ObjectModel;
 namespace ModsDude.Client.Core.Profiles;
 
 /// <summary>
-/// The live profiles of every repo this client has read, one list per repo.
+/// The profiles of every repo this client has read, live and archived, one list of each per repo.
 /// </summary>
 public interface IProfileStore : IUserScopedState, IProfileRevisions
 {
@@ -15,7 +15,8 @@ public interface IProfileStore : IUserScopedState, IProfileRevisions
     event Action<Profile>? ProfileCreated;
 
     /// <summary>
-    /// Raised on the store's thread with the repo whose list, or one of whose profiles, just changed.
+    /// Raised on the store's thread with the repo whose live or archived list, or one of whose
+    /// profiles, just changed.
     /// </summary>
     event Action<Guid>? Changed;
 
@@ -31,10 +32,13 @@ public interface IProfileStore : IUserScopedState, IProfileRevisions
     /// </summary>
     ObservableCollection<Profile> Live(Guid repoId);
 
-    /// <summary>Whether the repo's profiles have been read at least once.</summary>
+    /// <summary>The repo's archived profiles, empty until they have been read. Ordered by id.</summary>
+    IReadOnlyList<ProfileDto> Archived(Guid repoId);
+
+    /// <summary>Whether the repo's live profiles have been read at least once.</summary>
     bool IsLoaded(Guid repoId);
 
-    /// <summary>Every repo whose profiles have been read.</summary>
+    /// <summary>Every repo whose live profiles have been read.</summary>
     IReadOnlyList<Guid> LoadedRepos { get; }
 
     /// <summary>
@@ -43,10 +47,17 @@ public interface IProfileStore : IUserScopedState, IProfileRevisions
     /// </summary>
     Profile? Find(Guid repoId, Guid? profileId);
 
-    /// <summary>Reads the repo's profiles where they have not been read yet.</summary>
+    /// <summary>Reads the repo's live profiles where they have not been read yet.</summary>
     Task EnsureLoadedAsync(Guid repoId, CancellationToken cancellationToken);
 
+    /// <summary>Reads the repo's archived profiles where they have not been read yet.</summary>
+    Task EnsureArchivedLoadedAsync(Guid repoId, CancellationToken cancellationToken);
+
+    /// <summary>Reads the repo's live profiles again, and its archived ones where those are held.</summary>
     Task RefreshAsync(Guid repoId, CancellationToken cancellationToken);
+
+    /// <summary>Reads the repo's archived profiles again.</summary>
+    Task RefreshArchivedAsync(Guid repoId, CancellationToken cancellationToken);
 
     /// <param name="copyFrom">
     /// A revision of another profile in the repo to branch off, or <c>null</c> for an empty profile.

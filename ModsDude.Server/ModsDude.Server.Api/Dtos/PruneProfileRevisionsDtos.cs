@@ -57,4 +57,4 @@ public enum BlockedRevisionReason
 public record SavegameSnapshotRefDto(Guid SavegameId, string SavegameName, int Number);
 
 /// <summary>One open claim on a savegame, named by the save and by who holds it.</summary>
-public record CheckedOutSavegameRefDto(Guid SavegameId, string SavegameName, UserDto HeldBy, DateTime TakenAt);
+public record CheckedOutSavegameRefDto(Guid SavegameId, string SavegameName, UserDto HeldBy, DateTimeOffset TakenAt);

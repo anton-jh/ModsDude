@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using ModsDude.Client.Core.Authentication;
 using System.Net;
 using System.Text;
@@ -6,7 +7,7 @@ namespace ModsDude.Client.Core.Tests.Authentication;
 
 public class TokenEndpointClientTests
 {
-    private readonly TestTimeProvider _time = new();
+    private readonly FakeTimeProvider _time = new();
     private readonly StubHandler _handler = new();
     private readonly TokenEndpointClient _client;
 
@@ -73,6 +74,29 @@ public class TokenEndpointClientTests
         var exception = await Assert.ThrowsAsync<HttpRequestException>(() => _client.RefreshAsync("current", CancellationToken.None));
 
         Assert.Equal(HttpStatusCode.BadGateway, exception.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_revocation_posts_the_refresh_token_to_the_revocation_endpoint()
+    {
+        _handler.Respond(HttpStatusCode.OK, "");
+
+        await _client.RevokeAsync("dropped", CancellationToken.None);
+
+        Assert.Equal("https://server.test/connect/revoke", _handler.LastRequestUri?.ToString());
+        Assert.Contains("token=dropped", _handler.LastBody);
+        Assert.Contains("token_type_hint=refresh_token", _handler.LastBody);
+        Assert.Contains("client_id=client", _handler.LastBody);
+    }
+
+    [Fact]
+    public async Task A_refused_revocation_is_an_http_error()
+    {
+        _handler.Respond(HttpStatusCode.BadRequest, """{"error":"unauthorized_client"}""");
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => _client.RevokeAsync("dropped", CancellationToken.None));
+
+        Assert.Equal(HttpStatusCode.BadRequest, exception.StatusCode);
     }
 
     [Fact]

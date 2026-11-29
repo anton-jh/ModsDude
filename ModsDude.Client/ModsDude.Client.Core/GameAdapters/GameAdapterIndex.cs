@@ -3,8 +3,7 @@
 public interface IGameAdapterIndex
 {
     IEnumerable<IGameAdapter> GetAllLatest();
-    IGameAdapter GetById(GameAdapterId id);
-    IGameAdapter? GetLatestByPartialId(string id);
+    IGameAdapter? Find(GameAdapterId id);
 }
 
 internal class GameAdapterIndex : IGameAdapterIndex
@@ -27,17 +26,9 @@ internal class GameAdapterIndex : IGameAdapterIndex
     }
 
 
-    public IGameAdapter GetById(GameAdapterId id)
+    public IGameAdapter? Find(GameAdapterId id)
     {
-        return _allGameAdapters.FirstOrDefault(x => x.Id == id)
-            ?? throw new ArgumentException($"Cannot find GameAdapter with id '{id}'.");
-    }
-
-    public IGameAdapter? GetLatestByPartialId(string id)
-    {
-        return _allGameAdapters
-            .Where(x => x.Id.Id == id)
-            .MaxBy(x => x.Id.CompatibilityVersion);
+        return _allGameAdapters.FirstOrDefault(x => x.Id == id);
     }
 
     public IEnumerable<IGameAdapter> GetAllLatest()

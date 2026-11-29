@@ -220,7 +220,7 @@ public sealed class SavegamePublisher(
             slot,
             savegame.Head?.Number ?? 1,
             slotHash,
-            time.GetUtcNow().UtcDateTime)
+            time.GetUtcNow())
         {
             ProfileId = savegame.ProfileId,
             ProfileRevision = savegame.Head?.ProfileRevision,

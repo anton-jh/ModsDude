@@ -106,8 +106,8 @@ public class BlobReferencesTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
-        var user = new User(userId, new DisplayName(userId.Value), DateTime.UtcNow);
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
+        var user = new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow);
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
@@ -155,8 +155,8 @@ public class BlobReferencesTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
-        var user = new User(userId, new DisplayName(userId.Value), DateTime.UtcNow);
-        user.SetAvatar(hash, DateTime.UtcNow);
+        var user = new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow);
+        user.SetAvatar(hash, DateTimeOffset.UtcNow);
 
         dbContext.Users.Add(user);
         await dbContext.SaveChangesAsync(CancellationToken.None);

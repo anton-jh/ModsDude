@@ -83,16 +83,8 @@ internal static class BeamNgModArchive
 
         using var zip = ModArchives.Open(path);
 
-        // Reading the entry list is where a damaged central directory surfaces, not the constructor.
-        var entries = zip.Entries
-            .Where(x => x.Name.Length > 0)
-            .OrderBy(x => x.FullName, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        var folders = entries
-            .Select(x => TopFolder(x.FullName))
-            .OfType<string>()
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var entries = ReadEntries(zip);
+        var folders = TopFolders(entries);
 
         if (folders.Overlaps(_contentFolders) is false)
         {
@@ -117,6 +109,39 @@ internal static class BeamNgModArchive
             Images = FindImages(entries, infoFolder, path),
             Attributes = BeamNgModAttributes.Read(folders)
         };
+    }
+
+    /// <summary>The archive's attributes, whatever the file is called.</summary>
+    /// <returns>Null where the archive is not a mod.</returns>
+    /// <exception cref="InvalidDataException">The archive could not be read.</exception>
+    /// <exception cref="IOException">The file could not be read.</exception>
+    public static IReadOnlyList<ModAttribute>? ReadAttributes(string path, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var zip = ModArchives.Open(path);
+
+        var folders = TopFolders(ReadEntries(zip));
+
+        return folders.Overlaps(_contentFolders) ? BeamNgModAttributes.Read(folders) : null;
+    }
+
+
+    /// <remarks>Reading the entry list is where a damaged central directory surfaces, not the constructor.</remarks>
+    private static List<ZipArchiveEntry> ReadEntries(ZipArchive zip)
+    {
+        return zip.Entries
+            .Where(x => x.Name.Length > 0)
+            .OrderBy(x => x.FullName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private static HashSet<string> TopFolders(IReadOnlyList<ZipArchiveEntry> entries)
+    {
+        return entries
+            .Select(x => TopFolder(x.FullName))
+            .OfType<string>()
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>

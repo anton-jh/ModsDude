@@ -1,3 +1,4 @@
+using ModsDude.Server.Domain.Exceptions;
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -6,32 +7,78 @@ using System.Text;
 namespace ModsDude.Server.Domain.Tags;
 
 /// <summary>
-/// Four digits derived from an identifier, for telling two things of the same name apart at the
-/// point of display.
+/// Four digits that tell two things of the same name apart at the point of display. Unique per
+/// <see cref="NameKey"/>, which the database enforces.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Derived from the identifier and therefore not from the order anything was created in: of two
-/// things called the same, neither is the original and neither is the copy, which a counted suffix
-/// could never manage. The same identifier always gives the same digits, so a tag survives a
-/// rename and is something a person can learn and say out loud.
-/// </para>
-/// <para>
-/// A tag is not an identifier and nothing looks anything up by one. It exists to be read, which is
-/// why four digits is enough: it only has to separate the handful of rows in front of a reader, and
-/// a collision there costs a moment's confusion rather than a wrong row.
-/// </para>
+/// A tag starts as the digits derived from the identifier, so it is not tied to the order things were
+/// created in and survives a rename while it stays free. Nothing looks anything up by one.
 /// </remarks>
-public static class FourDigitTag
+public readonly record struct FourDigitTag
 {
     private const int _modulus = 10000;
+    private const int _hashedAlternatives = 20;
 
 
-    public static string For(string seed)
+    public FourDigitTag(string value)
+    {
+        if (value is not { Length: 4 } || !value.All(char.IsAsciiDigit))
+        {
+            throw new DomainValidationException($"'{value}' is not a four-digit tag.");
+        }
+
+        Value = value;
+    }
+
+
+    public string Value { get; }
+
+
+    public static FourDigitTag Derive(string seed)
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(seed));
 
-        return (BinaryPrimitives.ReadUInt32BigEndian(hash) % _modulus)
-            .ToString("D4", CultureInfo.InvariantCulture);
+        return FromNumber(BinaryPrimitives.ReadUInt32BigEndian(hash) % _modulus);
+    }
+
+    /// <summary>
+    /// The first free tag of: <paramref name="current"/>, the one derived from <paramref name="seed"/>,
+    /// a few more derived from it, then the lowest free number. Null when every tag is taken.
+    /// </summary>
+    public static FourDigitTag? Choose(string seed, FourDigitTag current, IReadOnlySet<FourDigitTag> taken)
+    {
+        foreach (var candidate in CandidatesFor(seed, current))
+        {
+            if (!taken.Contains(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    public override string ToString() => Value;
+
+
+    private static IEnumerable<FourDigitTag> CandidatesFor(string seed, FourDigitTag current)
+    {
+        yield return current;
+        yield return Derive(seed);
+
+        for (var attempt = 1; attempt <= _hashedAlternatives; attempt++)
+        {
+            yield return Derive(string.Create(CultureInfo.InvariantCulture, $"{seed}#{attempt}"));
+        }
+
+        for (var number = 0u; number < _modulus; number++)
+        {
+            yield return FromNumber(number);
+        }
+    }
+
+    private static FourDigitTag FromNumber(uint number)
+    {
+        return new(number.ToString("D4", CultureInfo.InvariantCulture));
     }
 }

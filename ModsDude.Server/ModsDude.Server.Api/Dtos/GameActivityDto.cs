@@ -29,7 +29,7 @@ public record GameActivityDto(
     GameActivityKind Kind,
     Guid? SavegameId,
     string? SavegameName,
-    DateTime ChangedAt,
-    DateTime TouchedAt,
-    DateTime? PlayingSince,
-    DateTime? PlayingUntil);
+    DateTimeOffset ChangedAt,
+    DateTimeOffset TouchedAt,
+    DateTimeOffset? PlayingSince,
+    DateTimeOffset? PlayingUntil);

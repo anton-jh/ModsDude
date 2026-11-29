@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Savegames;
@@ -44,7 +43,7 @@ public class DiscardSavegameCheckoutV1Endpoint : IEndpoint
         Guid repoId, Guid savegameId,
         ClaimsPrincipal claimsPrincipal,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         CancellationToken cancellationToken)
     {
@@ -72,7 +71,7 @@ public class DiscardSavegameCheckoutV1Endpoint : IEndpoint
                 : TypedResults.BadRequest(Problems.SavegameNotCheckedOut(savegame.Id));
         }
 
-        checkout.End(timeService.Now(), SavegameCheckoutEndReason.Discarded);
+        checkout.End(time.GetUtcNow(), SavegameCheckoutEndReason.Discarded);
 
         await unitOfWork.CommitAsync(cancellationToken);
 

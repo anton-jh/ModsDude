@@ -18,11 +18,11 @@
     ordinal order, two-space indentation, LF line endings, no BOM — so that the file records what the
     API says rather than which machine asked it.
 
-    Generated.cs is regenerated from the checked-in document afterwards, not from a server:
-    'nswag run nswag-config.nswag' in ModsDude.Client.Core.
+    With -Update, ModsDude.Client.Core's Generated.cs is then regenerated from the document just
+    written, with the nswag version pinned in .config/dotnet-tools.json. CI checks it separately.
 
 .PARAMETER Update
-    Write the document instead of verifying it.
+    Write the document and regenerate Generated.cs instead of verifying the document.
 #>
 [CmdletBinding()]
 param(
@@ -36,6 +36,7 @@ Set-StrictMode -Version Latest
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $projectPath = Join-Path $repositoryRoot 'ModsDude.Server/ModsDude.Server.Api/ModsDude.Server.Api.csproj'
 $documentPath = Join-Path $repositoryRoot 'openapi/v1.json'
+$clientCorePath = Join-Path $repositoryRoot 'ModsDude.Client/ModsDude.Client.Core'
 
 
 function ConvertTo-CanonicalJson([string]$json) {
@@ -132,6 +133,24 @@ if ($Update) {
     [System.IO.File]::WriteAllText($documentPath, $canonical, [System.Text.UTF8Encoding]::new($false))
 
     Write-Host "Wrote $documentPath"
+
+    Push-Location $clientCorePath
+    try {
+        dotnet tool restore
+        if ($LASTEXITCODE -ne 0) {
+            throw 'The pinned nswag could not be restored.'
+        }
+
+        dotnet nswag run nswag-config.nswag
+        if ($LASTEXITCODE -ne 0) {
+            throw 'Generated.cs could not be regenerated.'
+        }
+    }
+    finally {
+        Pop-Location
+    }
+
+    Write-Host "Regenerated Generated.cs"
     exit 0
 }
 
@@ -158,8 +177,8 @@ Compare-Object ($checkedIn -split "`n") ($canonical -split "`n") | Select-Object
 
 Write-Error @"
 The OpenAPI document does not match the API. The server has changed and the checked-in document — and
-therefore the generated client — has not caught up. Run 'pwsh scripts/openapi.ps1 -Update', regenerate
-ModsDude.Client.Core's Generated.cs from it (nswag run nswag-config.nswag), and commit both.
+therefore the generated client — has not caught up. Run 'pwsh scripts/openapi.ps1 -Update', which also
+regenerates ModsDude.Client.Core's Generated.cs, and commit both.
 The document the build wrote was copied to $actualPath.
 "@
 exit 1

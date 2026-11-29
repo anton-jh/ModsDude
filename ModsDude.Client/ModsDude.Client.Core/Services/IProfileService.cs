@@ -4,8 +4,8 @@ using ModsDude.Client.Core.Profiles;
 namespace ModsDude.Client.Core.Services;
 
 /// <summary>
-/// What a profile holds beyond its place in the list: its history, what it pins, and archived ones.
-/// The live list itself is <see cref="IProfileStore"/>.
+/// What a profile holds beyond its place in the list: its history and what it pins. The live and
+/// archived lists are <see cref="IProfileStore"/>.
 /// </summary>
 public interface IProfileService : IProfileRevisionComparer
 {
@@ -15,19 +15,14 @@ public interface IProfileService : IProfileRevisionComparer
     /// </summary>
     Task<ProfileDto?> FindProfile(Guid repoId, Guid profileId, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// The repo's archived profiles. Read on demand rather than held: the Archive is a page somebody
-    /// visits, not a thing the shell is built from.
-    /// </summary>
-    Task<IReadOnlyList<ProfileDto>> GetArchivedProfiles(Guid repoId, CancellationToken cancellationToken);
-
     /// <summary>How many mods the profile's current revision pins and how big they are.</summary>
     Task<ProfileModStatistics> GetModStatistics(Guid repoId, Guid profileId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// The profile's history, newest first, with the number of the revision that is current.
+    /// One page of the profile's history, newest first, with the number of the revision that is current.
     /// </summary>
-    Task<ProfileHistory> GetHistory(Guid repoId, Guid profileId, CancellationToken cancellationToken);
+    /// <param name="cursor">The previous page's <see cref="ProfileHistory.NextCursor"/>, or <c>null</c> for the newest page.</param>
+    Task<ProfileHistory> GetHistory(Guid repoId, Guid profileId, string? cursor, CancellationToken cancellationToken);
 
     /// <summary>
     /// Deletes old revisions, which is how the mod versions they pin stop being undeletable.

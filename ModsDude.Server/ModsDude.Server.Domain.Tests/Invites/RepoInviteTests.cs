@@ -8,7 +8,7 @@ namespace ModsDude.Server.Domain.Tests.Invites;
 
 public class RepoInviteTests
 {
-    private static readonly DateTime _created = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _created = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
     private static readonly RepoId _repo = new(Guid.NewGuid());
     private static readonly UserId _creator = new("creator");
     private const RepoMembershipLevel CreatorLevel = RepoMembershipLevel.Member;
@@ -227,7 +227,54 @@ public class RepoInviteTests
     }
 
 
-    private static RepoInvite CreateInvite(int? maximumUses = null, DateTime? expiresAt = null, RepoMembershipLevel level = RepoMembershipLevel.Member)
+    [Fact]
+    public void Releasing_gives_a_use_back()
+    {
+        var invite = CreateInvite(maximumUses: 1);
+        invite.Redeem(_created, CreatorLevel);
+        var version = invite.Version;
+
+        invite.Release();
+
+        Assert.Equal(0, invite.Uses);
+        Assert.Equal(version + 1, invite.Version);
+        Assert.Equal(InviteStatus.Active, invite.GetStatus(_created, CreatorLevel));
+    }
+
+    [Fact]
+    public void An_expired_invite_stays_expired_when_released()
+    {
+        var invite = CreateInvite(expiresAt: _created.AddHours(1));
+        invite.Redeem(_created, CreatorLevel);
+
+        invite.Release();
+
+        Assert.Equal(InviteStatus.Expired, invite.GetStatus(_created.AddHours(2), CreatorLevel));
+    }
+
+    [Fact]
+    public void A_revoked_invite_stays_revoked_when_released()
+    {
+        var invite = CreateInvite();
+        invite.Redeem(_created, CreatorLevel);
+        invite.Revoke(_created);
+
+        invite.Release();
+
+        Assert.Equal(InviteStatus.Revoked, invite.GetStatus(_created, CreatorLevel));
+    }
+
+    [Fact]
+    public void An_unused_invite_has_nothing_to_release()
+    {
+        var invite = CreateInvite();
+
+        Assert.Throws<DomainValidationException>(invite.Release);
+        Assert.Equal(0, invite.Uses);
+    }
+
+
+    private static RepoInvite CreateInvite(int? maximumUses = null, DateTimeOffset? expiresAt = null, RepoMembershipLevel level = RepoMembershipLevel.Member)
     {
         return new RepoInvite(
             _repo,

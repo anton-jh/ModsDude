@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using ModsDude.Server.Application.Services;
+using Microsoft.Extensions.Time.Testing;
 using ModsDude.Server.Domain.Mods;
 using ModsDude.Server.Domain.Profiles;
 using ModsDude.Server.Domain.Repos;
@@ -521,7 +521,7 @@ public class RetentionSweeperTests(DatabaseFixture fixture)
     }
 
     private static IRetentionUpkeep CreateUpkeep(ApplicationDbContext dbContext)
-        => new RetentionUpkeep(dbContext, new FixedTime(), NullLogger<RetentionUpkeep>.Instance);
+        => new RetentionUpkeep(dbContext, new FakeTimeProvider(_now), NullLogger<RetentionUpkeep>.Instance);
 
     private async Task<List<(int Number, DeletionSchedule? Schedule)>> SnapshotSchedulesAsync(RepoId repoId, SavegameId savegameId)
     {
@@ -577,8 +577,8 @@ public class RetentionSweeperTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var profile = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
-        var revision = profile.CreateRevision([], [], _author, DateTime.UtcNow, origin: ProfileRevisionOrigin.Created);
+        var profile = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var revision = profile.CreateRevision([], [], _author, DateTimeOffset.UtcNow, origin: ProfileRevisionOrigin.Created);
 
         dbContext.Profiles.Add(profile);
         dbContext.ProfileRevisions.Add(revision);
@@ -591,8 +591,8 @@ public class RetentionSweeperTests(DatabaseFixture fixture)
     private static Repo GivenARepo(ApplicationDbContext dbContext)
     {
         var userId = new UserId($"user-{Guid.NewGuid()}");
-        var user = new User(userId, new DisplayName(userId.Value), DateTime.UtcNow);
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
+        var user = new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow);
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
@@ -611,7 +611,7 @@ public class RetentionSweeperTests(DatabaseFixture fixture)
             using var dbContext = fixture.CreateDbContext();
 
             var profile = (await dbContext.Profiles.GetAsync(repoId, profileId, CancellationToken.None))!;
-            dbContext.ProfileRevisions.Add(profile.CreateRevision([], [], _author, DateTime.UtcNow));
+            dbContext.ProfileRevisions.Add(profile.CreateRevision([], [], _author, DateTimeOffset.UtcNow));
 
             await dbContext.SaveChangesAsync();
         }
@@ -621,7 +621,7 @@ public class RetentionSweeperTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var savegame = new Savegame(repoId, new SavegameName($"save-{Guid.NewGuid()}"), profileId, DateTime.UtcNow);
+        var savegame = new Savegame(repoId, new SavegameName($"save-{Guid.NewGuid()}"), profileId, DateTimeOffset.UtcNow);
         dbContext.Savegames.Add(savegame);
 
         await dbContext.SaveChangesAsync();
@@ -650,7 +650,7 @@ public class RetentionSweeperTests(DatabaseFixture fixture)
                 new string((char)('a' + index), Sha256Hex.Length),
                 sizeBytes: 1024,
                 _author,
-                DateTime.UtcNow));
+                DateTimeOffset.UtcNow));
 
             await dbContext.SaveChangesAsync();
         }
@@ -660,11 +660,11 @@ public class RetentionSweeperTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var checkout = new SavegameCheckout(repoId, savegameId, _author, DateTime.UtcNow, holdsFrom);
+        var checkout = new SavegameCheckout(repoId, savegameId, _author, DateTimeOffset.UtcNow, holdsFrom);
 
         if (ended)
         {
-            checkout.End(DateTime.UtcNow, SavegameCheckoutEndReason.CheckedIn);
+            checkout.End(DateTimeOffset.UtcNow, SavegameCheckoutEndReason.CheckedIn);
         }
 
         dbContext.SavegameCheckouts.Add(checkout);
@@ -704,23 +704,17 @@ public class RetentionSweeperTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var profile = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var profile = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
 
         dbContext.Profiles.Add(profile);
         dbContext.ProfileRevisions.Add(profile.CreateRevision(
             [new ProfileModPin { ModId = _modId, VersionId = new ModVersionId(versionId), Locked = false }],
             [],
             _author,
-            DateTime.UtcNow));
+            DateTimeOffset.UtcNow));
 
         await dbContext.SaveChangesAsync();
 
         return profile.Id;
-    }
-
-
-    private class FixedTime : ITimeService
-    {
-        public DateTime Now() => _now.UtcDateTime;
     }
 }

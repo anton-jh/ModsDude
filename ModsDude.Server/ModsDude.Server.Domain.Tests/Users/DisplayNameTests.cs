@@ -48,7 +48,7 @@ public class DisplayNameTests
     [Fact]
     public void Renaming_a_user_stamps_when_their_profile_changed()
     {
-        var created = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var created = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var renamed = created.AddDays(1);
         var user = new User(new UserId("subject"), new DisplayName("Anton"), created);
 

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ModsDude.Client.Core.Exceptions;
+using ModsDude.Client.Core.GameAdapters;
 using ModsDude.Client.Core.Models;
 using ModsDude.Client.Core.ModsDudeServer.Generated;
 using ModsDude.Client.Core.Profiles;
@@ -88,6 +89,9 @@ public partial class RepoOverviewPageViewModel : PageViewModel, IDisposable
         RepoMembershipLevel.Member => "Your level: Member",
         _ => "Your level: Guest"
     };
+
+    /// <summary>Whether the profile count and members' profiles are shown. A game without mods has no profiles.</summary>
+    public bool HasProfiles => _repo.Adapter.HasProfiles;
 
     public string ProfileSummary => _profileStore.Live(_repo.Id).Count switch
     {

@@ -1,6 +1,7 @@
 using ModsDude.Server.Domain;
 using ModsDude.Server.Domain.Activity;
 using ModsDude.Server.Domain.Mods;
+using ModsDude.Server.Domain.Repos;
 
 namespace ModsDude.Server.Api.ErrorHandling;
 
@@ -45,6 +46,11 @@ internal static class RequestChecks
     public static CustomProblemDetails? FileSize(long sizeBytes)
     {
         return sizeBytes > 0 ? null : Problems.InvalidFileSize(sizeBytes);
+    }
+
+    public static CustomProblemDetails? Adapter(string? adapterId)
+    {
+        return adapterId is not null && KnownAdapters.IsKnown(new AdapterIdentifier(adapterId)) ? null : Problems.UnknownAdapter(adapterId);
     }
 
     public static CustomProblemDetails? Game(string? game)

@@ -4,7 +4,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Mods;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
@@ -36,7 +35,7 @@ public class RegisterModV1Endpoint : IEndpoint
         ClaimsPrincipal claimsPrincipal,
         IStagedUploads stagedUploads,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         IRetentionUpkeep retentionUpkeep,
         CancellationToken cancellationToken)
@@ -66,10 +65,15 @@ public class RegisterModV1Endpoint : IEndpoint
             return TypedResults.BadRequest(Problems.InvalidContentHash(request.ContentHash));
         }
 
+        if (request.AttributesRevision < 0 || ModAttributeDto.ToModels(request.Attributes) is not { } attributes)
+        {
+            return TypedResults.BadRequest(Problems.InvalidModAttributes(modId, versionId));
+        }
+
         var userId = claimsPrincipal.GetUserId();
         var context = await BlobLabelContext.ReadAsync(dbContext, new RepoId(repoId), userId, cancellationToken);
         var label = new ModBlobLabel(
-            context.RepoId, context.RepoName, context.Game, context.AddedBy, context.AddedByName, timeService.Now(),
+            context.RepoId, context.RepoName, context.Game, context.AddedBy, context.AddedByName, time.GetUtcNow(),
             modId, versionId, request.DisplayName, request.FileName);
 
         // Held until the registration commits; see IStorageMaintenance.DeleteReleasedModFileAsync. It also
@@ -113,7 +117,7 @@ public class RegisterModV1Endpoint : IEndpoint
             return TypedResults.BadRequest(Problems.VersionPlacementConflict(new RepoId(repoId), modId));
         }
 
-        var timestamp = timeService.Now();
+        var timestamp = time.GetUtcNow();
 
         var modVersion = new ModVersion()
         {
@@ -127,7 +131,8 @@ public class RegisterModV1Endpoint : IEndpoint
             ContentHash = request.ContentHash,
             SizeBytes = stored.Length,
             Locked = request.Locked,
-            Attributes = new(request.Attributes.Select(ModAttributeDto.ToModel)),
+            Attributes = attributes,
+            AttributesRevision = request.AttributesRevision,
             Created = timestamp,
             Updated = timestamp
         };
@@ -191,5 +196,6 @@ public class RegisterModV1Endpoint : IEndpoint
         bool Locked,
         ModVersionPlacement Placement,
         IEnumerable<ModAttributeDto> Attributes,
+        int AttributesRevision,
         Guid? UploadId);
 }

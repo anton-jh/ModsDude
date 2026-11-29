@@ -6,7 +6,7 @@ public class BlobDeletionRuleTests
 {
     private const string _name = "11111111-1111-1111-1111-111111111111/a_mod/1.0.0";
 
-    private static readonly DateTime _now = new(2026, 11, 23, 4, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _now = new(2026, 11, 23, 4, 0, 0, TimeSpan.Zero);
     private static readonly TimeSpan _minimumAge = TimeSpan.FromDays(1);
 
 
@@ -122,7 +122,7 @@ public class BlobDeletionRuleTests
     private static BlobDeletionCandidate Candidate(
         BlobDeletionReason reason = BlobDeletionReason.ReferenceRemoved,
         string? expectedVersion = null,
-        DateTime queuedAt = default)
+        DateTimeOffset queuedAt = default)
     {
         return new BlobDeletionCandidate(
             StorageContainer.Mods, _name, reason, expectedVersion: expectedVersion, requestedBy: expectedVersion is null ? null : "admin", queuedAt: queuedAt);
@@ -130,6 +130,6 @@ public class BlobDeletionRuleTests
 
     private static StoredBlob Stored(double ageDays, string version = "v1")
     {
-        return new StoredBlob(_name, new DateTimeOffset(_now.AddDays(-ageDays)), 10, version, new Dictionary<string, string>());
+        return new StoredBlob(_name, _now.AddDays(-ageDays), 10, version, new Dictionary<string, string>());
     }
 }

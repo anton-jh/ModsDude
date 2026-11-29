@@ -118,7 +118,7 @@ public partial class RepoInviteViewModel : ObservableObject
         };
     }
 
-    private static string Format(DateTime moment)
+    private static string Format(DateTimeOffset moment)
     {
         return moment.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
     }

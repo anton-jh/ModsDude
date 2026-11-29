@@ -39,11 +39,14 @@ public class UserDisplayTests
         Assert.Equal(2, ambiguous.Count);
     }
 
-    [Fact]
-    public void A_colour_follows_the_tag()
+    [Theory]
+    [InlineData("3f2504e0-4f89-11d3-9a0c-0305e82c3301", "#5CCCC8")]
+    [InlineData("0b6e4c2a-8d1f-4e5b-9c3a-7f2d1e0a9b8c", "#5C76CC")]
+    [InlineData("auth0|5f7c8ec7c33c6c004bbafe82", "#6E5CCC")]
+    [InlineData("dev-user", "#5C71CC")]
+    public void A_colour_is_the_one_the_derived_tag_used_to_give(string userId, string expected)
     {
-        Assert.Equal(UserDisplay.ColorFor("4821"), UserDisplay.ColorFor("4821"));
-        Assert.NotEqual(UserDisplay.ColorFor("4821"), UserDisplay.ColorFor("4822"));
+        Assert.Equal(expected, UserDisplay.ColorFor(userId));
     }
 
     [Fact]
@@ -53,6 +56,28 @@ public class UserDisplayTests
 
         Assert.Equal(7, color.Length);
         Assert.StartsWith("#", color);
+    }
+
+    [Fact]
+    public void Names_with_the_same_key_are_ambiguous()
+    {
+        var ambiguous = UserDisplay.FindAmbiguous([
+            User("a", "ＡＮＴＯＮ"),
+            User("b", "anton")
+        ]);
+
+        Assert.Equal(2, ambiguous.Count);
+    }
+
+    [Theory]
+    [InlineData("Anton")]
+    [InlineData("ＡＮＴＯＮ")]
+    [InlineData("Öystein")]
+    [InlineData("ﬁne")]
+    [InlineData("İstanbul")]
+    public void The_name_key_is_the_one_the_server_keeps_tags_unique_by(string name)
+    {
+        Assert.Equal(ModsDude.Server.Domain.Tags.NameKey.For(name).Value, UserDisplay.NameKey(name));
     }
 
     [Theory]

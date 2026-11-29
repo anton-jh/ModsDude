@@ -4,7 +4,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Mods;
 using ModsDude.Server.Domain.Profiles;
 using ModsDude.Server.Domain.RepoMemberships;
@@ -62,7 +61,7 @@ public class SaveProfileRevisionV1Endpoint : IEndpoint
         SaveProfileRevisionRequest request,
         ClaimsPrincipal claimsPrincipal,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         IRetentionUpkeep retentionUpkeep,
         CancellationToken cancellationToken)
@@ -114,7 +113,7 @@ public class SaveProfileRevisionV1Endpoint : IEndpoint
 
         var changes = ProfileRevisionChanges.Between(headPins, pins);
 
-        var now = timeService.Now();
+        var now = time.GetUtcNow();
 
         // Nothing happened, so no revision is recorded. The head is answered with instead, which is
         // what the client would have been given had it saved.

@@ -237,10 +237,12 @@
                         <sidebar:SidebarHeader Grid.Row="1" Title="Profiles"
                                                AddCommand="{Binding CreateProfileCommand}"
                                                IsAddEnabled="{Binding CanCreateProfiles}"
-                                               AddToolTip="{Binding CreateProfileToolTip}" />
+                                               AddToolTip="{Binding CreateProfileToolTip}"
+                                               Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVisibilityConverter}}" />
 
                         <ListView Grid.Row="2"
                                   ItemsSource="{Binding Path=Profiles}"
+                                  Visibility="{Binding HasProfiles, Converter={StaticResource BoolToVisibilityConverter}}"
                                   Style="{StaticResource SidebarList}"
                                   SelectedItem="{Binding Path=NavManager.Selected, Mode=TwoWay}"
                                   behaviors:ReselectItem.Command="{Binding NavManager.GoBackCommand}" />

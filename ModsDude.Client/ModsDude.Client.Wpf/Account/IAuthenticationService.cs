@@ -36,7 +36,7 @@ public interface IAuthenticationService : IAccessTokenAccessor
 
     /// <summary>
     /// Opens the sign-in or sign-up page, replacing any such page still open. Nothing changes until the
-    /// result is adopted.
+    /// result is adopted, and a result that is not adopted must be discarded.
     /// </summary>
     /// <returns>Null where the user closed the page, asked for another before finishing it, or the caller cancelled.</returns>
     Task<PendingSignIn?> PromptAsync(SignInPrompt prompt, CancellationToken cancellationToken);
@@ -45,4 +45,7 @@ public interface IAuthenticationService : IAccessTokenAccessor
     /// Makes a pending sign-in the account. Raises <see cref="AccountChanged"/> where it is a different user.
     /// </summary>
     Task AdoptAsync(PendingSignIn signIn);
+
+    /// <summary>Drops a pending sign-in and revokes its tokens, so they can't be used by anyone later.</summary>
+    Task DiscardAsync(PendingSignIn signIn);
 }

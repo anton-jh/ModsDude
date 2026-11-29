@@ -13,7 +13,7 @@ namespace ModsDude.Server.Domain.Tests;
 /// </summary>
 public class EntityVersionTests
 {
-    private static readonly DateTime _now = new(2026, 10, 7);
+    private static readonly DateTimeOffset _now = new(2026, 10, 7, 0, 0, 0, TimeSpan.Zero);
     private readonly User _creator = new(new UserId("creator"), new DisplayName("Creator"), _now);
 
 
@@ -51,7 +51,7 @@ public class EntityVersionTests
         var joining = new User(new UserId("joining"), new DisplayName("Joining"), _now);
         var membersBefore = repo.MembersVersion;
 
-        repo.AddMember(joining, RepoMembershipLevel.Member);
+        repo.AddMember(joining, RepoMembershipLevel.Member, isConfirmed: true);
         repo.Rename(new RepoName("renamed"));
 
         Assert.Equal(1, repo.Version);

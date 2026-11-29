@@ -12,7 +12,7 @@ namespace ModsDude.Server.Persistence.Tests;
 [Collection(nameof(DatabaseCollection))]
 public class TrustCodeRedemptionTests(DatabaseFixture fixture)
 {
-    private static readonly DateTime _now = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
 
     [Fact]
@@ -143,7 +143,7 @@ public class TrustCodeRedemptionTests(DatabaseFixture fixture)
         var userId = new UserId($"trust-{Guid.NewGuid()}");
 
         using var dbContext = fixture.CreateDbContext();
-        dbContext.Users.Add(new User(userId, new DisplayName("Trusty"), _now));
+        dbContext.Users.Add(TestTags.WithTestTag(new User(userId, new DisplayName("Trusty"), _now)));
         await dbContext.SaveChangesAsync();
 
         return userId;

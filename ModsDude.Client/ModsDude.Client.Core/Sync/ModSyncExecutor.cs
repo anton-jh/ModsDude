@@ -147,7 +147,8 @@ internal sealed class ModSyncExecutor(
 
     /// <summary>
     /// The destructive phase, under the uninstall rules: a file whose bytes the repo can reproduce is
-    /// deleted once the serving store is proven to hold them, and anything else goes to the Recycle Bin.
+    /// deleted where the serving store is proven to hold them and moved into that store otherwise; anything
+    /// else goes to the folder the user chose or the Recycle Bin.
     /// </summary>
     /// <returns>The mods whose old file could not be moved out of the way, which are then not installed.</returns>
     private async Task<IReadOnlySet<ModKey>> RemoveAsync(
@@ -225,9 +226,10 @@ internal sealed class ModSyncExecutor(
     }
 
     /// <summary>
-    /// Takes one file out of the mod folder. Deleted only where its bytes are proven to be in the
-    /// serving store: it is that store's blob under a second name, or it hashes to its address now.
-    /// Everything else is quarantined.
+    /// Takes one file out of the mod folder. A recoverable file still as planned is deleted where it is
+    /// the serving store's blob under a second name. Otherwise it is re-hashed: deleted where the serving
+    /// store already holds that hash, moved into the store where it does not. Everything else, and a
+    /// file that no longer hashes as planned, is quarantined.
     /// </summary>
     /// <remarks>
     /// A copy in another disk's store proves nothing here: that store's eviction is out of this

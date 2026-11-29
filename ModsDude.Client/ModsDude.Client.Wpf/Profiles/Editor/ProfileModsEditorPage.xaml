@@ -933,7 +933,7 @@
         </Border>
 
         <Border Grid.Row="1" Style="{StaticResource PageFooter}">
-            <Grid ColumnDefinitions="auto auto auto auto *">
+            <Grid ColumnDefinitions="auto auto auto auto auto *">
     
                 <!-- Split button: Save is one click, and saving without re-applying costs opening the menu. -->
                 <shared:SplitButton Grid.Column="0" Margin="4 0"
@@ -975,7 +975,19 @@
                             Command="{Binding RedoCommand}" />
                 </StackPanel>
     
-                <StackPanel Grid.Column="3" Margin="12 0 16 0" VerticalAlignment="Center">
+                <!-- Somebody else saved the profile or changed its ignore list while this draft holds
+                     unsaved changes. A clean draft reloads by itself instead. -->
+                <StackPanel Grid.Column="3" Margin="12 0 0 0" Orientation="Horizontal" VerticalAlignment="Center"
+                            Visibility="{Binding IsChangedElsewhere, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Border Style="{StaticResource CautionStatusChip}">
+                        <TextBlock Style="{DynamicResource CaptionTextBlockStyle}" Text="Changed elsewhere" />
+                    </Border>
+                    <Button Margin="8 0 0 0"
+                            Content="Reload"
+                            Command="{Binding ReloadChangedCommand}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="4" Margin="12 0 16 0" VerticalAlignment="Center">
     
                     <!-- Optional, so only there while there is something to save. MaxLength matches
                          ProfileRevision.MaximumLabelLength on the server. -->
@@ -997,7 +1009,7 @@
                                Visibility="{Binding HasSaveBlockedReason, Converter={StaticResource BoolToVisibilityConverter}}" />
                 </StackPanel>
     
-                <TextBlock Grid.Column="4"
+                <TextBlock Grid.Column="5"
                            Margin="0 0 4 0"
                            VerticalAlignment="Center"
                            HorizontalAlignment="Right"

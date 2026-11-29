@@ -17,6 +17,7 @@ public sealed class Profile : INotifyPropertyChanged
         HeadRevision = dto.HeadRevision;
         ArchivedAt = dto.ArchivedAt;
         Version = dto.Version;
+        IgnoreListVersion = dto.IgnoreListVersion;
     }
 
 
@@ -31,10 +32,13 @@ public sealed class Profile : INotifyPropertyChanged
     public int HeadRevision { get; private set; }
 
     /// <summary>When it was archived, or null for a live profile.</summary>
-    public DateTime? ArchivedAt { get; private set; }
+    public DateTimeOffset? ArchivedAt { get; private set; }
 
     /// <summary>Which version of the profile this is, sent back with a rename to say what it was made against.</summary>
     public int Version { get; private set; }
+
+    /// <summary>Which version of its ignore list this is. Every change to the list moves it on.</summary>
+    public int IgnoreListVersion { get; private set; }
 
 
     /// <returns>Whether anything changed.</returns>
@@ -59,6 +63,13 @@ public sealed class Profile : INotifyPropertyChanged
         {
             ArchivedAt = dto.ArchivedAt;
             PropertyChanged?.Invoke(this, new(nameof(ArchivedAt)));
+            changed = true;
+        }
+
+        if (IgnoreListVersion != dto.IgnoreListVersion)
+        {
+            IgnoreListVersion = dto.IgnoreListVersion;
+            PropertyChanged?.Invoke(this, new(nameof(IgnoreListVersion)));
             changed = true;
         }
 

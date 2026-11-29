@@ -10,7 +10,7 @@ public class SavegameCheckoutTests
     private static readonly RepoId _repoId = new(Guid.NewGuid());
     private static readonly SavegameId _savegameId = new(Guid.NewGuid());
     private static readonly UserId _holder = new("anton");
-    private static readonly DateTime _takenAt = new(2026, 3, 3, 20, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _takenAt = new(2026, 3, 3, 20, 0, 0, TimeSpan.Zero);
 
 
     /// <summary>

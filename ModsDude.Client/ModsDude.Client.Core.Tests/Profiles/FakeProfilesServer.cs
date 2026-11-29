@@ -15,6 +15,10 @@ internal sealed class FakeProfilesServer : IProfilesClient
 
     public int Reads { get; private set; }
 
+    public int ArchivedReads { get; private set; }
+
+    public bool FailArchivedReads { get; set; }
+
     /// <summary>Holds the next list read until the test releases it, answering with the list as it was when asked.</summary>
     public TaskCompletionSource Hold()
         => _held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -71,7 +75,7 @@ internal sealed class FakeProfilesServer : IProfilesClient
     }
 
     public Task<ProfileDto> ArchiveProfileV1Async(Guid repoId, Guid profileId, CancellationToken cancellationToken = default)
-        => Task.FromResult(Change(repoId, profileId, x => x.ArchivedAt = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc)));
+        => Task.FromResult(Change(repoId, profileId, x => x.ArchivedAt = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero)));
 
     public Task<ProfileDto> RestoreProfileV1Async(Guid repoId, Guid profileId, RestoreRequest? request = null, CancellationToken cancellationToken = default)
         => Task.FromResult(Change(repoId, profileId, x =>
@@ -119,11 +123,25 @@ internal sealed class FakeProfilesServer : IProfilesClient
             : throw new ApiException<CustomProblemDetails>(
                 "Not found", 400, null, new Dictionary<string, IEnumerable<string>>(), new CustomProblemDetails { Type = ProblemType.NotFound }, null);
 
-    public Task DeleteProfileV1Async(Guid repoId, Guid profileId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-    public Task<ICollection<ProfileDto>> GetArchivedProfilesV1Async(Guid repoId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+    public Task<ICollection<ProfileDto>> GetArchivedProfilesV1Async(Guid repoId, CancellationToken cancellationToken = default)
+    {
+        ArchivedReads++;
+
+        return FailArchivedReads
+            ? throw new HttpRequestException("down")
+            : Task.FromResult<ICollection<ProfileDto>>([.. Profiles.Where(x => x.RepoId == repoId && x.ArchivedAt is not null).Select(x => x with { })]);
+    }
+
+    public Task DeleteProfileV1Async(Guid repoId, Guid profileId, CancellationToken cancellationToken = default)
+    {
+        Profiles.RemoveAll(x => x.RepoId == repoId && x.Id == profileId);
+
+        return Task.CompletedTask;
+    }
+
     public Task<ProfileIgnoreListDto> GetProfileIgnoreListV1Async(Guid repoId, Guid profileId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
     public Task<ProfileIgnoreListDto> SetProfileIgnoreListV1Async(Guid repoId, Guid profileId, SetProfileIgnoreListRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-    public Task<GetProfileRevisionsResponse> GetProfileRevisionsV1Async(Guid repoId, Guid profileId, int? skip = null, int? limit = null, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+    public Task<GetProfileRevisionsResponse> GetProfileRevisionsV1Async(Guid repoId, Guid profileId, string? cursor = null, int? limit = null, CancellationToken cancellationToken = default) => throw new NotImplementedException();
     public Task<ProfileRevisionDto> SaveProfileRevisionV1Async(Guid repoId, Guid profileId, SaveProfileRevisionRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
     public Task<PruneProfileRevisionsResponse> PruneProfileRevisionsV1Async(Guid repoId, Guid profileId, PruneProfileRevisionsRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
 

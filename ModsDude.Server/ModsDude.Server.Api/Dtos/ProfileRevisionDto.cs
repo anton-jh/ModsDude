@@ -25,7 +25,7 @@ public record ProfileRevisionDto(
     Guid RepoId,
     Guid ProfileId,
     int Number,
-    DateTime Created,
+    DateTimeOffset Created,
     UserDto CreatedBy,
     string? Label,
     ProfileRevisionOrigin Origin,

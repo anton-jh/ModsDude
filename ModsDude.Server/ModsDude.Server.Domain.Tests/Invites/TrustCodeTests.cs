@@ -6,8 +6,8 @@ namespace ModsDude.Server.Domain.Tests.Invites;
 
 public class TrustCodeTests
 {
-    private static readonly DateTime _created = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
-    private static readonly DateTime _expiresAt = _created.AddDays(2);
+    private static readonly DateTimeOffset _created = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset _expiresAt = _created.AddDays(2);
 
 
     [Fact]
@@ -202,6 +202,42 @@ public class TrustCodeTests
 
         Assert.Throws<DomainValidationException>(() => code.Revoke(_created));
         Assert.Null(code.RevokedAt);
+    }
+
+
+    [Fact]
+    public void Releasing_makes_a_redeemed_code_active_again()
+    {
+        var code = CreateCode();
+        code.Redeem(CreateUser("user"), _created);
+        var version = code.Version;
+
+        code.Release();
+
+        Assert.Null(code.RedeemedBy);
+        Assert.Null(code.RedeemedAt);
+        Assert.Null(code.RedeemedTrustEpoch);
+        Assert.Equal(version + 1, code.Version);
+        Assert.Equal(TrustCodeStatus.Active, code.GetStatus(_created));
+    }
+
+    [Fact]
+    public void A_released_code_that_has_expired_meanwhile_is_expired()
+    {
+        var code = CreateCode();
+        code.Redeem(CreateUser("user"), _created);
+
+        code.Release();
+
+        Assert.Equal(TrustCodeStatus.Expired, code.GetStatus(_expiresAt));
+    }
+
+    [Fact]
+    public void A_code_that_is_not_redeemed_cannot_be_released()
+    {
+        var code = CreateCode();
+
+        Assert.Throws<DomainValidationException>(code.Release);
     }
 
 

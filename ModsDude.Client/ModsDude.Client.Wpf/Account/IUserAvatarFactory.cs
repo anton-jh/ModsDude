@@ -7,15 +7,15 @@ namespace ModsDude.Client.Wpf.Account;
 /// </summary>
 public interface IUserAvatarFactory
 {
-    AvatarViewModel Create(string tag, string displayName, string? avatarHash);
+    AvatarViewModel Create(string userId, string displayName, string? avatarHash);
 }
 
 
 public static class UserAvatarFactoryExtensions
 {
     public static AvatarViewModel Create(this IUserAvatarFactory factory, UserDto user)
-        => factory.Create(user.Tag, user.DisplayName, user.AvatarHash);
+        => factory.Create(user.Id, user.DisplayName, user.AvatarHash);
 
     public static AvatarViewModel Create(this IUserAvatarFactory factory, CurrentUserDto user)
-        => factory.Create(user.Tag, user.DisplayName, user.AvatarHash);
+        => factory.Create(user.Id, user.DisplayName, user.AvatarHash);
 }

@@ -65,9 +65,6 @@ public class CurrentUserStoreTests
         public TaskCompletionSource<CurrentUserDto> Hold()
             => _held = new TaskCompletionSource<CurrentUserDto>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Task<ICollection<UserDto>> GetUsersV1Async(CancellationToken cancellationToken = default)
-            => throw new NotSupportedException();
-
         public Task<AccountDto> GetAccountV1Async(CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
 

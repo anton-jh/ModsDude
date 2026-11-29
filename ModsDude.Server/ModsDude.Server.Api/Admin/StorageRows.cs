@@ -120,9 +120,9 @@ public class StorageRows(ApplicationDbContext dbContext)
                 .AsNoTracking()
                 .IgnoreAutoIncludes()
                 .Where(x => ids.Contains(x.Id))
-                .Select(x => new { x.Id, x.Name, Game = x.AdapterData.Id })
+                .Select(x => new { x.Id, x.Name, x.Tag, Game = x.AdapterData.Id })
                 .ToListAsync(cancellationToken))
-            .ToDictionary(x => x.Id, x => new CurrentRepo(AdminFormat.Repo(x.Id, x.Name), x.Game.Value));
+            .ToDictionary(x => x.Id, x => new CurrentRepo(AdminFormat.Repo(x.Name, x.Tag), x.Game.Value));
     }
 
     private async Task<Dictionary<UserId, string>> UserNamesAsync(IEnumerable<UserId?> userIds, CancellationToken cancellationToken)
@@ -133,9 +133,9 @@ public class StorageRows(ApplicationDbContext dbContext)
                 .AsNoTracking()
                 .IgnoreAutoIncludes()
                 .Where(x => ids.Contains(x.Id))
-                .Select(x => new { x.Id, x.DisplayName })
+                .Select(x => new { x.Id, x.DisplayName, x.Tag })
                 .ToListAsync(cancellationToken))
-            .ToDictionary(x => x.Id, x => AdminFormat.User(x.Id, x.DisplayName));
+            .ToDictionary(x => x.Id, x => AdminFormat.User(x.DisplayName, x.Tag));
     }
 
     private QueueCell QueueCell(BlobDeletionCandidate candidate, IReadOnlyDictionary<UserId, string> users)
@@ -253,7 +253,7 @@ public sealed record Fact(string Caption, string Value);
 /// <param name="IsDeleted">Whether the repo no longer exists.</param>
 public sealed record RepoCell(Guid? Id, string? Name, string? Game, bool IsDeleted);
 
-public sealed record QueueCell(string Reason, string? QueuedBy, DateTime QueuedAt);
+public sealed record QueueCell(string Reason, string? QueuedBy, DateTimeOffset QueuedAt);
 
 public sealed record FindingRow(
     long Id,
@@ -261,7 +261,7 @@ public sealed record FindingRow(
     string BlobName,
     string Title,
     long SizeBytes,
-    DateTime? LastModified,
+    DateTimeOffset? LastModified,
     string? Version,
     RepoCell Repo,
     string? Game,
@@ -284,11 +284,11 @@ public sealed record DeletedRow(
     string BlobName,
     string Title,
     long SizeBytes,
-    DateTime LastModified,
+    DateTimeOffset LastModified,
     RepoCell Repo,
     string? Game,
     IReadOnlyList<Fact> Label,
     IReadOnlyList<Fact> Address,
     string Reason,
     string? RequestedBy,
-    DateTime Deleted);
+    DateTimeOffset Deleted);

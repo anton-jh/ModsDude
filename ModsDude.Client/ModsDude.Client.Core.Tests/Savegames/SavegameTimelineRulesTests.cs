@@ -5,7 +5,7 @@ namespace ModsDude.Client.Core.Tests.Savegames;
 
 public class SavegameTimelineRulesTests
 {
-    private static readonly DateTime _evening = new(2026, 3, 3, 19, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _evening = new(2026, 3, 3, 19, 0, 0, TimeSpan.Zero);
 
 
     [Fact]
@@ -66,7 +66,7 @@ public class SavegameTimelineRulesTests
     }
 
 
-    private static SavegameCheckoutDto Claim(DateTime? endedAt) => new()
+    private static SavegameCheckoutDto Claim(DateTimeOffset? endedAt) => new()
     {
         Id = Guid.NewGuid(),
         TakenAt = _evening,
@@ -75,7 +75,7 @@ public class SavegameTimelineRulesTests
         Status = endedAt is null ? SavegameCheckoutStatus.Held : SavegameCheckoutStatus.Ended
     };
 
-    private static SavegameSnapshotDto Snapshot(Guid claimId, DateTime created) => new()
+    private static SavegameSnapshotDto Snapshot(Guid claimId, DateTimeOffset created) => new()
     {
         CheckoutId = claimId,
         Created = created

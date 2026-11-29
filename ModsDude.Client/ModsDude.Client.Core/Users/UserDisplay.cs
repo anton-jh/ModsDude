@@ -1,12 +1,15 @@
 using ModsDude.Client.Core.ModsDudeServer.Generated;
+using System.Buffers.Binary;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace ModsDude.Client.Core.Users;
 
 /// <summary>
 /// How a user is drawn: their own name, an avatar colour that is theirs everywhere, and a tag shown
-/// only where the list they are in actually needs it.
+/// only where the list they are in actually needs it. The server keeps tags unique per
+/// <see cref="NameKey"/>, so every user this marks ambiguous has a tag of their own.
 /// </summary>
 /// <remarks>
 /// Ambiguity is a property of the list, not of the person, so it is decided here at the moment of
@@ -23,7 +26,7 @@ public static class UserDisplay
     public static IReadOnlySet<string> FindAmbiguous(IEnumerable<UserDto> users)
     {
         return users
-            .GroupBy(x => x.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .GroupBy(x => NameKey(x.DisplayName), StringComparer.Ordinal)
             .Where(x => x.Count() > 1)
             .SelectMany(x => x)
             .Select(x => x.Id)
@@ -31,19 +34,27 @@ public static class UserDisplay
     }
 
     /// <summary>
-    /// The avatar colour for a tag, as a hex string WPF can bind straight onto a brush.
+    /// The form two names are compared in: compatibility normalised, then upper-cased without regard
+    /// to culture. The same key the server keeps tags unique by.
+    /// </summary>
+    public static string NameKey(string name)
+    {
+        return name.Normalize(NormalizationForm.FormKC).ToUpperInvariant();
+    }
+
+    /// <summary>
+    /// The avatar colour for a user id, as a hex string WPF can bind straight onto a brush.
     /// </summary>
     /// <remarks>
-    /// Hues are walked by the golden angle so that consecutive tags land far apart on the wheel
-    /// rather than in the same wedge of it, and saturation and lightness are fixed at a pair that
-    /// carries white text on a dark card. The tag is the input rather than the id so that the colour
-    /// and the digits under it always agree: two people who look different are different.
+    /// Seeded from the id - SHA-256, first four bytes big-endian, mod 10000 - so it never changes,
+    /// whatever happens to the name or tag. Hues are walked by the golden angle so that neighbouring
+    /// seeds land far apart on the wheel, and saturation and lightness are fixed at a pair that
+    /// carries white text on a dark card.
     /// </remarks>
-    public static string ColorFor(string tag)
+    public static string ColorFor(string userId)
     {
-        var index = int.TryParse(tag, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
-            ? parsed
-            : 0;
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(userId));
+        var index = BinaryPrimitives.ReadUInt32BigEndian(hash) % 10000;
 
         return FromHsl(index * 137.508 % 360, 0.52, 0.58);
     }

@@ -4,13 +4,12 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Authorization;
-using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Users;
 using ModsDude.Server.Persistence.DbContexts;
 using ModsDude.Server.Persistence.Extensions;
 using ModsDude.Server.Persistence.Extensions.EntityExtensions;
+using ModsDude.Server.Persistence.Tags;
 
 namespace ModsDude.Server.Api.Endpoints.Repos;
 
@@ -29,13 +28,13 @@ public class CreateRepoV1Endpoint : IEndpoint
 
     private static async Task<Results<Ok<RepoDto>, BadRequest<CustomProblemDetails>, Forbidden<CustomProblemDetails>>> CreateRepo(
         CreateRepoRequest request,
-        IUnitOfWork unitOfWork,
-        ITimeService timeService,
+        TimeProvider time,
         ApplicationDbContext dbContext,
         HttpContext httpContext,
+        ILogger<CreateRepoV1Endpoint> logger,
         CancellationToken cancellationToken)
     {
-        if (RequestChecks.Name(request.Name) is { } invalid)
+        if ((RequestChecks.Name(request.Name) ?? RequestChecks.Adapter(request.AdapterId)) is { } invalid)
         {
             return TypedResults.BadRequest(invalid);
         }
@@ -59,10 +58,10 @@ public class CreateRepoV1Endpoint : IEndpoint
             return TypedResults.Ok(RepoDto.FromModel(original));
         }
 
-        var now = timeService.Now();
+        var now = time.GetUtcNow();
 
-        // Nothing to check the name against. Somebody else's repo may already be called this, and so
-        // may one of the caller's own - RepoTag is what keeps the two apart in a list.
+        // Names are not unique: somebody else's repo may already be called this, and so may one of
+        // the caller's own. The tag keeps them apart in a list.
         var repo = new Repo(new RepoName(request.Name), now, user)
         {
             AdapterData = new AdapterData(
@@ -74,7 +73,10 @@ public class CreateRepoV1Endpoint : IEndpoint
 
         try
         {
-            await unitOfWork.CommitAsync(cancellationToken);
+            if (!await dbContext.SaveWithFreeTagAsync(repo, logger, cancellationToken))
+            {
+                return TypedResults.BadRequest(Problems.NoFreeTag);
+            }
         }
         catch (DbUpdateException exception) when (exception.IsUniqueViolation())
         {

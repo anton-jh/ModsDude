@@ -2,12 +2,11 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
-using ModsDude.Server.Application.Dependencies;
 using ModsDude.Server.Application.Exceptions;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Users;
 using ModsDude.Server.Persistence.DbContexts;
 using ModsDude.Server.Persistence.Extensions.EntityExtensions;
+using ModsDude.Server.Persistence.Tags;
 using System.Security.Claims;
 
 namespace ModsDude.Server.Api.Endpoints.Users;
@@ -16,8 +15,8 @@ namespace ModsDude.Server.Api.Endpoints.Users;
 /// Renames the caller. Only ever the caller: the route has no user in it to be anybody else.
 /// </summary>
 /// <remarks>
-/// Nothing is checked against other users' names, because nothing needs a name to be unique - see
-/// <see cref="DisplayName"/>.
+/// Names are not unique - see <see cref="DisplayName"/> - but tags are unique per name, so the
+/// caller's tag is kept if it is free under the new name, or replaced if not.
 /// </remarks>
 public class SetDisplayNameV1Endpoint : IEndpoint
 {
@@ -32,8 +31,8 @@ public class SetDisplayNameV1Endpoint : IEndpoint
         SetDisplayNameRequest request,
         ClaimsPrincipal claimsPrincipal,
         ApplicationDbContext dbContext,
-        IUnitOfWork unitOfWork,
-        ITimeService timeService,
+        TimeProvider time,
+        ILogger<SetDisplayNameV1Endpoint> logger,
         CancellationToken cancellationToken)
     {
         if (!DisplayName.TryParse(request.DisplayName, out var displayName, out var error))
@@ -44,9 +43,12 @@ public class SetDisplayNameV1Endpoint : IEndpoint
         var user = await dbContext.Users.GetAsync(claimsPrincipal.GetUserId(), cancellationToken)
             ?? throw new NotAuthenticatedException();
 
-        user.Rename(displayName, timeService.Now());
+        user.Rename(displayName, time.GetUtcNow());
 
-        await unitOfWork.CommitAsync(cancellationToken);
+        if (!await dbContext.SaveWithFreeTagAsync(user, logger, cancellationToken))
+        {
+            return TypedResults.BadRequest(Problems.NoFreeTag);
+        }
 
         return TypedResults.Ok(CurrentUserDto.FromModel(user));
     }

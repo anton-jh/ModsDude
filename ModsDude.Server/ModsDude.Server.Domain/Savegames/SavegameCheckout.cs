@@ -43,7 +43,7 @@ public class SavegameCheckout
         RepoId repoId,
         SavegameId savegameId,
         UserId userId,
-        DateTime takenAt,
+        DateTimeOffset takenAt,
         RevisionNumber? holdsFromRevision = null)
     {
         RepoId = repoId;
@@ -62,7 +62,7 @@ public class SavegameCheckout
     /// <summary>Who took it. Not who may check it in - anybody may.</summary>
     public UserId UserId { get; private set; }
 
-    public DateTime TakenAt { get; private set; }
+    public DateTimeOffset TakenAt { get; private set; }
 
     /// <summary>
     /// While this claim is open, this revision of the savegame's profile and every later one are kept
@@ -85,7 +85,7 @@ public class SavegameCheckout
     public RevisionNumber? HoldsFromRevision { get; private set; }
 
     /// <summary>Null while this is the open row - which is what "open" means.</summary>
-    public DateTime? EndedAt { get; private set; }
+    public DateTimeOffset? EndedAt { get; private set; }
 
     public SavegameCheckoutEndReason? EndedReason { get; private set; }
 
@@ -98,7 +98,7 @@ public class SavegameCheckout
         ? SavegameCheckoutStatus.Held
         : SavegameCheckoutStatus.Ended;
 
-    public void End(DateTime now, SavegameCheckoutEndReason reason)
+    public void End(DateTimeOffset now, SavegameCheckoutEndReason reason)
     {
         if (!IsOpen)
         {

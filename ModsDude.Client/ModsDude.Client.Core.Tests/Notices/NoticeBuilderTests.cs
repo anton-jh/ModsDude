@@ -429,7 +429,7 @@ public class NoticeBuilderTests
             {
                 SavegameDrift = [Save("one", SavegameDriftKind.TakenOver) with
                 {
-                    TakenBy = new SavegameClaimHolder("bob", "Bob", DateTime.UtcNow.AddHours(-2))
+                    TakenBy = new SavegameClaimHolder("bob", "Bob", DateTimeOffset.UtcNow.AddHours(-2))
                 }]
             })));
 
