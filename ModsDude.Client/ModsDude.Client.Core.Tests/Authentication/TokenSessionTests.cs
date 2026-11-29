@@ -1,11 +1,12 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using ModsDude.Client.Core.Authentication;
 
 namespace ModsDude.Client.Core.Tests.Authentication;
 
 public class TokenSessionTests : IDisposable
 {
-    private readonly TestTimeProvider _time = new();
+    private readonly FakeTimeProvider _time = new();
     private readonly FakeTokenEndpoint _endpoint = new();
     private readonly MemoryTokenStore _store = new();
     private readonly TokenSession _session;

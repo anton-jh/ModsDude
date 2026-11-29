@@ -1,10 +1,11 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using ModsDude.Client.Core.Activity;
 using ModsDude.Client.Core.Connectivity;
 using ModsDude.Client.Core.GameAdapters;
 using ModsDude.Client.Core.GameProcesses;
-using ModsDude.Client.Core.ModsDudeServer.Generated;
 using ModsDude.Client.Core.Models;
+using ModsDude.Client.Core.ModsDudeServer.Generated;
 using ModsDude.Client.Core.Sync;
 
 namespace ModsDude.Client.Core.Tests.Activity;
@@ -188,7 +189,7 @@ public class PresenceReporterTests
         public PresenceReporter Reporter { get; }
         public FakeActivityClient Client { get; } = new();
         public FakeConnection Connection { get; } = new();
-        public TestTimeProvider Time { get; } = new();
+        public FakeTimeProvider Time { get; } = new();
         public bool GameRunning { get; set; }
         public bool HasProfile { get; init; } = true;
 

@@ -17,6 +17,5 @@ the comparison in raw SQL, as the keyset listings do (see [Server](server.md#end
 
 ## Hygiene
 
-- Time types are mixed: `ITimeService` returns `DateTime`, while some entities use `DateTimeOffset`.
 - Several long type comments repeat explanations that now live in these docs, for example on
   `ModImportService` and `ProfileModUpdates`.

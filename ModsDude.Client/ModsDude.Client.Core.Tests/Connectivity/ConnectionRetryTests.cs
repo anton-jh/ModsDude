@@ -11,7 +11,7 @@ namespace ModsDude.Client.Core.Tests.Connectivity;
 /// </summary>
 public class ConnectionRetryTests
 {
-    private readonly TestTimeProvider _time = new();
+    private readonly CountingTimeProvider _time = new();
     private readonly ConnectionRetry _retry;
 
 

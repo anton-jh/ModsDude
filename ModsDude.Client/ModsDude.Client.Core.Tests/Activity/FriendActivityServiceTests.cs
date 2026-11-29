@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using ModsDude.Client.Core.Activity;
 using ModsDude.Client.Core.ModsDudeServer.Generated;
 using ModsDude.Client.Core.Services;
@@ -200,7 +201,7 @@ public class FriendActivityServiceTests
         }
 
         public FakeActivityClient Client { get; } = new();
-        public TestTimeProvider Time { get; } = new();
+        public FakeTimeProvider Time { get; } = new();
         public MemorySeen Seen { get; } = new();
         public FriendActivityService Service { get; }
         public List<IReadOnlyList<FriendNews>> Announced { get; } = [];

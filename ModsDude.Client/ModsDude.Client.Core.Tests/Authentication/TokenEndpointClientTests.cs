@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using ModsDude.Client.Core.Authentication;
 using System.Net;
 using System.Text;
@@ -6,7 +7,7 @@ namespace ModsDude.Client.Core.Tests.Authentication;
 
 public class TokenEndpointClientTests
 {
-    private readonly TestTimeProvider _time = new();
+    private readonly FakeTimeProvider _time = new();
     private readonly StubHandler _handler = new();
     private readonly TokenEndpointClient _client;
 

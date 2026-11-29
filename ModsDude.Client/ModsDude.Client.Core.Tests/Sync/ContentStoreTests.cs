@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using ModsDude.Client.Core.Import;
 using ModsDude.Client.Core.Sync;
 using System.Security.Cryptography;
@@ -264,7 +265,7 @@ public class ContentStoreTests
     public async Task Using_an_entry_records_it_without_touching_the_blob()
     {
         using var root = new TempDirectory("store-touch");
-        var time = new TestTimeProvider();
+        var time = new FakeTimeProvider();
         var store = new ContentStore("C:\\", root.CreateSubdirectory("store"), _oneGigabyte, time: time);
 
         var used = await Store(store, "aaaaaaaaaaaaaaaaaaaa");

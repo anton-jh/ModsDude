@@ -884,7 +884,7 @@ public class DriftMonitorTests
         public TempDirectory SecondFolder { get; } = new("monitor-second-mods");
         public SyncManifestStore Manifests { get; }
         public DriftService Drift { get; }
-        public TestTimeProvider Time { get; } = new();
+        public CountingTimeProvider Time { get; } = new();
 
         /// <summary>Null unless this fixture was built with one - see the constructor.</summary>
         public ContentStore? Store { get; }

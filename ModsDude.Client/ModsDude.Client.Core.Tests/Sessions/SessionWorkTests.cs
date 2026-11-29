@@ -138,7 +138,7 @@ public class SessionWorkTests
         }
 
         public ResourceLeases Leases { get; } = new();
-        public TestTimeProvider Time { get; } = new();
+        public CountingTimeProvider Time { get; } = new();
         public List<string> Events { get; } = [];
         public FakePresence Presence { get; }
         public SessionWork Work { get; }

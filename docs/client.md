@@ -309,7 +309,7 @@ user, and only the friend-activity marker is kept per user. It holds:
 `Store<T>` reads and writes it under one lock:
 
 - The file is **versioned and migrated**. The original is copied aside, then carried forward one version
-  at a time. (It is at version 7 with no migrations yet.)
+  at a time. It is at version 8; the step from 7 reads times stored without an offset as UTC.
 - A file this build can't read (newer, too old, or corrupt) is moved aside and logged, never written
   over.
 - A failed write is dropped from memory too, so memory never runs ahead of disk.

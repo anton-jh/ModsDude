@@ -47,7 +47,7 @@ a savegame folder, or both.
 | Project | Role |
 | --- | --- |
 | `ModsDude.Server.Api` | ASP.NET Core minimal API (one class per endpoint), Razor admin pages, Hangfire jobs, deploy hooks |
-| `ModsDude.Server.Application` | Authorization primitives, the time service, and the interfaces that storage, persistence and the ModHub module implement |
+| `ModsDude.Server.Application` | Authorization primitives and the interfaces that storage, persistence and the ModHub module implement |
 | `ModsDude.Server.Domain` | Entities and invariants, free of framework packages |
 | `ModsDude.Server.Persistence` | EF Core over PostgreSQL: configuration, queries, migrations, change counters |
 | `ModsDude.Server.Storage` | Azure Blob Storage: containers, SAS links, blob metadata |
@@ -113,3 +113,8 @@ can't disagree about which version is newest.
 **The client and the server ship together.** One build's client talks only to the same build's API,
 which refuses anything else (see [Server](server.md#build-match)). The API can change freely, with no
 versioning or compatibility shims.
+
+**Points in time are `DateTimeOffset` in UTC.** Server and client read the clock through `TimeProvider`.
+The server keeps every time at offset 0, the only offset Npgsql writes to `timestamp with time zone`, and
+converts a time the client sends to UTC where it comes in. File timestamps on the client stay `DateTime`,
+as the file APIs give them, and are only compared with each other.
