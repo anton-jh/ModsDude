@@ -134,11 +134,11 @@ public sealed class ServerReconnectTests : IDisposable
 
     private static async Task WaitUntil(Func<bool> condition)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(5);
 
         while (condition() is false)
         {
-            if (DateTime.UtcNow > deadline)
+            if (DateTimeOffset.UtcNow > deadline)
             {
                 throw new TimeoutException("The reconnect never got there.");
             }

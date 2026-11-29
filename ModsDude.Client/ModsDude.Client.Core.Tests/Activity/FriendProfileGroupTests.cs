@@ -9,7 +9,7 @@ public class FriendProfileGroupTests
     private static readonly Guid _otherRepoId = new("00000000-0000-0000-0000-000000000002");
     private static readonly Guid _harvest = new("00000000-0000-0000-0000-00000000000a");
     private static readonly Guid _seeding = new("00000000-0000-0000-0000-00000000000b");
-    private static readonly DateTime _at = new(2026, 9, 21, 18, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _at = new(2026, 9, 21, 18, 0, 0, TimeSpan.Zero);
 
 
     [Fact]
@@ -120,7 +120,7 @@ public class FriendProfileGroupTests
         string user,
         Guid profileId,
         int? pinned = null,
-        DateTime? touchedAt = null,
+        DateTimeOffset? touchedAt = null,
         Guid? repoId = null,
         string game = "_farming_simulator#fs25",
         string profileName = "Harvest") => new()

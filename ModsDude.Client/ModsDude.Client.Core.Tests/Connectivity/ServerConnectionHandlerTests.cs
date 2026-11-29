@@ -117,11 +117,11 @@ public class ServerConnectionHandlerTests
 
     private static async Task WaitForTimerAsync(TestTimeProvider time)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(5);
 
         while (time.PendingTimers == 0)
         {
-            Assert.True(DateTime.UtcNow < deadline, "The request never started waiting.");
+            Assert.True(DateTimeOffset.UtcNow < deadline, "The request never started waiting.");
 
             await Task.Delay(10);
         }

@@ -36,14 +36,14 @@ public class GetChangesV1Endpoint : IEndpoint
 
         return TypedResults.Ok(new GetChangesResponse(user, [.. repos.Select(x => new RepoChangesDto(
             x.RepoId.Value, x.Repo, x.Profiles, x.Savegames, x.Mods, x.Members, x.Activity))],
-            updateAnnouncement.AnnouncedAt?.UtcDateTime));
+            updateAnnouncement.AnnouncedAt));
     }
 
 
     /// <param name="User">The caller's own record, as <c>users/me</c> describes it.</param>
     /// <param name="Repos">Ordered by repo id.</param>
     /// <param name="UpdateAnnouncedAt">When CI announced the update that will replace this server. Null where none is on its way.</param>
-    public record GetChangesResponse(long User, IReadOnlyList<RepoChangesDto> Repos, DateTime? UpdateAnnouncedAt);
+    public record GetChangesResponse(long User, IReadOnlyList<RepoChangesDto> Repos, DateTimeOffset? UpdateAnnouncedAt);
 
     /// <param name="Repo">The repo's own row: name, settings, archiving.</param>
     /// <param name="Savegames">Savegames, their snapshots and their claims.</param>

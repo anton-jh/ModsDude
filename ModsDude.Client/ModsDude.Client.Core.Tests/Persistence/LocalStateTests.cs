@@ -98,7 +98,7 @@ public class LocalStateTests
         var slot = new SavegameSlotRef(new TargetKey("client"), new SavegameSlotId("savegame3"));
 
         game.SavegameCheckouts.Add(new SavegameCheckoutBinding(
-            Guid.NewGuid(), savegameId, slot, 4, "aaaa", DateTime.UtcNow));
+            Guid.NewGuid(), savegameId, slot, 4, "aaaa", DateTimeOffset.UtcNow));
 
         game.SavegameSlotHints.Add(new SavegameSlotHint(Guid.NewGuid(), savegameId, slot));
 

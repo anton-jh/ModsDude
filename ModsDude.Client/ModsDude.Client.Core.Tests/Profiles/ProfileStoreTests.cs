@@ -432,7 +432,7 @@ public class ProfileStoreTests
         public ProfileDto AddArchived(Guid repoId, string name)
         {
             var profile = Add(repoId, name, 1);
-            profile.ArchivedAt = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+            profile.ArchivedAt = new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.Zero);
 
             return profile;
         }

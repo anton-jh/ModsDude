@@ -55,7 +55,7 @@ public sealed class SavegameTimelineEntryViewModel
 {
     private SavegameTimelineEntryViewModel(
         string id,
-        DateTime moment,
+        DateTimeOffset moment,
         DateTimeOffset now,
         SavegameTimelineRank rank,
         string title,
@@ -77,7 +77,7 @@ public sealed class SavegameTimelineEntryViewModel
     public (SavegameTimelineRank Rank, string Id) Key { get; }
 
     /// <summary>The sort key. Everything here is ordered newest first off this field, then by <see cref="Rank"/>.</summary>
-    public DateTime Moment { get; }
+    public DateTimeOffset Moment { get; }
 
     /// <inheritdoc cref="SavegameTimelineRank"/>
     public SavegameTimelineRank Rank { get; }

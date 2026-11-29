@@ -35,19 +35,19 @@ public sealed record SavegameTimeline(
     /// The moment everything newer than which has been read from both logs, or <c>null</c> once both
     /// are read to the end.
     /// </summary>
-    public DateTime? Frontier
+    public DateTimeOffset? Frontier
     {
         get
         {
-            var snapshots = SnapshotsCursor is null ? (DateTime?)null : OldestSnapshot;
-            var claims = ClaimsCursor is null ? (DateTime?)null : OldestClaim;
+            var snapshots = SnapshotsCursor is null ? (DateTimeOffset?)null : OldestSnapshot;
+            var claims = ClaimsCursor is null ? (DateTimeOffset?)null : OldestClaim;
 
             return (snapshots, claims) switch
             {
                 (null, null) => null,
-                (DateTime s, null) => s,
-                (null, DateTime c) => c,
-                (DateTime s, DateTime c) => s > c ? s : c
+                (DateTimeOffset s, null) => s,
+                (null, DateTimeOffset c) => c,
+                (DateTimeOffset s, DateTimeOffset c) => s > c ? s : c
             };
         }
     }
@@ -79,14 +79,14 @@ public sealed record SavegameTimeline(
     /// Whether this reads at least as far back as a timeline whose frontier was
     /// <paramref name="frontier"/>, so a reload can keep the depth the user had.
     /// </summary>
-    public bool Reaches(DateTime? frontier) => Frontier is not DateTime mine || (frontier is DateTime theirs && mine <= theirs);
+    public bool Reaches(DateTimeOffset? frontier) => Frontier is not DateTimeOffset mine || (frontier is DateTimeOffset theirs && mine <= theirs);
 
 
-    // A log with a cursor always holds a full page, so it is never empty; DateTime.MaxValue would
+    // A log with a cursor always holds a full page, so it is never empty; DateTimeOffset.MaxValue would
     // hide everything rather than claim a moment nothing has covered.
-    private DateTime OldestSnapshot => Snapshots.Count == 0 ? DateTime.MaxValue : Snapshots[^1].Created;
+    private DateTimeOffset OldestSnapshot => Snapshots.Count == 0 ? DateTimeOffset.MaxValue : Snapshots[^1].Created;
 
-    private DateTime OldestClaim => Claims.Count == 0 ? DateTime.MaxValue : Claims[^1].TakenAt;
+    private DateTimeOffset OldestClaim => Claims.Count == 0 ? DateTimeOffset.MaxValue : Claims[^1].TakenAt;
 
-    private bool IsShown(DateTime moment) => Frontier is not DateTime frontier || moment > frontier;
+    private bool IsShown(DateTimeOffset moment) => Frontier is not DateTimeOffset frontier || moment > frontier;
 }

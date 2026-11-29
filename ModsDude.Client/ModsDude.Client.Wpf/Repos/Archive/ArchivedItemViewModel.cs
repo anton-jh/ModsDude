@@ -12,7 +12,7 @@ public partial class ArchivedItemViewModel
     public ArchivedItemViewModel(
         Guid id,
         string name,
-        DateTime? archivedAt,
+        DateTimeOffset? archivedAt,
         bool canRestore,
         bool canDelete,
         Func<ArchivedItemViewModel, Task> restore,
@@ -28,7 +28,7 @@ public partial class ArchivedItemViewModel
 
         // Local, and to the minute: it is read to tell two rows of the same name apart, which is a
         // job for something a person can compare at a glance.
-        ArchivedText = archivedAt is DateTime moment
+        ArchivedText = archivedAt is DateTimeOffset moment
             ? $"Archived {moment.ToLocalTime():g}"
             : "Archived";
     }

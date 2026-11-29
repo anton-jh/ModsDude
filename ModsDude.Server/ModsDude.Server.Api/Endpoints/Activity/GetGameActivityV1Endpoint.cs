@@ -64,9 +64,9 @@ public class GetGameActivityV1Endpoint : IEndpoint
             x.Activity.Kind,
             x.Activity.SavegameId?.Value,
             x.SavegameName?.Value,
-            x.Activity.ChangedAt.UtcDateTime,
-            x.Activity.TouchedAt.UtcDateTime,
-            x.Activity.PlayingSince?.UtcDateTime,
-            x.Activity.PlayingUntil?.UtcDateTime)));
+            x.Activity.ChangedAt,
+            x.Activity.TouchedAt,
+            x.Activity.PlayingSince,
+            x.Activity.PlayingUntil)));
     }
 }

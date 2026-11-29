@@ -145,11 +145,11 @@ public class SessionWorkTests
 
         public async Task WaitForTimerAsync()
         {
-            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+            var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(5);
 
             while (Time.PendingTimers == 0)
             {
-                Assert.True(DateTime.UtcNow < deadline, "The stop never started waiting.");
+                Assert.True(DateTimeOffset.UtcNow < deadline, "The stop never started waiting.");
 
                 await Task.Delay(10);
             }

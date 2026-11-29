@@ -155,7 +155,7 @@ public class PruneProfileRevisionsV1Endpoint : IEndpoint
                         x.SavegameId.Value,
                         NameOf(x.SavegameId),
                         UserDto.Of(x.HeldBy, holderNames.TryGetValue(x.HeldBy, out var holder) ? holder : null),
-                        x.TakenAt.UtcDateTime))]));
+                        x.TakenAt))]));
 
                 continue;
             }

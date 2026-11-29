@@ -248,7 +248,7 @@ public class SavegameStoreTests
         Number = number,
         RepoId = _repoId,
         ContentHash = $"hash-{number}",
-        Created = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc),
+        Created = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero),
         CreatedBy = new UserDto { Id = "me", DisplayName = "Me", Tag = "0001" },
         Details = []
     };
@@ -258,7 +258,7 @@ public class SavegameStoreTests
         Id = Guid.NewGuid(),
         RepoId = _repoId,
         User = new UserDto { Id = userId, DisplayName = userId, Tag = "0001" },
-        TakenAt = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc),
+        TakenAt = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero),
         Status = SavegameCheckoutStatus.Held
     };
 
@@ -328,7 +328,7 @@ public class SavegameStoreTests
 
         public SavegameDto AddArchived(string name)
         {
-            var savegame = new SavegameDto { Id = Guid.NewGuid(), RepoId = _repoId, Name = name, ArchivedAt = DateTime.UtcNow };
+            var savegame = new SavegameDto { Id = Guid.NewGuid(), RepoId = _repoId, Name = name, ArchivedAt = DateTimeOffset.UtcNow };
             _archived.Add(savegame);
 
             return savegame;

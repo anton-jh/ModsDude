@@ -39,10 +39,10 @@ public record SavegameDto(
     string Name,
     Guid? ProfileId,
     string? ProfileName,
-    DateTime Created,
+    DateTimeOffset Created,
     SavegameSnapshotDto? Head,
     SavegameCheckoutDto? Checkout,
-    DateTime? ArchivedAt,
+    DateTimeOffset? ArchivedAt,
     int SnapshotCount,
     long TotalSizeBytes,
     int Version);
@@ -81,7 +81,7 @@ public record SavegameSnapshotDto(
     int? ProfileRevision,
     string ContentHash,
     long SizeBytes,
-    DateTime Created,
+    DateTimeOffset Created,
     UserDto CreatedBy,
     string? Label,
     SavegameSnapshotOrigin Origin,
@@ -118,8 +118,8 @@ public record SavegameCheckoutDto(
     Guid RepoId,
     Guid SavegameId,
     UserDto User,
-    DateTime TakenAt,
-    DateTime? EndedAt,
+    DateTimeOffset TakenAt,
+    DateTimeOffset? EndedAt,
     SavegameCheckoutEndReason? EndedReason,
     SavegameCheckoutStatus Status)
 {
@@ -130,8 +130,8 @@ public record SavegameCheckoutDto(
             checkout.RepoId.Value,
             checkout.SavegameId.Value,
             user,
-            checkout.TakenAt.UtcDateTime,
-            checkout.EndedAt?.UtcDateTime,
+            checkout.TakenAt,
+            checkout.EndedAt,
             checkout.EndedReason,
             checkout.Status);
     }

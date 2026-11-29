@@ -11,7 +11,7 @@ public record RepoDetailsDto(
     string AdapterId,
     string AdapterConfiguration,
     List<RepoMemberDto> Members,
-    DateTime? ArchivedAt,
+    DateTimeOffset? ArchivedAt,
     int Version)
     : RepoDto(Id, Name, Tag, AdapterId, AdapterConfiguration, ArchivedAt, Version)
 {
@@ -24,7 +24,7 @@ public record RepoDetailsDto(
             repo.AdapterData.Id.Value,
             repo.AdapterData.Configuration.Value,
             members.Select(x => RepoMemberDto.FromModel(x.User, x.Membership)).ToList(),
-            repo.ArchivedAt?.UtcDateTime,
+            repo.ArchivedAt,
             repo.Version);
     }
 }

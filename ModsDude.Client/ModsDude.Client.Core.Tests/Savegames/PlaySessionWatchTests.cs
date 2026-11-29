@@ -233,7 +233,7 @@ public class PlaySessionWatchTests
             Keys.Slot("savegame1"),
             1,
             contentHash,
-            DateTime.UtcNow));
+            DateTimeOffset.UtcNow));
     }
 
     private sealed class Candidates : IDriftCandidateSource

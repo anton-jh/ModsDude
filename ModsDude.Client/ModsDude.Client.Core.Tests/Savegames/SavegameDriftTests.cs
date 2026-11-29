@@ -50,7 +50,7 @@ public class SavegameDriftTests
     public void A_head_or_claim_that_moved_while_a_check_in_is_unanswered_is_not_called_a_takeover()
     {
         var binding = Binding() with { PendingCheckIn = new SavegamePendingCheckIn(Guid.NewGuid(), "cccc", "bbbb") };
-        var theirs = new SavegameClaimSighting(new SavegameClaimHolder("friend", "Friend", DateTime.UtcNow), IsYours: false);
+        var theirs = new SavegameClaimSighting(new SavegameClaimHolder("friend", "Friend", DateTimeOffset.UtcNow), IsYours: false);
 
         Assert.Equal(
             [SavegameDriftKind.UncheckedInPlay],
@@ -452,7 +452,7 @@ public class SavegameDriftTests
         _slot,
         snapshot,
         hash,
-        DateTime.UtcNow)
+        DateTimeOffset.UtcNow)
     {
         ProfileId = _profileId,
         ProfileRevision = revision,
@@ -461,7 +461,7 @@ public class SavegameDriftTests
 
 
     private static SavegameClaimSighting Claim(string userId, bool isYours = false) => new(
-        new SavegameClaimHolder(userId, isYours ? "Me" : "Bob", DateTime.UtcNow.AddHours(-2)),
+        new SavegameClaimHolder(userId, isYours ? "Me" : "Bob", DateTimeOffset.UtcNow.AddHours(-2)),
         isYours);
 
 
@@ -535,7 +535,7 @@ public class SavegameDriftTests
                 _slot,
                 snapshot,
                 contentHash,
-                DateTime.UtcNow)
+                DateTimeOffset.UtcNow)
             {
                 ProfileId = _profileId,
                 ProfileRevision = revision,

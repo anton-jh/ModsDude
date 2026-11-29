@@ -9,7 +9,7 @@ namespace ModsDude.Client.Core.Tests.Activity;
 
 public class FriendActivityServiceTests
 {
-    private static readonly DateTime _monday = new(2026, 9, 21, 18, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _monday = new(2026, 9, 21, 18, 0, 0, TimeSpan.Zero);
 
 
     /// <summary>
@@ -161,7 +161,7 @@ public class FriendActivityServiceTests
     }
 
 
-    private static GameActivityDto Row(string userId, DateTime changedAt, DateTime? touchedAt = null) => new()
+    private static GameActivityDto Row(string userId, DateTimeOffset changedAt, DateTimeOffset? touchedAt = null) => new()
     {
         User = new UserDto { Id = userId, DisplayName = userId, Tag = "0001" },
         Game = "_farming_simulator#fs25",
@@ -175,7 +175,7 @@ public class FriendActivityServiceTests
 
 
     /// <summary>Playing since <paramref name="since"/>, with heartbeats until three minutes after it.</summary>
-    private static GameActivityDto Playing(string userId, DateTime changedAt, DateTime since)
+    private static GameActivityDto Playing(string userId, DateTimeOffset changedAt, DateTimeOffset since)
     {
         var row = Row(userId, changedAt, touchedAt: since);
         row.PlayingSince = since;
@@ -240,10 +240,10 @@ public class FriendActivityServiceTests
 
     private sealed class MemorySeen : IFriendActivitySeen
     {
-        private readonly Dictionary<string, DateTime> _seen = [];
+        private readonly Dictionary<string, DateTimeOffset> _seen = [];
 
-        public DateTime? Get(string userId) => _seen.TryGetValue(userId, out var until) ? until : null;
+        public DateTimeOffset? Get(string userId) => _seen.TryGetValue(userId, out var until) ? until : null;
 
-        public void Set(string userId, DateTime until) => _seen[userId] = until;
+        public void Set(string userId, DateTimeOffset until) => _seen[userId] = until;
     }
 }

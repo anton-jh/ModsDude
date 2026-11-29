@@ -18,9 +18,9 @@ public sealed record FriendProfileGroup(
 
     public string ProfileName => Latest.ProfileName;
 
-    public DateTime LatestAt => Latest.TouchedAt;
+    public DateTimeOffset LatestAt => Latest.TouchedAt;
 
-    public bool IsPlaying(DateTime now) => Activities.Any(x => FriendActivityRules.IsPlaying(x, now));
+    public bool IsPlaying(DateTimeOffset now) => Activities.Any(x => FriendActivityRules.IsPlaying(x, now));
 
 
     /// <summary>The groups the activities make, the one with the most recent activity first.</summary>

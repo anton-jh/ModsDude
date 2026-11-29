@@ -12651,7 +12651,7 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
         public string SavegameName { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("takenAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime TakenAt { get; set; } = default!;
+        public System.DateTimeOffset TakenAt { get; set; } = default!;
 
     }
 
@@ -12672,7 +12672,7 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
     {
 
         [Newtonsoft.Json.JsonProperty("expiresAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime ExpiresAt { get; set; } = default!;
+        public System.DateTimeOffset ExpiresAt { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("maximumUses", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public int? MaximumUses { get; set; } = default!;
@@ -12917,7 +12917,7 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
     {
 
         [Newtonsoft.Json.JsonProperty("changedAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime ChangedAt { get; set; } = default!;
+        public System.DateTimeOffset ChangedAt { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("game", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string Game { get; set; } = default!;
@@ -12930,10 +12930,10 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
         public int? PinnedRevision { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("playingSince", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime? PlayingSince { get; set; } = default!;
+        public System.DateTimeOffset? PlayingSince { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("playingUntil", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime? PlayingUntil { get; set; } = default!;
+        public System.DateTimeOffset? PlayingUntil { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("profileId", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public System.Guid ProfileId { get; set; } = default!;
@@ -12951,7 +12951,7 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
         public string? SavegameName { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("touchedAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime TouchedAt { get; set; } = default!;
+        public System.DateTimeOffset TouchedAt { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("user", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public UserDto User { get; set; } = default!;
@@ -12981,7 +12981,7 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
         public System.Collections.Generic.ICollection<RepoChangesDto> Repos { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("updateAnnouncedAt", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime? UpdateAnnouncedAt { get; set; } = default!;
+        public System.DateTimeOffset? UpdateAnnouncedAt { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("user", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public long User { get; set; } = default!;
@@ -13128,7 +13128,7 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
     {
 
         [Newtonsoft.Json.JsonProperty("currentAsOf", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime? CurrentAsOf { get; set; } = default!;
+        public System.DateTimeOffset? CurrentAsOf { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("mods", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public System.Collections.Generic.ICollection<ModHubModDto> Mods { get; set; } = default!;
@@ -13173,7 +13173,7 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
         public string ContentHash { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("created", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime Created { get; set; } = default!;
+        public System.DateTimeOffset Created { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("deletionReason", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
@@ -13207,7 +13207,7 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
         public long SizeBytes { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("updated", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime Updated { get; set; } = default!;
+        public System.DateTimeOffset Updated { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("versionId", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string VersionId { get; set; } = default!;
@@ -13614,7 +13614,7 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
     {
 
         [Newtonsoft.Json.JsonProperty("archivedAt", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime? ArchivedAt { get; set; } = default!;
+        public System.DateTimeOffset? ArchivedAt { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("headRevision", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public int HeadRevision { get; set; } = default!;
@@ -13656,7 +13656,7 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
     {
 
         [Newtonsoft.Json.JsonProperty("added", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime Added { get; set; } = default!;
+        public System.DateTimeOffset Added { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("contentHash", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public string ContentHash { get; set; } = default!;
@@ -13716,7 +13716,7 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
         public ProfileRevisionChangesDto Changes { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("created", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime Created { get; set; } = default!;
+        public System.DateTimeOffset Created { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("createdBy", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public UserDto CreatedBy { get; set; } = default!;
@@ -13977,7 +13977,7 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
         public string AdapterId { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("archivedAt", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime? ArchivedAt { get; set; } = default!;
+        public System.DateTimeOffset? ArchivedAt { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public System.Guid Id { get; set; } = default!;
@@ -13998,13 +13998,13 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
     {
 
         [Newtonsoft.Json.JsonProperty("created", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime Created { get; set; } = default!;
+        public System.DateTimeOffset Created { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("createdBy", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public UserDto? CreatedBy { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("expiresAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime ExpiresAt { get; set; } = default!;
+        public System.DateTimeOffset ExpiresAt { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("id", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public System.Guid Id { get; set; } = default!;
@@ -14143,7 +14143,7 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
     {
 
         [Newtonsoft.Json.JsonProperty("endedAt", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime? EndedAt { get; set; } = default!;
+        public System.DateTimeOffset? EndedAt { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("endedReason", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         [Newtonsoft.Json.JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
@@ -14163,7 +14163,7 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
         public SavegameCheckoutStatus Status { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("takenAt", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime TakenAt { get; set; } = default!;
+        public System.DateTimeOffset TakenAt { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("user", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public UserDto User { get; set; } = default!;
@@ -14239,13 +14239,13 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
     {
 
         [Newtonsoft.Json.JsonProperty("archivedAt", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime? ArchivedAt { get; set; } = default!;
+        public System.DateTimeOffset? ArchivedAt { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("checkout", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public SavegameCheckoutDto? Checkout { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("created", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime Created { get; set; } = default!;
+        public System.DateTimeOffset Created { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("head", Required = Newtonsoft.Json.Required.Default, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public SavegameSnapshotDto? Head { get; set; } = default!;
@@ -14290,7 +14290,7 @@ namespace ModsDude.Client.Core.ModsDudeServer.Generated
         public string ContentHash { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("created", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
-        public System.DateTime Created { get; set; } = default!;
+        public System.DateTimeOffset Created { get; set; } = default!;
 
         [Newtonsoft.Json.JsonProperty("createdBy", Required = Newtonsoft.Json.Required.DisallowNull, NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
         public UserDto CreatedBy { get; set; } = default!;

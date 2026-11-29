@@ -369,8 +369,8 @@ internal sealed class FakeModsDudeServer : IFilesClient, IModsClient
                 Locked = false,
                 Attributes = [],
                 Images = [],
-                Created = DateTime.UtcNow,
-                Updated = DateTime.UtcNow
+                Created = DateTimeOffset.UtcNow,
+                Updated = DateTimeOffset.UtcNow
             };
 
             order.Insert(beforePosition, identity.VersionId);

@@ -37,9 +37,7 @@ public sealed class ModHubModSource(IModHubClient client, string game) : IRemote
             var response = await client.LookUpModHubModsV1Async(
                 game, new LookUpModHubModsRequest { Names = batch }, cancellationToken);
 
-            // The generated client hands dates back as local or UTC depending on the payload's offset;
-            // the DateTimeOffset constructor honours either kind.
-            DateTimeOffset? batchAsOf = response.CurrentAsOf is DateTime asOf ? new DateTimeOffset(asOf) : null;
+            var batchAsOf = response.CurrentAsOf;
 
             // The lookup is only as current as its stalest batch, and unknown if any batch is.
             currentAsOf = first ? batchAsOf : batchAsOf is null || currentAsOf is null ? null : Min(currentAsOf.Value, batchAsOf.Value);

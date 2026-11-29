@@ -9,9 +9,9 @@ public class LocalState
     /// migration added to <see cref="Schema"/> for the step. A removed property needs no bump, since
     /// reading ignores it.
     /// </summary>
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 8;
 
-    public static readonly StoreSchema Schema = new(CurrentVersion, OldestVersion: 7, Migrations: []);
+    public static readonly StoreSchema Schema = new(CurrentVersion, OldestVersion: 7, Migrations: [LocalStateMigrations.TimesGainAnOffset]);
 
 
     public int Version { get; set; } = CurrentVersion;
@@ -24,9 +24,8 @@ public class LocalState
     /// <remarks>
     /// Server time, as the server stamped the activity, rather than this machine's clock: the two are
     /// only ever compared with each other, and a clock running fast here would otherwise swallow news.
-    /// An additive field, so it is not a version bump - a state without it reads as an empty map.
     /// </remarks>
-    public Dictionary<string, DateTime> FriendActivitySeenUntil { get; init; } = [];
+    public Dictionary<string, DateTimeOffset> FriendActivitySeenUntil { get; init; } = [];
 
     /// <summary>
     /// The games on this machine, keyed by which game each one is an installation of.

@@ -19,7 +19,7 @@ public class ProfileServiceTests
             RepoId = _repoId,
             Name = "Season 3",
             HeadRevision = 2,
-            ArchivedAt = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc)
+            ArchivedAt = new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.Zero)
         };
         server.Profiles.Add(archived);
 

@@ -9,7 +9,7 @@ namespace ModsDude.Server.Api.Dtos;
 /// </summary>
 /// <param name="ArchivedAt">When it was put away, or null while it is live.</param>
 /// <param name="Version">What a change to the repo sends back, to say which repo it was made against.</param>
-public record RepoDto(Guid Id, string Name, string Tag, string AdapterId, string AdapterConfiguration, DateTime? ArchivedAt, int Version)
+public record RepoDto(Guid Id, string Name, string Tag, string AdapterId, string AdapterConfiguration, DateTimeOffset? ArchivedAt, int Version)
 {
     public static RepoDto FromModel(Repo repo)
     {
@@ -19,7 +19,7 @@ public record RepoDto(Guid Id, string Name, string Tag, string AdapterId, string
             repo.Tag.Value,
             repo.AdapterData.Id.Value,
             repo.AdapterData.Configuration.Value,
-            repo.ArchivedAt?.UtcDateTime,
+            repo.ArchivedAt,
             repo.Version);
     }
 }

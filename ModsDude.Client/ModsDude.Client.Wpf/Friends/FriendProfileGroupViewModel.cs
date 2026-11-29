@@ -32,7 +32,7 @@ public sealed partial class FriendProfileGroupViewModel
 
         Model = group;
         Friends = friends;
-        IsPlaying = group.IsPlaying(now.UtcDateTime);
+        IsPlaying = group.IsPlaying(now);
         LastActive = $"Active {SavegameWording.Ago(group.LatestAt, now)}";
         IsFollowing = isFollowing;
         CanFollow = availability is FollowAvailability.Available;

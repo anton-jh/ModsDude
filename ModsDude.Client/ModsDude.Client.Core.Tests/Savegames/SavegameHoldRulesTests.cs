@@ -225,7 +225,7 @@ public class SavegameHoldRulesTests
 
     /// <param name="target">A number puts it in compatibility mode, pinned to that revision; null follows head.</param>
     private static SavegameCheckoutBinding Hold(int? target = null, bool noProfile = false)
-        => new(_repoId, _savegameId, Keys.Slot("savegame1"), 1, "aaaa", DateTime.UtcNow)
+        => new(_repoId, _savegameId, Keys.Slot("savegame1"), 1, "aaaa", DateTimeOffset.UtcNow)
         {
             ProfileId = noProfile ? null : _profileId,
             ProfileRevision = target ?? 1,

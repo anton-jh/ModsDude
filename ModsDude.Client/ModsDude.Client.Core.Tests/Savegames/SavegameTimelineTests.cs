@@ -5,7 +5,7 @@ namespace ModsDude.Client.Core.Tests.Savegames;
 
 public class SavegameTimelineTests
 {
-    private static readonly DateTime _day = new(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _day = new(2026, 3, 1, 0, 0, 0, TimeSpan.Zero);
 
 
     [Fact]
@@ -107,7 +107,7 @@ public class SavegameTimelineTests
     }
 
 
-    private static DateTime At(int day) => _day.AddDays(day);
+    private static DateTimeOffset At(int day) => _day.AddDays(day);
 
     private static SavegameTimeline Timeline(GetSavegameSnapshotsResponse snapshots, GetSavegameCheckoutsResponse claims)
         => SavegameTimeline.From(snapshots, claims);
@@ -126,6 +126,6 @@ public class SavegameTimelineTests
         NextCursor = next
     };
 
-    private static List<DateTime> Moments(SavegameTimeline timeline)
+    private static List<DateTimeOffset> Moments(SavegameTimeline timeline)
         => [.. timeline.ShownSnapshots.Select(x => x.Created).Concat(timeline.ShownClaims.Select(x => x.TakenAt))];
 }

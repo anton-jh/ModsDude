@@ -37,7 +37,7 @@ public readonly record struct SavegameCheckoutBinding(
     SavegameSlotRef Slot,
     int Snapshot,
     string ContentHash,
-    DateTime WrittenAt)
+    DateTimeOffset WrittenAt)
 {
     private readonly string? _lastObservedHash;
 

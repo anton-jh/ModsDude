@@ -204,7 +204,7 @@ public class SavegameRowRulesTests
             appliedRevision);
 
     private static SavegameCheckoutBinding Hold(Guid savegameId, Guid profileId)
-        => new(Guid.NewGuid(), savegameId, Keys.Slot("savegame1"), 1, "aaaa", DateTime.UtcNow)
+        => new(Guid.NewGuid(), savegameId, Keys.Slot("savegame1"), 1, "aaaa", DateTimeOffset.UtcNow)
         {
             ProfileId = profileId,
             ProfileRevision = 1

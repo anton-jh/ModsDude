@@ -75,7 +75,7 @@ internal sealed class FakeProfilesServer : IProfilesClient
     }
 
     public Task<ProfileDto> ArchiveProfileV1Async(Guid repoId, Guid profileId, CancellationToken cancellationToken = default)
-        => Task.FromResult(Change(repoId, profileId, x => x.ArchivedAt = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc)));
+        => Task.FromResult(Change(repoId, profileId, x => x.ArchivedAt = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero)));
 
     public Task<ProfileDto> RestoreProfileV1Async(Guid repoId, Guid profileId, RestoreRequest? request = null, CancellationToken cancellationToken = default)
         => Task.FromResult(Change(repoId, profileId, x =>

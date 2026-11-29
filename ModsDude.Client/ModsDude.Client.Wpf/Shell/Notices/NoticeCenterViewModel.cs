@@ -656,7 +656,7 @@ public partial class NoticeCenterViewModel : ObservableObject, IDisposable
         // arrived.
         var built = _connection.Build()
             // Next, because it has a deadline: the user has minutes to save before the server goes.
-            .Concat(_updateAnnouncement.AnnouncedAt is DateTime announcedAt ? [UpdateAnnouncementNotice.For(announcedAt)] : [])
+            .Concat(_updateAnnouncement.AnnouncedAt is DateTimeOffset announcedAt ? [UpdateAnnouncementNotice.For(announcedAt)] : [])
             .Concat(NoticeBuilder.Build(_monitor.Drifted, _monitor.StoreCorruption, _environment))
             .Concat(_problems.Build())
             .Concat(_repoStore.UnsupportedRepos.Select(UnsupportedRepoNotice.For))

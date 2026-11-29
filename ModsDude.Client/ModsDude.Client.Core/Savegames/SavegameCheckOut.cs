@@ -93,7 +93,7 @@ public sealed class SavegameCheckOut(
             slot,
             head.Number,
             head.ContentHash,
-            time.GetUtcNow().UtcDateTime)
+            time.GetUtcNow())
         {
             ProfileId = head.ProfileId,
             ProfileRevision = head.ProfileRevision,

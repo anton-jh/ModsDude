@@ -44,7 +44,7 @@ internal sealed class FakeSavegameServer : ISavegamesClient, IFilesClient
             RepoId = RepoId,
             Name = "Season 4",
             ProfileId = ProfileId,
-            Created = DateTime.UtcNow
+            Created = DateTimeOffset.UtcNow
         };
     }
 
@@ -472,7 +472,7 @@ internal sealed class FakeSavegameServer : ISavegamesClient, IFilesClient
             ProfileRevision = profileRevision,
             ContentHash = contentHash,
             SizeBytes = sizeBytes,
-            Created = DateTime.UtcNow,
+            Created = DateTimeOffset.UtcNow,
             CreatedBy = new UserDto { Id = "someone", DisplayName = "Someone", Tag = "0001" },
             Label = label,
             Origin = origin,
@@ -491,7 +491,7 @@ internal sealed class FakeSavegameServer : ISavegamesClient, IFilesClient
         RepoId = RepoId,
         SavegameId = _savegame.Id,
         User = user ?? _me,
-        TakenAt = DateTime.UtcNow,
+        TakenAt = DateTimeOffset.UtcNow,
         Status = SavegameCheckoutStatus.Held
     };
 

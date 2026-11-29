@@ -6,8 +6,8 @@ namespace ModsDude.Client.Core.Tests.GameAdapters;
 
 public class ModHubModSourceTests
 {
-    private static readonly DateTime _older = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-    private static readonly DateTime _newer = new(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _older = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset _newer = new(2026, 1, 2, 0, 0, 0, TimeSpan.Zero);
 
 
     [Fact]
@@ -17,7 +17,7 @@ public class ModHubModSourceTests
 
         var lookup = await source.LookUpAsync(Mods(2500), CancellationToken.None);
 
-        Assert.Equal(new DateTimeOffset(_older), lookup.CurrentAsOf);
+        Assert.Equal(_older, lookup.CurrentAsOf);
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public class ModHubModSourceTests
     private static List<ModKey> Mods(int count) => [.. Enumerable.Range(0, count).Select(x => ModKey.From($"FS25_Mod{x:D5}"))];
 
 
-    private sealed class FakeModHubClient(params DateTime?[] asOfPerBatch) : IModHubClient
+    private sealed class FakeModHubClient(params DateTimeOffset?[] asOfPerBatch) : IModHubClient
     {
         private int _calls;
 

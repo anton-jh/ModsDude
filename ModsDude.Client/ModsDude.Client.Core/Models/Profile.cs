@@ -32,7 +32,7 @@ public sealed class Profile : INotifyPropertyChanged
     public int HeadRevision { get; private set; }
 
     /// <summary>When it was archived, or null for a live profile.</summary>
-    public DateTime? ArchivedAt { get; private set; }
+    public DateTimeOffset? ArchivedAt { get; private set; }
 
     /// <summary>Which version of the profile this is, sent back with a rename to say what it was made against.</summary>
     public int Version { get; private set; }

@@ -135,7 +135,7 @@ public sealed class DisconnectTests : IDisposable
             new SavegameSlotRef(new TargetKey("fs"), new SavegameSlotId("savegame1")),
             4,
             "aaaa",
-            new DateTime(2026, 10, 1, 12, 0, 0, DateTimeKind.Utc));
+            new DateTimeOffset(2026, 10, 1, 12, 0, 0, TimeSpan.Zero));
 
     private static LocalState StateWith(params GameIdentity[] identities)
     {

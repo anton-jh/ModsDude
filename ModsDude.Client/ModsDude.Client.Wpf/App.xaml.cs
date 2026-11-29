@@ -637,6 +637,7 @@ public partial class App : Application
         // constraint that makes content stores per-volume does not apply to them.
         services.AddSingleton<IModImageCache>(sp => new ModImageCache(
             () => sp.GetRequiredService<IClientSettingsRepository>().Read(x => x.ImageCache),
+            sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<ILogger<ModImageCache>>()));
         services.AddSingleton<IModImageStore, ModImageStore>();
         services.AddSingleton<IModImagerySource, ModImagerySource>();

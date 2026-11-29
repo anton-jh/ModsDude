@@ -120,8 +120,8 @@ internal sealed class FakeSyncServer : IProfileModPinsClient, IModsClient, IFile
             Locked = locked,
             Attributes = [],
             Images = [],
-            Created = DateTime.UtcNow,
-            Updated = DateTime.UtcNow
+            Created = DateTimeOffset.UtcNow,
+            Updated = DateTimeOffset.UtcNow
         };
     }
 
@@ -482,7 +482,7 @@ internal sealed class FakeHeldSavegames(SyncManifestStore manifests)
 
     private void Add(Guid? profileId, int? targetRevision)
         => _held.Add(new SavegameCheckoutBinding(
-            Guid.NewGuid(), Guid.NewGuid(), Keys.Slot("savegame1"), 1, "aaaa", DateTime.UtcNow)
+            Guid.NewGuid(), Guid.NewGuid(), Keys.Slot("savegame1"), 1, "aaaa", DateTimeOffset.UtcNow)
         {
             ProfileId = profileId,
             ProfileRevision = targetRevision ?? 1,

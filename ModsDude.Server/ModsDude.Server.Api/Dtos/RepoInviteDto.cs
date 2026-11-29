@@ -11,8 +11,8 @@ namespace ModsDude.Server.Api.Dtos;
 public record RepoInviteDto(
     Guid Id,
     RepoMembershipLevel MembershipLevel,
-    DateTime Created,
-    DateTime ExpiresAt,
+    DateTimeOffset Created,
+    DateTimeOffset ExpiresAt,
     int? MaximumUses,
     int Uses,
     InviteStatus Status,
@@ -24,8 +24,8 @@ public record RepoInviteDto(
         return new(
             invite.Id.Value,
             invite.GrantedLevel,
-            invite.Created.UtcDateTime,
-            invite.ExpiresAt.UtcDateTime,
+            invite.Created,
+            invite.ExpiresAt,
             invite.MaximumUses,
             invite.Uses,
             invite.GetStatus(now, inviterLevel),

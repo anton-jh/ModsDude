@@ -466,7 +466,7 @@ public class SavegameBindingStoreTests
         Keys.Slot(slotId, target),
         snapshot,
         hash,
-        DateTime.UtcNow);
+        DateTimeOffset.UtcNow);
 
     private static PersistedGame Game() => new()
     {

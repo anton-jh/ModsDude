@@ -37,7 +37,7 @@ public class InviteService(
         Guid requestId,
         RepoMembershipLevel level,
         int? maximumUses,
-        DateTime expiresAt,
+        DateTimeOffset expiresAt,
         CancellationToken cancellationToken)
     {
         var request = new CreateInviteRequest()

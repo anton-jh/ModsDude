@@ -206,5 +206,5 @@ public class SavegameSlotStateTests
         Keys.Slot(slotId, target),
         Snapshot: 4,
         ContentHash: hash,
-        WrittenAt: DateTime.UtcNow);
+        WrittenAt: DateTimeOffset.UtcNow);
 }

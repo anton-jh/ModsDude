@@ -90,7 +90,7 @@ internal static class ProfileRevisionReads
                 repoId.Value,
                 profileId.Value,
                 row.Number.Value,
-                row.Created.UtcDateTime,
+                row.Created,
                 UserDto.Of(row.CreatedBy, names.TryGetValue(row.CreatedBy, out var name) ? name : null),
                 row.Label,
                 row.Origin,

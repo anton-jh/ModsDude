@@ -22,6 +22,6 @@ public static class SavegameTimelineRules
             .Select(x => (ClaimId: x.CheckoutId!.Value, x.Created))
             .ToHashSet();
 
-        return [.. claims.Where(x => x.EndedAt is DateTime ended && endedBySnapshot.Contains((x.Id, ended)) is false)];
+        return [.. claims.Where(x => x.EndedAt is DateTimeOffset ended && endedBySnapshot.Contains((x.Id, ended)) is false)];
     }
 }

@@ -17,8 +17,8 @@ namespace ModsDude.Server.Api.Dtos;
 /// The version of its ignore list, so a client editing the list sees somebody else change it without
 /// reading the list itself.
 /// </param>
-public record ProfileDto(Guid Id, Guid RepoId, string Name, int HeadRevision, DateTime? ArchivedAt, int Version, int IgnoreListVersion)
+public record ProfileDto(Guid Id, Guid RepoId, string Name, int HeadRevision, DateTimeOffset? ArchivedAt, int Version, int IgnoreListVersion)
 {
     public static ProfileDto FromModel(Profile profile)
-        => new(profile.Id.Value, profile.RepoId.Value, profile.Name.Value, profile.HeadRevision.Value, profile.ArchivedAt?.UtcDateTime, profile.Version, profile.IgnoredVersion);
+        => new(profile.Id.Value, profile.RepoId.Value, profile.Name.Value, profile.HeadRevision.Value, profile.ArchivedAt, profile.Version, profile.IgnoredVersion);
 }

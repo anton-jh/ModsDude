@@ -133,7 +133,7 @@ public sealed class SavegameCheckIn(
             {
                 Snapshot = snapshot.Number,
                 ContentHash = slotHash,
-                WrittenAt = time.GetUtcNow().UtcDateTime,
+                WrittenAt = time.GetUtcNow(),
                 ProfileId = snapshot.ProfileId,
                 ProfileRevision = snapshot.ProfileRevision,
                 LastObservedHash = slotHash,

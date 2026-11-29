@@ -125,5 +125,5 @@ public sealed class GameFolderChangeTests : IDisposable
             new SavegameSlotRef(FakeMultiTargetSettings.Solo, new SavegameSlotId("savegame1")),
             4,
             "aaaa",
-            new DateTime(2026, 10, 1, 12, 0, 0, DateTimeKind.Utc)));
+            new DateTimeOffset(2026, 10, 1, 12, 0, 0, TimeSpan.Zero)));
 }

@@ -59,9 +59,9 @@ public static class SavegameWording
     /// once "days ago" stops meaning anything.
     /// </summary>
     /// <param name="now">The present, from the caller's <see cref="TimeProvider"/>.</param>
-    public static string Ago(DateTime moment, DateTimeOffset now)
+    public static string Ago(DateTimeOffset moment, DateTimeOffset now)
     {
-        var elapsed = now.UtcDateTime - DateTime.SpecifyKind(moment, DateTimeKind.Utc);
+        var elapsed = now - moment;
 
         if (elapsed < TimeSpan.Zero)
         {
@@ -99,11 +99,11 @@ public static class SavegameWording
     }
 
     /// <summary>The day something happened, for anything too old to count in hours.</summary>
-    public static string OnDate(DateTime moment)
+    public static string OnDate(DateTimeOffset moment)
         => moment.ToLocalTime().ToString("d MMMM", CultureInfo.CurrentCulture);
 
     /// <summary>Date and time, for a detail panel where the exact moment is the point.</summary>
-    public static string Exactly(DateTime moment)
+    public static string Exactly(DateTimeOffset moment)
         => moment.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
 
     /// <summary>A blob size in the units somebody thinks about a savegame in.</summary>

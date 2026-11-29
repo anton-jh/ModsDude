@@ -690,11 +690,11 @@ public class DriftMonitorTests
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(10);
 
         while (condition() is false)
         {
-            Assert.True(DateTime.UtcNow < deadline, "timed out waiting");
+            Assert.True(DateTimeOffset.UtcNow < deadline, "timed out waiting");
 
             await Task.Delay(10);
         }
