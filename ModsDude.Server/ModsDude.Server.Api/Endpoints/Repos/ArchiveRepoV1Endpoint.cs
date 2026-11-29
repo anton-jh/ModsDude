@@ -48,7 +48,7 @@ public class ArchiveRepoV1Endpoint : IEndpoint
             return TypedResults.BadRequest(Problems.NotFound);
         }
 
-        repo.Archive(time.GetUtcNow().UtcDateTime);
+        repo.Archive(time.GetUtcNow());
 
         try
         {

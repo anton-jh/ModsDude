@@ -11,7 +11,7 @@ public static class FileTransferExtensions
     /// </summary>
     public static async Task<List<FileTransferTotal>> GetTotalsSinceAsync(
         this DbSet<FileTransfer> dbSet,
-        DateTime since,
+        DateTimeOffset since,
         CancellationToken cancellationToken)
     {
         var rows = await dbSet

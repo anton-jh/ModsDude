@@ -109,7 +109,7 @@ public class ModHubCrawler(
 
         var run = new GameRun(game, state);
 
-        if (state.IsSweepDue(time.GetUtcNow().UtcDateTime, settings.SweepInterval))
+        if (state.IsSweepDue(time.GetUtcNow(), settings.SweepInterval))
         {
             await SweepAsync(run, cancellationToken);
         }
@@ -135,7 +135,7 @@ public class ModHubCrawler(
             {
                 var pages = run.State.SweepPage;
 
-                run.State.CompleteSweep(time.GetUtcNow().UtcDateTime);
+                run.State.CompleteSweep(time.GetUtcNow());
                 await SaveAsync(cancellationToken);
 
                 logger.LogInformation(
@@ -193,7 +193,7 @@ public class ModHubCrawler(
             await FetchAsync(run, id, cancellationToken);
         }
 
-        run.State.RecordPoll(firstPage ?? [], time.GetUtcNow().UtcDateTime);
+        run.State.RecordPoll(firstPage ?? [], time.GetUtcNow());
         await SaveAsync(cancellationToken);
 
         if (changed.Count > 0)
@@ -261,11 +261,11 @@ public class ModHubCrawler(
 
         if (stored is null)
         {
-            dbContext.ModHubMods.Add(ModHubMod.Create(run.Game, modHubId, details, time.GetUtcNow().UtcDateTime));
+            dbContext.ModHubMods.Add(ModHubMod.Create(run.Game, modHubId, details, time.GetUtcNow()));
         }
         else
         {
-            stored.Apply(details, time.GetUtcNow().UtcDateTime);
+            stored.Apply(details, time.GetUtcNow());
         }
     }
 

@@ -56,7 +56,7 @@ public class ArchiveProfileV1Endpoint : IEndpoint
             return TypedResults.BadRequest(Problems.NotFound);
         }
 
-        profile.Archive(time.GetUtcNow().UtcDateTime);
+        profile.Archive(time.GetUtcNow());
 
         try
         {

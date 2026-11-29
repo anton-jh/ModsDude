@@ -60,7 +60,7 @@ public class GetProfileModPinsV1Endpoint : IEndpoint
         var rows = await dbContext.ProfileRevisions.GetPinRowsAsync(
             dbContext.ModVersions, profile.RepoId, profile.Id, requested, cancellationToken);
 
-        var dtos = rows.Select(x => new ProfileModPinDto(x.ModId.Value, x.VersionId.Value, x.FileName, x.ContentHash, x.SizeBytes, x.Locked, x.Added));
+        var dtos = rows.Select(x => new ProfileModPinDto(x.ModId.Value, x.VersionId.Value, x.FileName, x.ContentHash, x.SizeBytes, x.Locked, x.Added.UtcDateTime));
 
         return TypedResults.Ok(new GetProfileModPinsResponse(requested.Value, requested == profile.HeadRevision, dtos));
     }

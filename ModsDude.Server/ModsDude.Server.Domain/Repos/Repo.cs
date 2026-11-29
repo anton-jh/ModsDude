@@ -15,7 +15,7 @@ public class Repo : IArchivable, ITagged
     private Repo() { }
 
     /// <param name="firstAdmin">The signed-in user creating it, whose email is therefore confirmed.</param>
-    public Repo(RepoName name, DateTime created, User firstAdmin)
+    public Repo(RepoName name, DateTimeOffset created, User firstAdmin)
     {
         Name = name;
         NameKey = NameKey.For(name.Value);
@@ -32,10 +32,10 @@ public class Repo : IArchivable, ITagged
     public FourDigitTag Tag { get; private set; }
     public string TagSeed => Id.Value.ToString("D", CultureInfo.InvariantCulture);
     public required AdapterData AdapterData { get; set; }
-    public DateTime Created { get; }
+    public DateTimeOffset Created { get; }
 
     /// <inheritdoc cref="IArchivable.ArchivedAt"/>
-    public DateTime? ArchivedAt { get; private set; }
+    public DateTimeOffset? ArchivedAt { get; private set; }
 
     public bool IsArchived => ArchivedAt is not null;
 
@@ -87,7 +87,7 @@ public class Repo : IArchivable, ITagged
     /// per-person version of this. Idempotent, and it does not restamp: an archive holding several
     /// repos of the same name is read by when each of them was put away.
     /// </summary>
-    public void Archive(DateTime now)
+    public void Archive(DateTimeOffset now)
     {
         if (ArchivedAt is not null)
         {
@@ -147,7 +147,7 @@ public class Repo : IArchivable, ITagged
     }
 
     /// <summary>The invite's status, judged against its inviter's current level in this repo.</summary>
-    public InviteStatus GetInviteStatus(RepoInvite invite, DateTime now)
+    public InviteStatus GetInviteStatus(RepoInvite invite, DateTimeOffset now)
     {
         if (invite.RepoId != Id)
         {
@@ -161,7 +161,7 @@ public class Repo : IArchivable, ITagged
     /// Adds the user at the invite's level, records the invite on the membership and charges it one
     /// use. An invite never grants Admin, so the user's confirmation does not matter here.
     /// </summary>
-    public void Join(User user, RepoInvite invite, DateTime now)
+    public void Join(User user, RepoInvite invite, DateTimeOffset now)
     {
         if (GetInviteStatus(invite, now) is var status and not InviteStatus.Active)
         {

@@ -40,7 +40,7 @@ public static class BlobDeletionRule
         StoredBlob? stored,
         bool isReferenced,
         bool isRequeued,
-        DateTime now,
+        DateTimeOffset now,
         TimeSpan minimumAge)
     {
         if (!BlobNames.IsRecognised(candidate.Container, candidate.BlobName))
@@ -60,7 +60,7 @@ public static class BlobDeletionRule
             return new(BlobDeletionVerdict.Keep, "storage gave no version to delete it on");
         }
 
-        if (now - stored.LastModified.UtcDateTime < minimumAge)
+        if (now - stored.LastModified < minimumAge)
         {
             return new(BlobDeletionVerdict.Keep, "it was written too recently");
         }

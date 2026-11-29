@@ -14,7 +14,7 @@ public class GameActivityTests
     private static readonly RepoId _repoId = new(Guid.NewGuid());
     private static readonly ProfileId _profile = new(Guid.NewGuid());
     private static readonly ProfileId _otherProfile = new(Guid.NewGuid());
-    private static readonly DateTime _start = new(2026, 9, 20, 18, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _start = new(2026, 9, 20, 18, 0, 0, TimeSpan.Zero);
 
 
     /// <summary>

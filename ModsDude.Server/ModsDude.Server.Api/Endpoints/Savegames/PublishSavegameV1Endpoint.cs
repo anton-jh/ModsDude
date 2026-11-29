@@ -135,7 +135,7 @@ public class PublishSavegameV1Endpoint : IEndpoint
         // already, or copied there from the upload.
         var context = await BlobLabelContext.ReadAsync(dbContext, repo, userId, cancellationToken);
         var label = new SavegameBlobLabel(
-            context.RepoId, context.RepoName, context.Game, context.AddedBy, context.AddedByName, time.GetUtcNow().UtcDateTime,
+            context.RepoId, context.RepoName, context.Game, context.AddedBy, context.AddedByName, time.GetUtcNow(),
             savegameId, new SavegameName(request.Name).Value);
 
         var uploadId = request.UploadId is Guid upload ? new UploadId(upload) : (UploadId?)null;
@@ -146,7 +146,7 @@ public class PublishSavegameV1Endpoint : IEndpoint
             return TypedResults.BadRequest(refused);
         }
 
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
 
         var savegame = new Savegame(repo, new SavegameName(request.Name), profileId, now)
         {

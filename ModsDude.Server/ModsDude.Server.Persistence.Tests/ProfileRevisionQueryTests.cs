@@ -249,7 +249,7 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
 
         using (var dbContext = fixture.CreateDbContext())
         {
-            dbContext.Users.Add(TestTags.WithTestTag(new User(userId, new DisplayName("Anton"), DateTime.UtcNow)));
+            dbContext.Users.Add(TestTags.WithTestTag(new User(userId, new DisplayName("Anton"), DateTimeOffset.UtcNow)));
 
             await dbContext.SaveChangesAsync(CancellationToken.None);
         }
@@ -471,7 +471,7 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
     public async Task A_mods_date_is_carried_by_revisions_that_keep_its_version_and_restarted_by_one_that_moves_it()
     {
         var repoId = await GivenARepoWithAMod("1.0.0", "2.0.0");
-        var first = new DateTime(2026, 3, 1, 12, 0, 0, DateTimeKind.Utc);
+        var first = new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero);
         var profileId = await GivenAProfilePinning(repoId, "1.0.0", at: first);
 
         await GivenAFurtherRevisionPinning(repoId, profileId, "1.0.0", at: first.AddDays(1));
@@ -491,8 +491,8 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
-        var user = new User(userId, new DisplayName(userId.Value), DateTime.UtcNow);
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
+        var user = new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow);
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
@@ -506,17 +506,17 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
         return repo.Id;
     }
 
-    private async Task<ProfileId> GivenAProfilePinning(RepoId repoId, string versionId, bool locked = false, DateTime? at = null)
+    private async Task<ProfileId> GivenAProfilePinning(RepoId repoId, string versionId, bool locked = false, DateTimeOffset? at = null)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var profile = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var profile = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
 
         var revision = profile.CreateRevision(
             [Pin(versionId, locked)],
             [],
             _author,
-            at ?? DateTime.UtcNow,
+            at ?? DateTimeOffset.UtcNow,
             origin: ProfileRevisionOrigin.Created);
 
         dbContext.Profiles.Add(profile);
@@ -527,7 +527,7 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
         return profile.Id;
     }
 
-    private async Task GivenAFurtherRevisionPinning(RepoId repoId, ProfileId profileId, string versionId, string? label = null, DateTime? at = null)
+    private async Task GivenAFurtherRevisionPinning(RepoId repoId, ProfileId profileId, string versionId, string? label = null, DateTimeOffset? at = null)
     {
         using var dbContext = fixture.CreateDbContext();
 
@@ -538,7 +538,7 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
             [Pin(versionId)],
             previous,
             _author,
-            at ?? DateTime.UtcNow,
+            at ?? DateTimeOffset.UtcNow,
             label);
 
         dbContext.ProfileRevisions.Add(revision);
@@ -559,7 +559,7 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
             pins,
             previous,
             _author,
-            DateTime.UtcNow,
+            DateTimeOffset.UtcNow,
             origin: ProfileRevisionOrigin.Restored,
             sourceRevision: source);
 

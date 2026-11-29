@@ -108,7 +108,7 @@ public class RestoreSavegameSnapshotV1Endpoint : IEndpoint
             return TypedResults.BadRequest(Problems.NotFound.With(x => x.Detail = $"Savegame '{savegameId}' has no snapshot {number}"));
         }
 
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
 
         // Claimed, so a deletion run cannot delete the blob while the source snapshot is deleted
         // before this commits. A blob that has gone is refused over: the source may have been deleted,

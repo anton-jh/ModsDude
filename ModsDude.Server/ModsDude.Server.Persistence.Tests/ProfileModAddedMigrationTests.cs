@@ -92,7 +92,7 @@ public class ProfileModAddedMigrationTests : IAsyncLifetime
 
 
     /// <summary>Revision <paramref name="number"/> was made on this day, which is what its dependencies are dated.</summary>
-    private static DateTime Day(int number) => new(2026, 1, number, 0, 0, 0, DateTimeKind.Utc);
+    private static DateTimeOffset Day(int number) => new(2026, 1, number, 0, 0, 0, TimeSpan.Zero);
 
     private ApplicationDbContext CreateDbContext() => _services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>().CreateDbContext();
 
@@ -133,7 +133,7 @@ public class ProfileModAddedMigrationTests : IAsyncLifetime
         }
     }
 
-    private async Task<Dictionary<(string Mod, int Revision), DateTime>> ReadAddedAsync()
+    private async Task<Dictionary<(string Mod, int Revision), DateTimeOffset>> ReadAddedAsync()
     {
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync();
@@ -141,7 +141,7 @@ public class ProfileModAddedMigrationTests : IAsyncLifetime
         await using var command = new NpgsqlCommand("""SELECT "ModId", "RevisionNumber", "Added" FROM "ModDependency";""", connection);
         await using var reader = await command.ExecuteReaderAsync();
 
-        var result = new Dictionary<(string, int), DateTime>();
+        var result = new Dictionary<(string, int), DateTimeOffset>();
 
         while (await reader.ReadAsync())
         {

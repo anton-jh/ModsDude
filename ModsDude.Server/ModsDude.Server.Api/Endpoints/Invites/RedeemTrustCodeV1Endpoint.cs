@@ -58,7 +58,7 @@ public class RedeemTrustCodeV1Endpoint : IEndpoint
             return TypedResults.Ok(CurrentUserDto.FromModel(user));
         }
 
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
         var status = trustCode.GetStatus(now);
         if (status is not TrustCodeStatus.Active)
         {

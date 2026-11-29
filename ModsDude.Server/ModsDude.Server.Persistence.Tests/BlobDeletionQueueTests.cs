@@ -109,9 +109,9 @@ public class BlobDeletionQueueTests(DatabaseFixture fixture)
 
         using (var dbContext = fixture.CreateDbContext())
         {
-            var user = new User(userId, new DisplayName("Anton"), DateTime.UtcNow);
+            var user = new User(userId, new DisplayName("Anton"), DateTimeOffset.UtcNow);
             user.AssignTag(TestTags.Next());
-            user.SetAvatar(first, DateTime.UtcNow);
+            user.SetAvatar(first, DateTimeOffset.UtcNow);
             dbContext.Users.Add(user);
             await dbContext.SaveChangesAsync();
         }
@@ -132,9 +132,9 @@ public class BlobDeletionQueueTests(DatabaseFixture fixture)
 
         using (var dbContext = fixture.CreateDbContext())
         {
-            var user = new User(userId, new DisplayName("Anton"), DateTime.UtcNow);
+            var user = new User(userId, new DisplayName("Anton"), DateTimeOffset.UtcNow);
             user.AssignTag(TestTags.Next());
-            user.SetAvatar(avatar, DateTime.UtcNow);
+            user.SetAvatar(avatar, DateTimeOffset.UtcNow);
             dbContext.Users.Add(user);
             await dbContext.SaveChangesAsync();
         }
@@ -268,7 +268,7 @@ public class BlobDeletionQueueTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var user = await dbContext.Users.SingleAsync(x => x.Id == userId);
-        user.SetAvatar(hash, DateTime.UtcNow);
+        user.SetAvatar(hash, DateTimeOffset.UtcNow);
         await dbContext.SaveChangesAsync();
     }
 }

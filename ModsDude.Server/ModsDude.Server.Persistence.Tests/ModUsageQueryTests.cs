@@ -168,8 +168,8 @@ public class ModUsageQueryTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
-        var user = new User(userId, new DisplayName(userId.Value), DateTime.UtcNow);
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
+        var user = new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow);
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
@@ -205,7 +205,7 @@ public class ModUsageQueryTests(DatabaseFixture fixture)
 
         var profile = existing is ProfileId profileId
             ? (await dbContext.Profiles.GetAsync(repoId, profileId, CancellationToken.None))!
-            : new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+            : new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
 
         var pins = pinned
             .Select(x => new ProfileModPin { ModId = new ModId(x.ModId), VersionId = new ModVersionId(x.VersionId), Locked = false })
@@ -215,7 +215,7 @@ public class ModUsageQueryTests(DatabaseFixture fixture)
             ? []
             : await dbContext.ProfileRevisions.GetPinsAsync(repoId, profile.Id, profile.HeadRevision, CancellationToken.None);
 
-        var revision = profile.CreateRevision(pins, previous, _author, DateTime.UtcNow);
+        var revision = profile.CreateRevision(pins, previous, _author, DateTimeOffset.UtcNow);
 
         if (existing is null)
         {

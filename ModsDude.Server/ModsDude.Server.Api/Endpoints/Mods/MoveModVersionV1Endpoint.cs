@@ -75,7 +75,7 @@ public class MoveModVersionV1Endpoint : IEndpoint
             // ordering this move was planned against, which is the same conflict the check gives.
             try
             {
-                await ApplyMoveAsync(dbContext, unitOfWork, siblings, modVersion, after, before, time.GetUtcNow().UtcDateTime, cancellationToken);
+                await ApplyMoveAsync(dbContext, unitOfWork, siblings, modVersion, after, before, time.GetUtcNow(), cancellationToken);
             }
             catch (DbUpdateException exception) when (exception.IsUniqueViolation(ModVersionConstraints.SequenceIndex) || exception is DbUpdateConcurrencyException)
             {

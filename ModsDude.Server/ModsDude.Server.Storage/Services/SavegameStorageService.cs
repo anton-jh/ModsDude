@@ -36,7 +36,7 @@ internal class SavegameStorageService(
             keyCache,
             Container().GetBlobClient(BlobNames.Upload(repoId, userId, uploadId)),
             BlobSasPermissions.Create | BlobSasPermissions.Write,
-            new DateTimeOffset(time.GetUtcNow().UtcDateTime),
+            time.GetUtcNow(),
             cancellationToken);
     }
 
@@ -46,7 +46,7 @@ internal class SavegameStorageService(
             keyCache,
             Container().GetBlobClient(BlobNames.Savegame(repoId, savegameId, contentHash)),
             BlobSasPermissions.Read,
-            new DateTimeOffset(time.GetUtcNow().UtcDateTime),
+            time.GetUtcNow(),
             cancellationToken);
     }
 

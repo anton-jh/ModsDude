@@ -12,7 +12,7 @@ public class SavegameTests
     private static readonly RepoId _repoId = new(Guid.NewGuid());
     private static readonly ProfileId _profileId = new(Guid.NewGuid());
     private static readonly UserId _author = new("author");
-    private static readonly DateTime _now = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     private const string _hash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
     private const string _otherHash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";

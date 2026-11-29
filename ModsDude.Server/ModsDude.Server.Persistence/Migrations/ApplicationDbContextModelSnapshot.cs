@@ -117,7 +117,7 @@ namespace ModsDude.Server.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<DateTime>("ChangedAt")
+                    b.Property<DateTimeOffset>("ChangedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Kind")
@@ -127,10 +127,10 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<int?>("PinnedRevision")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime?>("PlayingSeenAt")
+                    b.Property<DateTimeOffset?>("PlayingSeenAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime?>("PlayingSince")
+                    b.Property<DateTimeOffset?>("PlayingSince")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("ProfileId")
@@ -142,7 +142,7 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<Guid?>("SavegameId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime>("TouchedAt")
+                    b.Property<DateTimeOffset>("TouchedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("UserId", "Game");
@@ -163,16 +163,16 @@ namespace ModsDude.Server.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<DateTime>("Created")
+                    b.Property<DateTimeOffset>("Created")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("CreatedBy")
                         .HasColumnType("text");
 
-                    b.Property<DateTime?>("DismissedAt")
+                    b.Property<DateTimeOffset?>("DismissedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime>("ExpiresAt")
+                    b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("GrantedLevel")
@@ -225,13 +225,13 @@ namespace ModsDude.Server.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<DateTime>("Created")
+                    b.Property<DateTimeOffset>("Created")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime>("ExpiresAt")
+                    b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime?>("RedeemedAt")
+                    b.Property<DateTimeOffset?>("RedeemedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("RedeemedBy")
@@ -243,7 +243,7 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime?>("RevokedAt")
+                    b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Version")
@@ -427,13 +427,13 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime?>("ArchivedAt")
+                    b.Property<DateTimeOffset?>("ArchivedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("CreateRequestId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime>("Created")
+                    b.Property<DateTimeOffset>("Created")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("HeadRevision")
@@ -513,7 +513,7 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime>("Created")
+                    b.Property<DateTimeOffset>("Created")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("CreatedBy")
@@ -579,7 +579,7 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<int>("AnsweredWith")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime>("At")
+                    b.Property<DateTimeOffset>("At")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("RequestId")
@@ -622,10 +622,10 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime?>("ArchivedAt")
+                    b.Property<DateTimeOffset?>("ArchivedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime>("Created")
+                    b.Property<DateTimeOffset>("Created")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("MembersVersion")
@@ -680,7 +680,7 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime>("At")
+                    b.Property<DateTimeOffset>("At")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("RepoId")
@@ -701,10 +701,10 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime?>("ArchivedAt")
+                    b.Property<DateTimeOffset?>("ArchivedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime>("Created")
+                    b.Property<DateTimeOffset>("Created")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("HeadSnapshot")
@@ -738,7 +738,7 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime?>("EndedAt")
+                    b.Property<DateTimeOffset?>("EndedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("EndedReason")
@@ -753,7 +753,7 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<Guid>("SavegameId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime>("TakenAt")
+                    b.Property<DateTimeOffset>("TakenAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("UserId")
@@ -779,7 +779,7 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<Guid>("SavegameId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime>("At")
+                    b.Property<DateTimeOffset>("At")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("CallerHoldsClaim")
@@ -822,7 +822,7 @@ namespace ModsDude.Server.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
-                    b.Property<DateTime>("Created")
+                    b.Property<DateTimeOffset>("Created")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("CreatedBy")
@@ -880,7 +880,7 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<int>("AnsweredWith")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime>("At")
+                    b.Property<DateTimeOffset>("At")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("CallerHoldsClaim")
@@ -902,7 +902,7 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime>("At")
+                    b.Property<DateTimeOffset>("At")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Direction")
@@ -997,7 +997,7 @@ namespace ModsDude.Server.Persistence.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
-                    b.Property<DateTime>("QueuedAt")
+                    b.Property<DateTimeOffset>("QueuedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasDefaultValueSql("now()");
@@ -1052,10 +1052,10 @@ namespace ModsDude.Server.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<DateTime>("Deleted")
+                    b.Property<DateTimeOffset>("Deleted")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime>("LastModified")
+                    b.Property<DateTimeOffset>("LastModified")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Metadata")
@@ -1101,7 +1101,7 @@ namespace ModsDude.Server.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<DateTime?>("LastModified")
+                    b.Property<DateTimeOffset?>("LastModified")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Metadata")
@@ -1138,7 +1138,7 @@ namespace ModsDude.Server.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime>("Created")
+                    b.Property<DateTimeOffset>("Created")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("Generation")
@@ -1179,10 +1179,10 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<int>("DeletedInLastRun")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime?>("LastAudit")
+                    b.Property<DateTimeOffset?>("LastAudit")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime?>("LastRun")
+                    b.Property<DateTimeOffset?>("LastRun")
                         .HasColumnType("timestamp with time zone");
 
                     b.PrimitiveCollection<List<string>>("Refusals")
@@ -1206,7 +1206,7 @@ namespace ModsDude.Server.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
-                    b.Property<DateTime?>("BlockedAt")
+                    b.Property<DateTimeOffset?>("BlockedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("ChangeCount")
@@ -1214,7 +1214,7 @@ namespace ModsDude.Server.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasDefaultValue(0L);
 
-                    b.Property<DateTime>("Created")
+                    b.Property<DateTimeOffset>("Created")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("DisplayName")
@@ -1224,14 +1224,14 @@ namespace ModsDude.Server.Persistence.Migrations
                     b.Property<bool>("IsTrusted")
                         .HasColumnType("boolean");
 
-                    b.Property<DateTime>("LastSeen")
+                    b.Property<DateTimeOffset>("LastSeen")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("NameKey")
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<DateTime>("ProfileLastUpdated")
+                    b.Property<DateTimeOffset>("ProfileLastUpdated")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Tag")
@@ -1791,7 +1791,7 @@ namespace ModsDude.Server.Persistence.Migrations
                                 .HasColumnType("character varying(128)")
                                 .HasColumnName("ModVersionId");
 
-                            b1.Property<DateTime>("Added")
+                            b1.Property<DateTimeOffset>("Added")
                                 .HasColumnType("timestamp with time zone");
 
                             b1.Property<bool>("Locked")

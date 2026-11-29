@@ -22,7 +22,7 @@ namespace ModsDude.Server.Persistence.Tests;
 [Collection(nameof(DatabaseCollection))]
 public class SavegameListQueryTests(DatabaseFixture fixture)
 {
-    private static readonly DateTime _takenAt = new(2026, 3, 1, 18, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _takenAt = new(2026, 3, 1, 18, 0, 0, TimeSpan.Zero);
     private static readonly UserId _author = new("author");
 
 
@@ -479,14 +479,14 @@ public class SavegameListQueryTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
-        var user = new User(userId, new DisplayName(userId.Value), DateTime.UtcNow);
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
+        var user = new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow);
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
 
-        var profile = new Profile(repo.Id, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
-        var revision = profile.CreateRevision([], [], _author, DateTime.UtcNow, origin: ProfileRevisionOrigin.Created);
+        var profile = new Profile(repo.Id, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var revision = profile.CreateRevision([], [], _author, DateTimeOffset.UtcNow, origin: ProfileRevisionOrigin.Created);
 
         dbContext.Users.Add(user);
         dbContext.Repos.Add(repo);
@@ -502,7 +502,7 @@ public class SavegameListQueryTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var savegame = new Savegame(repoId, new SavegameName(name ?? $"save-{Guid.NewGuid()}"), profileId, DateTime.UtcNow);
+        var savegame = new Savegame(repoId, new SavegameName(name ?? $"save-{Guid.NewGuid()}"), profileId, DateTimeOffset.UtcNow);
 
         dbContext.Savegames.Add(savegame);
 
@@ -511,7 +511,7 @@ public class SavegameListQueryTests(DatabaseFixture fixture)
         return savegame.Id;
     }
 
-    private static (DateTime, SavegameCheckoutId) KeyOf(SavegameCheckout checkout) => (checkout.TakenAt, checkout.Id);
+    private static (DateTimeOffset, SavegameCheckoutId) KeyOf(SavegameCheckout checkout) => (checkout.TakenAt, checkout.Id);
 
     private async Task GivenSnapshots(RepoId repoId, ProfileId profileId, SavegameId savegameId, params string[] contentHashes)
     {
@@ -526,7 +526,7 @@ public class SavegameListQueryTests(DatabaseFixture fixture)
                 contentHash,
                 sizeBytes: 1024,
                 _author,
-                DateTime.UtcNow);
+                DateTimeOffset.UtcNow);
 
             dbContext.SavegameSnapshots.Add(snapshot);
 
@@ -534,7 +534,7 @@ public class SavegameListQueryTests(DatabaseFixture fixture)
         }
     }
 
-    private async Task<SavegameCheckoutId> GivenAnOpenCheckout(RepoId repoId, SavegameId savegameId, DateTime? takenAt = null)
+    private async Task<SavegameCheckoutId> GivenAnOpenCheckout(RepoId repoId, SavegameId savegameId, DateTimeOffset? takenAt = null)
     {
         using var dbContext = fixture.CreateDbContext();
 
@@ -547,7 +547,7 @@ public class SavegameListQueryTests(DatabaseFixture fixture)
         return checkout.Id;
     }
 
-    private async Task GivenAnEndedCheckout(RepoId repoId, SavegameId savegameId, DateTime takenAt)
+    private async Task GivenAnEndedCheckout(RepoId repoId, SavegameId savegameId, DateTimeOffset takenAt)
     {
         using var dbContext = fixture.CreateDbContext();
 

@@ -55,7 +55,7 @@ public class RetentionUpkeep(ApplicationDbContext dbContext, TimeProvider time, 
     {
         return GuardAsync("mods", string.Join(", ", modIds.Select(x => x.Value)), async () =>
         {
-            DateTimeOffset now = time.GetUtcNow().UtcDateTime;
+            var now = time.GetUtcNow();
 
             foreach (var (id, history) in await RetentionHistories.LoadModsAsync(dbContext, repoId, modIds, cancellationToken))
             {

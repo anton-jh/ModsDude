@@ -4,7 +4,7 @@ namespace ModsDude.Server.Api.Tests.Accounts;
 
 public class TokenCertificateStatusTests
 {
-    private static readonly DateTime _now = new(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _now = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
 
 
     [Fact]

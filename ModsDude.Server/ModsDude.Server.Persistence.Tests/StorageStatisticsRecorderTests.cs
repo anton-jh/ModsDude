@@ -204,8 +204,8 @@ public class StorageStatisticsRecorderTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
-        var user = new User(userId, new DisplayName(userId.Value), DateTime.UtcNow);
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
+        var user = new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow);
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
@@ -233,12 +233,12 @@ public class StorageStatisticsRecorderTests(DatabaseFixture fixture)
             });
         }
 
-        var savegame = new Savegame(repo.Id, new SavegameName($"save-{Guid.NewGuid()}"), null, DateTime.UtcNow);
+        var savegame = new Savegame(repo.Id, new SavegameName($"save-{Guid.NewGuid()}"), null, DateTimeOffset.UtcNow);
         dbContext.Savegames.Add(savegame);
 
         foreach (var (hash, size) in snapshots)
         {
-            dbContext.SavegameSnapshots.Add(savegame.CreateSnapshot(null, hash, size, userId, DateTime.UtcNow));
+            dbContext.SavegameSnapshots.Add(savegame.CreateSnapshot(null, hash, size, userId, DateTimeOffset.UtcNow));
         }
 
         await dbContext.SaveChangesAsync(CancellationToken.None);

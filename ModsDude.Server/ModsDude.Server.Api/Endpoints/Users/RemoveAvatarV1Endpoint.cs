@@ -33,7 +33,7 @@ public class RemoveAvatarV1Endpoint : IEndpoint
         var user = await dbContext.Users.GetAsync(claimsPrincipal.GetUserId(), cancellationToken)
             ?? throw new NotAuthenticatedException();
 
-        user.SetAvatar(null, time.GetUtcNow().UtcDateTime);
+        user.SetAvatar(null, time.GetUtcNow());
 
         await unitOfWork.CommitAsync(cancellationToken);
 

@@ -19,13 +19,13 @@ public record RepoInviteDto(
     UserDto? CreatedBy)
 {
     /// <param name="inviterLevel">See <see cref="RepoInvite.GetStatus"/>.</param>
-    public static RepoInviteDto FromModel(RepoInvite invite, DateTime now, RepoMembershipLevel? inviterLevel, UserDto? createdBy)
+    public static RepoInviteDto FromModel(RepoInvite invite, DateTimeOffset now, RepoMembershipLevel? inviterLevel, UserDto? createdBy)
     {
         return new(
             invite.Id.Value,
             invite.GrantedLevel,
-            invite.Created,
-            invite.ExpiresAt,
+            invite.Created.UtcDateTime,
+            invite.ExpiresAt.UtcDateTime,
             invite.MaximumUses,
             invite.Uses,
             invite.GetStatus(now, inviterLevel),

@@ -101,7 +101,7 @@ public class RestoreProfileRevisionV1Endpoint : IEndpoint
             return TypedResults.BadRequest(problem);
         }
 
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
 
         var revision = profile.CreateRevision(
             pins,

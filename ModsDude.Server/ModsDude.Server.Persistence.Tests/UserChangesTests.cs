@@ -34,8 +34,8 @@ public class UserChangesTests(DatabaseFixture fixture)
     {
         var userId = await GivenAUser();
 
-        await Change(userId, user => user.Rename(new DisplayName($"renamed-{Guid.NewGuid()}"), DateTime.UtcNow));
-        await Change(userId, user => user.SetAvatar(new string('a', 64), DateTime.UtcNow));
+        await Change(userId, user => user.Rename(new DisplayName($"renamed-{Guid.NewGuid()}"), DateTimeOffset.UtcNow));
+        await Change(userId, user => user.SetAvatar(new string('a', 64), DateTimeOffset.UtcNow));
 
         Assert.Equal(2, await Read(userId));
     }
@@ -45,8 +45,8 @@ public class UserChangesTests(DatabaseFixture fixture)
     {
         var userId = await GivenAUser();
 
-        await Change(userId, user => user.LastSeen = DateTime.UtcNow.AddMinutes(1));
-        await Change(userId, user => user.Block(DateTime.UtcNow));
+        await Change(userId, user => user.LastSeen = DateTimeOffset.UtcNow.AddMinutes(1));
+        await Change(userId, user => user.Block(DateTimeOffset.UtcNow));
 
         Assert.Equal(0, await Read(userId));
     }
@@ -68,7 +68,7 @@ public class UserChangesTests(DatabaseFixture fixture)
         var userId = await GivenAUser();
 
         await Task.WhenAll(Enumerable.Range(0, 5).Select(i =>
-            Change(userId, user => user.Rename(new DisplayName($"name-{i}"), DateTime.UtcNow))));
+            Change(userId, user => user.Rename(new DisplayName($"name-{i}"), DateTimeOffset.UtcNow))));
 
         Assert.Equal(5, await Read(userId));
     }
@@ -80,7 +80,7 @@ public class UserChangesTests(DatabaseFixture fixture)
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
 
-        dbContext.Users.Add(new User(userId, new DisplayName(userId.Value), DateTime.UtcNow));
+        dbContext.Users.Add(new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow));
         await dbContext.SaveChangesAsync(CancellationToken.None);
 
         return userId;

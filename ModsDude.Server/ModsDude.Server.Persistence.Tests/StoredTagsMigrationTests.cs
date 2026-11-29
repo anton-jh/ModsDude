@@ -21,8 +21,8 @@ public class StoredTagsMigrationTests : IAsyncLifetime
     private const string _before = "20261125133252_BlobDeletionTriggersOnUpdate";
     private const string _target = "20261128181116_StoredTagsAndSignUpInvites";
 
-    private static readonly DateTime _earlier = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-    private static readonly DateTime _later = new(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _earlier = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset _later = new(2026, 2, 1, 0, 0, 0, TimeSpan.Zero);
 
     private string _connectionString = null!;
     private ServiceProvider _services = null!;
@@ -131,7 +131,7 @@ public class StoredTagsMigrationTests : IAsyncLifetime
 
     private ApplicationDbContext CreateDbContext() => _services.GetRequiredService<IDbContextFactory<ApplicationDbContext>>().CreateDbContext();
 
-    private Task InsertUserAsync(string id, string name, DateTime created)
+    private Task InsertUserAsync(string id, string name, DateTimeOffset created)
         => ExecuteAsync(
             """
             INSERT INTO "Users" ("Id", "DisplayName", "Created", "LastSeen", "ProfileLastUpdated", "IsTrusted", "TrustEpoch")
@@ -139,7 +139,7 @@ public class StoredTagsMigrationTests : IAsyncLifetime
             """,
             ("id", id), ("name", name), ("created", created));
 
-    private Task InsertRepoAsync(string id, string name, DateTime created)
+    private Task InsertRepoAsync(string id, string name, DateTimeOffset created)
         => ExecuteAsync(
             """
             INSERT INTO "Repos" ("Id", "Name", "Created", "MembersVersion", "Version", "AdapterData_Id", "AdapterData_Configuration")

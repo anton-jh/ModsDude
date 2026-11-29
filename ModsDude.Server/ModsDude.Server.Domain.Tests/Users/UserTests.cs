@@ -5,7 +5,7 @@ namespace ModsDude.Server.Domain.Tests.Users;
 
 public class UserTests
 {
-    private static readonly DateTime _now = new(2026, 1, 1);
+    private static readonly DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
 
     [Fact]

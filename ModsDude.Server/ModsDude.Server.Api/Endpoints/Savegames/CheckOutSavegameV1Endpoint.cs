@@ -82,7 +82,7 @@ public class CheckOutSavegameV1Endpoint : IEndpoint
             await dbContext.LockRevisionHistoryAsync(savegame.RepoId, followed, cancellationToken);
         }
 
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
         var existing = await dbContext.SavegameCheckouts.GetOpenCheckoutAsync(savegame.RepoId, savegame.Id, cancellationToken);
 
         if (savegame.HeadSnapshot.Value != request.ExpectedHead)

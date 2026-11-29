@@ -54,7 +54,7 @@ public class ProfileRevision
         IReadOnlyCollection<ProfileModPin> pins,
         IReadOnlyCollection<ProfileModPin> previousPins,
         UserId createdBy,
-        DateTime created,
+        DateTimeOffset created,
         string? label,
         ProfileRevisionOrigin origin,
         ProfileId? sourceProfileId,
@@ -108,7 +108,7 @@ public class ProfileRevision
     public ProfileRevisionChanges Changes { get; private set; }
 
     public UserId CreatedBy { get; private set; }
-    public DateTime Created { get; private set; }
+    public DateTimeOffset Created { get; private set; }
 
     /// <summary>What somebody called this save, or <c>null</c> where nobody named it.</summary>
     public string? Label { get; private set; }
@@ -149,7 +149,7 @@ public class ProfileRevision
     private static IEnumerable<ProfileModPin> StampAdded(
         IReadOnlyCollection<ProfileModPin> pins,
         IReadOnlyCollection<ProfileModPin> previousPins,
-        DateTime created)
+        DateTimeOffset created)
     {
         var previous = previousPins.ToDictionary(x => x.ModId);
 

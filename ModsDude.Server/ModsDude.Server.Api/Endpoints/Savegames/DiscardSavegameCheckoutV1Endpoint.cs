@@ -71,7 +71,7 @@ public class DiscardSavegameCheckoutV1Endpoint : IEndpoint
                 : TypedResults.BadRequest(Problems.SavegameNotCheckedOut(savegame.Id));
         }
 
-        checkout.End(time.GetUtcNow().UtcDateTime, SavegameCheckoutEndReason.Discarded);
+        checkout.End(time.GetUtcNow(), SavegameCheckoutEndReason.Discarded);
 
         await unitOfWork.CommitAsync(cancellationToken);
 

@@ -62,7 +62,7 @@ public class DeleteModVersionV1Endpoint : IEndpoint
 
         // Its file is queued for deletion by the database's delete trigger.
         dbContext.ModVersions.Remove(modVersion);
-        ModVersionSequencer.CloseGap(remaining, modVersion, time.GetUtcNow().UtcDateTime);
+        ModVersionSequencer.CloseGap(remaining, modVersion, time.GetUtcNow());
 
         // Off every ignore list in the repo, in the same commit, so a version imported again later is
         // offered again.

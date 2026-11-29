@@ -95,7 +95,7 @@ public class CreateProfileV1Endpoint : IEndpoint
             return TypedResults.BadRequest(problem);
         }
 
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
         var profile = new Profile(new RepoId(repoId), new ProfileName(request.Name), now, requestId);
 
         // A profile is never without a revision: an empty mod list is revision 1 pinning nothing,

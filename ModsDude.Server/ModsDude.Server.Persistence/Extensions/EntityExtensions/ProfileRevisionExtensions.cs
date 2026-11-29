@@ -390,7 +390,7 @@ public static class ProfileRevisionExtensions
 
 
 /// <summary>One mod as a revision pins it, with the content hash sync needs to fetch the file.</summary>
-public record ProfileModPinRow(ModId ModId, ModVersionId VersionId, string FileName, string ContentHash, long SizeBytes, bool Locked, DateTime Added);
+public record ProfileModPinRow(ModId ModId, ModVersionId VersionId, string FileName, string ContentHash, long SizeBytes, bool Locked, DateTimeOffset Added);
 
 
 /// <summary>
@@ -402,7 +402,7 @@ public record ProfileModPinRow(ModId ModId, ModVersionId VersionId, string FileN
 /// </remarks>
 public record ProfileRevisionRow(
     RevisionNumber Number,
-    DateTime Created,
+    DateTimeOffset Created,
     UserId CreatedBy,
     string? Label,
     ProfileRevisionOrigin Origin,

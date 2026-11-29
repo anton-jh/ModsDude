@@ -138,7 +138,7 @@ public class SavegameDeletionTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        dbContext.Savegames.Add(new Savegame(repoId, new SavegameName("Season 4"), profileId, DateTime.UtcNow));
+        dbContext.Savegames.Add(new Savegame(repoId, new SavegameName("Season 4"), profileId, DateTimeOffset.UtcNow));
 
         await Assert.ThrowsAsync<DbUpdateException>(() => dbContext.SaveChangesAsync(CancellationToken.None));
     }
@@ -189,14 +189,14 @@ public class SavegameDeletionTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
-        var user = new User(userId, new DisplayName(userId.Value), DateTime.UtcNow);
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
+        var user = new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow);
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
 
-        var profile = new Profile(repo.Id, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
-        var revision = profile.CreateRevision([], [], _author, DateTime.UtcNow, origin: ProfileRevisionOrigin.Created);
+        var profile = new Profile(repo.Id, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var revision = profile.CreateRevision([], [], _author, DateTimeOffset.UtcNow, origin: ProfileRevisionOrigin.Created);
 
         dbContext.Users.Add(user);
         dbContext.Repos.Add(repo);
@@ -212,7 +212,7 @@ public class SavegameDeletionTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var savegame = new Savegame(repoId, new SavegameName(name ?? $"save-{Guid.NewGuid()}"), profileId, DateTime.UtcNow);
+        var savegame = new Savegame(repoId, new SavegameName(name ?? $"save-{Guid.NewGuid()}"), profileId, DateTimeOffset.UtcNow);
 
         dbContext.Savegames.Add(savegame);
 
@@ -232,7 +232,7 @@ public class SavegameDeletionTests(DatabaseFixture fixture)
             contentHash,
             sizeBytes: 1024,
             _author,
-            DateTime.UtcNow);
+            DateTimeOffset.UtcNow);
 
         dbContext.SavegameSnapshots.Add(snapshot);
 
@@ -243,7 +243,7 @@ public class SavegameDeletionTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        dbContext.SavegameCheckouts.Add(new SavegameCheckout(repoId, savegameId, _author, DateTime.UtcNow));
+        dbContext.SavegameCheckouts.Add(new SavegameCheckout(repoId, savegameId, _author, DateTimeOffset.UtcNow));
 
         await dbContext.SaveChangesAsync(CancellationToken.None);
     }

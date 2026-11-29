@@ -113,7 +113,7 @@ public class SaveProfileRevisionV1Endpoint : IEndpoint
 
         var changes = ProfileRevisionChanges.Between(headPins, pins);
 
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
 
         // Nothing happened, so no revision is recorded. The head is answered with instead, which is
         // what the client would have been given had it saved.

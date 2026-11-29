@@ -29,7 +29,7 @@
         _ => "critical"
     };
 
-    string? Time(DateTime? time) => time is DateTime value ? AdminFormat.Time(value) : null;
+    string? Time(DateTimeOffset? time) => time is DateTimeOffset value ? AdminFormat.Time(value) : null;
 
     string SortName(StorageSort sort) => sort switch
     {

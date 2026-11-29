@@ -118,14 +118,14 @@ public class ModVersionDeletionTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var profile = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var profile = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
 
         dbContext.Profiles.Add(profile);
         dbContext.ProfileRevisions.Add(profile.CreateRevision(
             [new ProfileModPin { ModId = _modId, VersionId = new ModVersionId("1.0.0"), Locked = false }],
             [],
             _author,
-            DateTime.UtcNow));
+            DateTimeOffset.UtcNow));
 
         await Assert.ThrowsAsync<DbUpdateException>(() => dbContext.SaveChangesAsync(CancellationToken.None));
     }
@@ -159,8 +159,8 @@ public class ModVersionDeletionTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
-        var user = new User(userId, new DisplayName(userId.Value), DateTime.UtcNow);
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
+        var user = new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow);
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
@@ -178,13 +178,13 @@ public class ModVersionDeletionTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var profile = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var profile = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
 
         var revision = profile.CreateRevision(
             [new ProfileModPin { ModId = _modId, VersionId = new ModVersionId(versionId), Locked = false }],
             [],
             _author,
-            DateTime.UtcNow);
+            DateTimeOffset.UtcNow);
 
         dbContext.Profiles.Add(profile);
         dbContext.ProfileRevisions.Add(revision);
@@ -206,7 +206,7 @@ public class ModVersionDeletionTests(DatabaseFixture fixture)
             [new ProfileModPin { ModId = _modId, VersionId = new ModVersionId(versionId), Locked = false }],
             previous,
             _author,
-            DateTime.UtcNow);
+            DateTimeOffset.UtcNow);
 
         dbContext.ProfileRevisions.Add(revision);
 

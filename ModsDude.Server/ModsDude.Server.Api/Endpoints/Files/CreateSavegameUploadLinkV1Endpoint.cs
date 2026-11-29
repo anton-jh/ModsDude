@@ -122,7 +122,7 @@ public class CreateSavegameUploadLinkV1Endpoint : IEndpoint
 
         var link = await savegameStorageService.GetUploadLink(new(request.RepoId), userId, uploadId, cancellationToken);
 
-        dbContext.FileTransfers.Add(new FileTransfer(new(request.RepoId), userId, TransferredFile.Savegame, TransferDirection.Upload, request.SizeBytes, time.GetUtcNow().UtcDateTime));
+        dbContext.FileTransfers.Add(new FileTransfer(new(request.RepoId), userId, TransferredFile.Savegame, TransferDirection.Upload, request.SizeBytes, time.GetUtcNow()));
         await unitOfWork.CommitAsync(cancellationToken);
 
         return TypedResults.Ok(new CreateSavegameUploadLinkResponse(link, uploadId.Value, false, savegameStorageService.ContentHashMetadataKey));

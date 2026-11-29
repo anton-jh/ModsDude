@@ -4,17 +4,17 @@ namespace ModsDude.Server.Api.Tests.Endpoints;
 
 public class PageCursorTests
 {
-    private sealed record Key(DateTime TakenAt, Guid Id);
+    private sealed record Key(DateTimeOffset TakenAt, Guid Id);
 
 
     [Fact]
     public void A_cursor_reads_back_as_the_key_it_was_made_from()
     {
-        var key = new Key(new DateTime(2026, 3, 1, 18, 0, 0, DateTimeKind.Utc).AddTicks(10), Guid.NewGuid());
+        var key = new Key(new DateTimeOffset(2026, 3, 1, 18, 0, 0, TimeSpan.Zero).AddTicks(10), Guid.NewGuid());
 
         Assert.True(PageCursor.TryDecode<Key>(PageCursor.Encode(key), out var decoded));
         Assert.Equal(key, decoded);
-        Assert.Equal(DateTimeKind.Utc, decoded.TakenAt.Kind);
+        Assert.Equal(TimeSpan.Zero, decoded.TakenAt.Offset);
     }
 
     [Theory]

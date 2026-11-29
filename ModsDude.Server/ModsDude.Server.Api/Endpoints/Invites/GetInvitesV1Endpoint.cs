@@ -30,7 +30,7 @@ public class GetInvitesV1Endpoint : IEndpoint
         TimeProvider time,
         CancellationToken cancellationToken)
     {
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
         var invites = await dbContext.RepoInvites.GetForRepoAsync(new RepoId(repoId), cancellationToken);
 
         return TypedResults.Ok<IEnumerable<RepoInviteDto>>(await InviteReads.ToDtosAsync(dbContext, new RepoId(repoId), invites, now, cancellationToken));

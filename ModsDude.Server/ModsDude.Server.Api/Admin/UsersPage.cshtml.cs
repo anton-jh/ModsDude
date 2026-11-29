@@ -52,7 +52,7 @@ public class UsersPageModel(
             .ToListAsync(cancellationToken))
             .ToLookup(x => x.UserId);
 
-        var trafficTotals = await dbContext.FileTransfers.GetTotalsSinceAsync(time.GetUtcNow().UtcDateTime.AddDays(-AdminWindows.TrafficDays), cancellationToken);
+        var trafficTotals = await dbContext.FileTransfers.GetTotalsSinceAsync(time.GetUtcNow().AddDays(-AdminWindows.TrafficDays), cancellationToken);
         var traffic = trafficTotals.ToLookup(x => x.UserId);
         var trafficPerRepo = trafficTotals.ToLookup(x => (x.UserId, x.RepoId));
 
@@ -98,7 +98,7 @@ public class UsersPageModel(
             return ShowError(userId, _userGone);
         }
 
-        user.Block(time.GetUtcNow().UtcDateTime);
+        user.Block(time.GetUtcNow());
         await unitOfWork.CommitAsync(cancellationToken);
         logger.LogInformation("Admin {Operator} blocked user {UserId}.", User.OperatorName(), userId);
 
@@ -160,7 +160,7 @@ public class UsersPageModel(
         }
 
         var previous = user.DisplayName;
-        user.Rename(displayName, time.GetUtcNow().UtcDateTime);
+        user.Rename(displayName, time.GetUtcNow());
 
         if (!await dbContext.SaveWithFreeTagAsync(user, logger, cancellationToken))
         {
@@ -180,7 +180,7 @@ public class UsersPageModel(
             return ShowError(userId, _userGone);
         }
 
-        user.SetAvatar(null, time.GetUtcNow().UtcDateTime);
+        user.SetAvatar(null, time.GetUtcNow());
         await unitOfWork.CommitAsync(cancellationToken);
         logger.LogInformation("Admin {Operator} removed the avatar of user {UserId}.", User.OperatorName(), userId);
 
@@ -250,10 +250,10 @@ public class UsersPageModel(
         string Name,
         string DisplayName,
         bool HasAvatar,
-        DateTime Created,
-        DateTime LastSeen,
+        DateTimeOffset Created,
+        DateTimeOffset LastSeen,
         bool IsTrusted,
-        DateTime? BlockedAt,
+        DateTimeOffset? BlockedAt,
         IReadOnlyList<MembershipRow> Memberships,
         IReadOnlyList<RepoOption> AvailableRepos,
         long DownloadedBytes,

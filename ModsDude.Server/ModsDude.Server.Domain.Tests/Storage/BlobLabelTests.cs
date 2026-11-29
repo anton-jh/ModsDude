@@ -9,7 +9,7 @@ namespace ModsDude.Server.Domain.Tests.Storage;
 public class BlobLabelTests
 {
     private static readonly RepoId _repoId = new(Guid.Parse("11111111-1111-1111-1111-111111111111"));
-    private static readonly DateTime _addedAt = new(2026, 11, 23, 12, 30, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _addedAt = new(2026, 11, 23, 12, 30, 0, TimeSpan.Zero);
 
 
     [Fact]

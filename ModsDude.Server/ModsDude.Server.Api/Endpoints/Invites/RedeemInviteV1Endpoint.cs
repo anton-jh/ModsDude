@@ -66,7 +66,7 @@ public class RedeemInviteV1Endpoint : IEndpoint
             return TypedResults.Ok(new RepoMembershipDto(RepoDto.FromModel(repo), existing.Level));
         }
 
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
 
         var status = repo.GetInviteStatus(invite, now);
         if (status is not InviteStatus.Active)

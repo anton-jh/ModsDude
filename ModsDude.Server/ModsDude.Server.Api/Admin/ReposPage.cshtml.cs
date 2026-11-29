@@ -49,7 +49,7 @@ public class ReposPageModel(
     public async Task OnGetAsync(Guid? open, CancellationToken cancellationToken)
     {
         Open = open;
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
 
         var repos = await dbContext.Repos
             .AsNoTracking()
@@ -209,7 +209,7 @@ public class ReposPageModel(
             return ShowError(repoId, _repoGone);
         }
 
-        repo.Archive(time.GetUtcNow().UtcDateTime);
+        repo.Archive(time.GetUtcNow());
 
         if (await CommitAsync(repoId, cancellationToken) is false)
         {
@@ -292,7 +292,7 @@ public class ReposPageModel(
             return ShowError(repoId, _repoGone);
         }
 
-        var result = await retentionSweeper.PruneNowAsync(id, history, time.GetUtcNow().UtcDateTime, cancellationToken);
+        var result = await retentionSweeper.PruneNowAsync(id, history, time.GetUtcNow(), cancellationToken);
 
         logger.LogInformation("Admin {Operator} pruned {History} in repo {RepoId}: {Deleted} deleted, {Failures} failures.",
             User.OperatorName(), history, repoId, result.Deleted, result.Failures);
@@ -346,7 +346,7 @@ public class ReposPageModel(
             return ShowError(repoId, "Max uses must be at least 1.");
         }
 
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
         var invite = await dbContext.IssueAsync(
             code => new RepoInvite(
                 id,
@@ -374,7 +374,7 @@ public class ReposPageModel(
             return ShowError(repoId, "That invite no longer exists.");
         }
 
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
 
         if (invite.GetOwnStatus(now) is InviteStatus.Active)
         {
@@ -509,8 +509,8 @@ public class ReposPageModel(
         string RawName,
         string Adapter,
         string BaseSettings,
-        DateTime Created,
-        DateTime? ArchivedAt,
+        DateTimeOffset Created,
+        DateTimeOffset? ArchivedAt,
         int MembersVersion,
         IReadOnlyList<MemberRow> Members,
         IReadOnlyList<UserOption> AvailableUsers,
@@ -534,5 +534,5 @@ public class ReposPageModel(
 
     public record UserOption(string Id, string Name);
 
-    public record InviteRow(Guid Id, string Code, RepoMembershipLevel Level, DateTime Created, DateTime ExpiresAt, int Uses, int? MaximumUses);
+    public record InviteRow(Guid Id, string Code, RepoMembershipLevel Level, DateTimeOffset Created, DateTimeOffset ExpiresAt, int Uses, int? MaximumUses);
 }

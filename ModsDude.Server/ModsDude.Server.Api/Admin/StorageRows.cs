@@ -253,7 +253,7 @@ public sealed record Fact(string Caption, string Value);
 /// <param name="IsDeleted">Whether the repo no longer exists.</param>
 public sealed record RepoCell(Guid? Id, string? Name, string? Game, bool IsDeleted);
 
-public sealed record QueueCell(string Reason, string? QueuedBy, DateTime QueuedAt);
+public sealed record QueueCell(string Reason, string? QueuedBy, DateTimeOffset QueuedAt);
 
 public sealed record FindingRow(
     long Id,
@@ -261,7 +261,7 @@ public sealed record FindingRow(
     string BlobName,
     string Title,
     long SizeBytes,
-    DateTime? LastModified,
+    DateTimeOffset? LastModified,
     string? Version,
     RepoCell Repo,
     string? Game,
@@ -284,11 +284,11 @@ public sealed record DeletedRow(
     string BlobName,
     string Title,
     long SizeBytes,
-    DateTime LastModified,
+    DateTimeOffset LastModified,
     RepoCell Repo,
     string? Game,
     IReadOnlyList<Fact> Label,
     IReadOnlyList<Fact> Address,
     string Reason,
     string? RequestedBy,
-    DateTime Deleted);
+    DateTimeOffset Deleted);

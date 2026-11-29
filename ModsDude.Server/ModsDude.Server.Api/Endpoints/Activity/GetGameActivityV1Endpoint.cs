@@ -51,7 +51,7 @@ public class GetGameActivityV1Endpoint : IEndpoint
         var rows = await dbContext.GetVisibleToAsync(
             httpContext.User.GetUserId(),
             repoId is Guid only ? new RepoId(only) : null,
-            time.GetUtcNow().UtcDateTime - Window,
+            time.GetUtcNow() - Window,
             cancellationToken);
 
         return TypedResults.Ok(rows.Select(x => new GameActivityDto(
@@ -64,9 +64,9 @@ public class GetGameActivityV1Endpoint : IEndpoint
             x.Activity.Kind,
             x.Activity.SavegameId?.Value,
             x.SavegameName?.Value,
-            x.Activity.ChangedAt,
-            x.Activity.TouchedAt,
-            x.Activity.PlayingSince,
-            x.Activity.PlayingUntil)));
+            x.Activity.ChangedAt.UtcDateTime,
+            x.Activity.TouchedAt.UtcDateTime,
+            x.Activity.PlayingSince?.UtcDateTime,
+            x.Activity.PlayingUntil?.UtcDateTime)));
     }
 }

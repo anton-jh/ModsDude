@@ -38,7 +38,7 @@ public static class GameActivityExtensions
         this ApplicationDbContext dbContext,
         UserId viewer,
         RepoId? onlyRepo,
-        DateTime since,
+        DateTimeOffset since,
         CancellationToken cancellationToken)
     {
         var query = dbContext.GameActivities

@@ -21,7 +21,7 @@ public class AttributesRevisionMigrationTests : IAsyncLifetime
     private const string _target = "20261128234223_ModVersionAttributesRevision";
 
     private static readonly Guid _repoId = Guid.Parse("6c0f5d2e-3b1a-4f7e-9d8c-2a1b0e9f8d7c");
-    private static readonly DateTime _created = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _created = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     private string _connectionString = null!;
     private ServiceProvider _services = null!;

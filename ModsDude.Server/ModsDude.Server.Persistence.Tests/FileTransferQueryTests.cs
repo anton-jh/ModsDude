@@ -8,7 +8,7 @@ namespace ModsDude.Server.Persistence.Tests;
 [Collection(nameof(DatabaseCollection))]
 public class FileTransferQueryTests(DatabaseFixture fixture)
 {
-    private static readonly DateTime _since = new(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _since = new(2026, 9, 1, 0, 0, 0, TimeSpan.Zero);
 
 
     [Fact]
@@ -67,8 +67,8 @@ public class FileTransferQueryTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
-        var user = new User(userId, new DisplayName(userId.Value), DateTime.UtcNow);
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
+        var user = new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow);
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };

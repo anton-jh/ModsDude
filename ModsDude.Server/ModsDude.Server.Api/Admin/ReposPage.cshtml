@@ -55,7 +55,7 @@
                     <div class="row-details">
                         <dl class="facts">
                             <div><dt>Created</dt><dd>@AdminFormat.Time(repo.Created)</dd></div>
-                            @if (repo.ArchivedAt is DateTime archivedAt)
+                            @if (repo.ArchivedAt is DateTimeOffset archivedAt)
                             {
                                 <div><dt>Archived</dt><dd>@AdminFormat.Time(archivedAt)</dd></div>
                             }

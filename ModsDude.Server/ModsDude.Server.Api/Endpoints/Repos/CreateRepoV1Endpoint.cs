@@ -58,7 +58,7 @@ public class CreateRepoV1Endpoint : IEndpoint
             return TypedResults.Ok(RepoDto.FromModel(original));
         }
 
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
 
         // Names are not unique: somebody else's repo may already be called this, and so may one of
         // the caller's own. The tag keeps them apart in a list.

@@ -26,7 +26,7 @@ public class BlobDeleter(
         var isReferenced = await dbContext.IsReferencedAsync(candidate.Container, candidate.BlobName, cancellationToken);
         var isRequeued = !await dbContext.BlobDeletionCandidates.AnyAsync(x => x.Id == candidate.Id && x.Requeued == candidate.Requeued, cancellationToken);
 
-        var decision = BlobDeletionRule.Decide(candidate, stored, isReferenced, isRequeued, time.GetUtcNow().UtcDateTime, minimumAge);
+        var decision = BlobDeletionRule.Decide(candidate, stored, isReferenced, isRequeued, time.GetUtcNow(), minimumAge);
 
         switch (decision.Verdict)
         {
@@ -71,7 +71,7 @@ public class BlobDeleter(
 
     private async Task<DeletedBlob> RecordAsync(BlobDeletionCandidate candidate, StoredBlob stored, string container)
     {
-        var record = new DeletedBlob(candidate, stored, time.GetUtcNow().UtcDateTime);
+        var record = new DeletedBlob(candidate, stored, time.GetUtcNow());
 
         try
         {

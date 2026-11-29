@@ -45,7 +45,7 @@ public record ProfileRevisionDto(
             revision.RepoId.Value,
             revision.ProfileId.Value,
             revision.Number.Value,
-            revision.Created,
+            revision.Created.UtcDateTime,
             createdBy,
             revision.Label,
             revision.Origin,

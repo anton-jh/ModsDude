@@ -89,11 +89,11 @@ public class ConstraintViolationTests(DatabaseFixture fixture)
         using (var dbContext = fixture.CreateDbContext())
         {
             var repo = (await dbContext.Repos.GetAsync(repoId, CancellationToken.None))!;
-            var other = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("Other"), DateTime.UtcNow);
+            var other = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("Other"), DateTimeOffset.UtcNow);
             other.AssignTag(TestTags.Next());
             dbContext.Users.Add(other);
             repo.AddMember(other, RepoMembershipLevel.Admin, isConfirmed: true);
-            other.Block(DateTime.UtcNow);
+            other.Block(DateTimeOffset.UtcNow);
 
             await dbContext.SaveChangesAsync(CancellationToken.None);
         }
@@ -143,9 +143,9 @@ public class ConstraintViolationTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
-        var user = new User(userId, new DisplayName("Admin"), DateTime.UtcNow);
+        var user = new User(userId, new DisplayName("Admin"), DateTimeOffset.UtcNow);
         user.AssignTag(TestTags.Next());
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
@@ -163,7 +163,7 @@ public class ConstraintViolationTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var profile = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var profile = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
         dbContext.Profiles.Add(profile);
         await dbContext.SaveChangesAsync(CancellationToken.None);
 

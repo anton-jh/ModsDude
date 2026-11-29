@@ -13,7 +13,7 @@ namespace ModsDude.Server.Domain.Tests;
 /// </summary>
 public class EntityVersionTests
 {
-    private static readonly DateTime _now = new(2026, 10, 7);
+    private static readonly DateTimeOffset _now = new(2026, 10, 7, 0, 0, 0, TimeSpan.Zero);
     private readonly User _creator = new(new UserId("creator"), new DisplayName("Creator"), _now);
 
 

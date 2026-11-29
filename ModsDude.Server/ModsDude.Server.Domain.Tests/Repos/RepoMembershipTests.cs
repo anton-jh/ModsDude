@@ -8,7 +8,7 @@ namespace ModsDude.Server.Domain.Tests.Repos;
 
 public class RepoMembershipTests
 {
-    private static readonly DateTime _now = new(2026, 1, 1);
+    private static readonly DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     private readonly User _creator = new(new UserId("creator"), new DisplayName("Creator"), _now);
     private readonly User _other = new(new UserId("other"), new DisplayName("Other"), _now);

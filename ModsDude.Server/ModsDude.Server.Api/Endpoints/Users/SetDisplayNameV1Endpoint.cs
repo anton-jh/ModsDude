@@ -43,7 +43,7 @@ public class SetDisplayNameV1Endpoint : IEndpoint
         var user = await dbContext.Users.GetAsync(claimsPrincipal.GetUserId(), cancellationToken)
             ?? throw new NotAuthenticatedException();
 
-        user.Rename(displayName, time.GetUtcNow().UtcDateTime);
+        user.Rename(displayName, time.GetUtcNow());
 
         if (!await dbContext.SaveWithFreeTagAsync(user, logger, cancellationToken))
         {

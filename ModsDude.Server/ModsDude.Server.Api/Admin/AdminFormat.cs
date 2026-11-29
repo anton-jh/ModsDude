@@ -12,9 +12,9 @@ public static class AdminFormat
     private static readonly string[] _byteUnits = ["B", "KiB", "MiB", "GiB", "TiB"];
 
 
-    public static string Time(DateTime time)
+    public static string Time(DateTimeOffset time)
     {
-        return time.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
+        return time.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
     }
 
     public static string Age(TimeSpan age)

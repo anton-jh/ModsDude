@@ -134,7 +134,7 @@ public class StorageGateTests
     [Fact]
     public void A_binding_with_no_account_recorded_records_this_one()
     {
-        var binding = StorageBinding.Create(_ours, DateTime.UnixEpoch, null!);
+        var binding = StorageBinding.Create(_ours, DateTimeOffset.UnixEpoch, null!);
 
         var decision = Decide(binding, All(new ContainerMarker(_ours, null), isEmpty: false));
 
@@ -196,7 +196,7 @@ public class StorageGateTests
 
     private static StorageBinding Binding()
     {
-        return StorageBinding.Create(_ours, DateTime.UnixEpoch, _account);
+        return StorageBinding.Create(_ours, DateTimeOffset.UnixEpoch, _account);
     }
 
     private static IReadOnlyList<ContainerState> All(ContainerMarker? marker, bool isEmpty)

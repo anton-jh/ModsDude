@@ -33,7 +33,7 @@ public class BlobDeletionCandidate
         UserId? userId = null,
         string? requestedBy = null,
         string? expectedVersion = null,
-        DateTime queuedAt = default)
+        DateTimeOffset queuedAt = default)
     {
         Container = container;
         BlobName = blobName;
@@ -64,7 +64,7 @@ public class BlobDeletionCandidate
     public string? ExpectedVersion { get; private set; }
 
     /// <summary>When the database last queued the blob, by its own clock.</summary>
-    public DateTime QueuedAt { get; private set; }
+    public DateTimeOffset QueuedAt { get; private set; }
 
     public int Requeued { get; private set; }
 }

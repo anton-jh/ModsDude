@@ -92,7 +92,7 @@ public class SetModVersionImagesV1Endpoint : IEndpoint
             return TypedResults.BadRequest(Problems.ImageDoesNotExist(absent));
         }
 
-        modVersion.SetImages(images, time.GetUtcNow().UtcDateTime);
+        modVersion.SetImages(images, time.GetUtcNow());
         await unitOfWork.CommitAsync(cancellationToken);
 
         return TypedResults.Ok(ModDto.FromModel(modVersion));

@@ -77,7 +77,7 @@ public class RevokeInviteV1Endpoint : IEndpoint
             return TypedResults.Ok();
         }
 
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
 
         // Asked of the invite rather than of the caller: a code that ran out between the list being
         // drawn and the button being pressed should not be recorded as one somebody retired.

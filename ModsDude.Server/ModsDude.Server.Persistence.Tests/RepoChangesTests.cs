@@ -32,7 +32,7 @@ public class RepoChangesTests(DatabaseFixture fixture)
         var archived = await GivenARepo(caller);
         await GivenARepo(stranger);
 
-        await Change(archived.RepoId, repo => repo.Archive(DateTime.UtcNow));
+        await Change(archived.RepoId, repo => repo.Archive(DateTimeOffset.UtcNow));
 
         var listed = await Read(caller);
 
@@ -65,7 +65,7 @@ public class RepoChangesTests(DatabaseFixture fixture)
             await dbContext.SaveChangesAsync(CancellationToken.None);
         }
 
-        var other = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var other = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
 
         using (var dbContext = fixture.CreateDbContext())
         {
@@ -90,12 +90,12 @@ public class RepoChangesTests(DatabaseFixture fixture)
 
         using (var dbContext = fixture.CreateDbContext())
         {
-            var savegame = new Savegame(repoId, new SavegameName($"save-{Guid.NewGuid()}"), profileId, DateTime.UtcNow);
+            var savegame = new Savegame(repoId, new SavegameName($"save-{Guid.NewGuid()}"), profileId, DateTimeOffset.UtcNow);
 
             dbContext.Savegames.Add(savegame);
             dbContext.SavegameSnapshots.Add(savegame.CreateSnapshot(
-                new RevisionNumber(1), new string('1', Sha256Hex.Length), sizeBytes: 1024, caller, DateTime.UtcNow));
-            dbContext.SavegameCheckouts.Add(new SavegameCheckout(repoId, savegame.Id, caller, DateTime.UtcNow));
+                new RevisionNumber(1), new string('1', Sha256Hex.Length), sizeBytes: 1024, caller, DateTimeOffset.UtcNow));
+            dbContext.SavegameCheckouts.Add(new SavegameCheckout(repoId, savegame.Id, caller, DateTimeOffset.UtcNow));
 
             await dbContext.SaveChangesAsync(CancellationToken.None);
         }
@@ -137,7 +137,7 @@ public class RepoChangesTests(DatabaseFixture fixture)
         using (var dbContext = fixture.CreateDbContext())
         {
             dbContext.GameActivities.Add(new GameActivity(
-                caller, _game, repoId, profileId, null, GameActivityKind.Activated, null, DateTime.UtcNow));
+                caller, _game, repoId, profileId, null, GameActivityKind.Activated, null, DateTimeOffset.UtcNow));
 
             await dbContext.SaveChangesAsync(CancellationToken.None);
         }
@@ -167,7 +167,7 @@ public class RepoChangesTests(DatabaseFixture fixture)
     {
         var caller = await GivenAUser();
         var (repoId, profileId) = await GivenARepo(caller);
-        var other = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var other = new Profile(repoId, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
 
         using (var dbContext = fixture.CreateDbContext())
         {
@@ -205,7 +205,7 @@ public class RepoChangesTests(DatabaseFixture fixture)
         using (var dbContext = fixture.CreateDbContext())
         {
             dbContext.GameActivities.Add(new GameActivity(
-                caller, _game, repoId, profileId, null, GameActivityKind.Activated, null, DateTime.UtcNow));
+                caller, _game, repoId, profileId, null, GameActivityKind.Activated, null, DateTimeOffset.UtcNow));
 
             await dbContext.SaveChangesAsync(CancellationToken.None);
         }
@@ -304,7 +304,7 @@ public class RepoChangesTests(DatabaseFixture fixture)
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
 
-        dbContext.Users.Add(new User(userId, new DisplayName(userId.Value), DateTime.UtcNow));
+        dbContext.Users.Add(new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow));
         await dbContext.SaveChangesAsync(CancellationToken.None);
 
         return userId;
@@ -316,13 +316,13 @@ public class RepoChangesTests(DatabaseFixture fixture)
 
         var adminUser = (await dbContext.Users.GetAsync(admin, CancellationToken.None))!;
 
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, adminUser)
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, adminUser)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
 
-        var profile = new Profile(repo.Id, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
-        var revision = profile.CreateRevision([], [], admin, DateTime.UtcNow, origin: ProfileRevisionOrigin.Created);
+        var profile = new Profile(repo.Id, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var revision = profile.CreateRevision([], [], admin, DateTimeOffset.UtcNow, origin: ProfileRevisionOrigin.Created);
 
         dbContext.Repos.Add(repo);
         dbContext.Profiles.Add(profile);

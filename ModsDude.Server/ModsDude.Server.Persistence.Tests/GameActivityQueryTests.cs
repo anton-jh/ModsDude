@@ -16,8 +16,8 @@ namespace ModsDude.Server.Persistence.Tests;
 public class GameActivityQueryTests(DatabaseFixture fixture)
 {
     private static readonly GameKey _game = new("_farming_simulator#fs25");
-    private static readonly DateTime _now = new(2026, 9, 25, 18, 0, 0, DateTimeKind.Utc);
-    private static readonly DateTime _weekAgo = _now.AddDays(-7);
+    private static readonly DateTimeOffset _now = new(2026, 9, 25, 18, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset _weekAgo = _now.AddDays(-7);
 
 
     [Fact]
@@ -161,7 +161,7 @@ public class GameActivityQueryTests(DatabaseFixture fixture)
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
 
-        dbContext.Users.Add(new User(userId, new DisplayName(userId.Value), DateTime.UtcNow));
+        dbContext.Users.Add(new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow));
         await dbContext.SaveChangesAsync(CancellationToken.None);
 
         return userId;
@@ -174,15 +174,15 @@ public class GameActivityQueryTests(DatabaseFixture fixture)
         var adminUser = (await dbContext.Users.GetAsync(admin, CancellationToken.None))!;
         var memberUser = (await dbContext.Users.GetAsync(member, CancellationToken.None))!;
 
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, adminUser)
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, adminUser)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
 
         repo.AddMember(memberUser, RepoMembershipLevel.Member, isConfirmed: true);
 
-        var profile = new Profile(repo.Id, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
-        var revision = profile.CreateRevision([], [], admin, DateTime.UtcNow, origin: ProfileRevisionOrigin.Created);
+        var profile = new Profile(repo.Id, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var revision = profile.CreateRevision([], [], admin, DateTimeOffset.UtcNow, origin: ProfileRevisionOrigin.Created);
 
         dbContext.Repos.Add(repo);
         dbContext.Profiles.Add(profile);
@@ -193,7 +193,7 @@ public class GameActivityQueryTests(DatabaseFixture fixture)
         return (repo.Id, profile.Id);
     }
 
-    private async Task GivenActivity(UserId userId, RepoId repoId, ProfileId profileId, DateTime at, GameKey? game = null)
+    private async Task GivenActivity(UserId userId, RepoId repoId, ProfileId profileId, DateTimeOffset at, GameKey? game = null)
     {
         using var dbContext = fixture.CreateDbContext();
 

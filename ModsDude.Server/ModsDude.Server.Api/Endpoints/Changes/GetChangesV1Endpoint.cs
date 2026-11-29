@@ -36,7 +36,7 @@ public class GetChangesV1Endpoint : IEndpoint
 
         return TypedResults.Ok(new GetChangesResponse(user, [.. repos.Select(x => new RepoChangesDto(
             x.RepoId.Value, x.Repo, x.Profiles, x.Savegames, x.Mods, x.Members, x.Activity))],
-            updateAnnouncement.AnnouncedAt));
+            updateAnnouncement.AnnouncedAt?.UtcDateTime));
     }
 
 

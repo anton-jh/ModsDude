@@ -50,7 +50,7 @@ public class GetSavegameCheckoutsV1Endpoint : IEndpoint
     {
         CheckoutCursor? after = null;
         if (cursor is not null
-            && (PageCursor.TryDecode(cursor, out after) is false || after.TakenAt.Kind != DateTimeKind.Utc))
+            && (PageCursor.TryDecode(cursor, out after) is false || after.TakenAt.Offset != TimeSpan.Zero))
         {
             return TypedResults.BadRequest(Problems.InvalidCursor(cursor));
         }
@@ -82,5 +82,5 @@ public class GetSavegameCheckoutsV1Endpoint : IEndpoint
 
 
     /// <summary>The oldest claim read, with its id to break a tie on the moment it was taken.</summary>
-    private sealed record CheckoutCursor(DateTime TakenAt, Guid Id);
+    private sealed record CheckoutCursor(DateTimeOffset TakenAt, Guid Id);
 }

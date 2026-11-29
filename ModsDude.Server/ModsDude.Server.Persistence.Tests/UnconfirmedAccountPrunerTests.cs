@@ -16,8 +16,8 @@ namespace ModsDude.Server.Persistence.Tests;
 [Collection(nameof(DatabaseCollection))]
 public class UnconfirmedAccountPrunerTests(DatabaseFixture fixture) : IAsyncLifetime
 {
-    private static readonly DateTime _now = new(2026, 9, 1, 12, 0, 0, DateTimeKind.Utc);
-    private static readonly DateTime _due = _now - UnconfirmedAccountPruner.ConfirmationPeriod - TimeSpan.FromHours(1);
+    private static readonly DateTimeOffset _now = new(2026, 9, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset _due = _now - UnconfirmedAccountPruner.ConfirmationPeriod - TimeSpan.FromHours(1);
 
     private readonly ConfirmBeforeSaving _confirmBeforeSaving = new();
     private ServiceProvider _services = null!;
@@ -168,7 +168,7 @@ public class UnconfirmedAccountPrunerTests(DatabaseFixture fixture) : IAsyncLife
         Assert.Equal(1, (await dbContext.RepoInvites.SingleAsync(x => x.Id == setup.InviteId)).Uses);
     }
 
-    private async Task<SignUp> GivenASignUp(DateTime created, bool confirmed, bool withTrustCode = false, DateTime? inviteExpiresAt = null)
+    private async Task<SignUp> GivenASignUp(DateTimeOffset created, bool confirmed, bool withTrustCode = false, DateTimeOffset? inviteExpiresAt = null)
     {
         using var dbContext = fixture.CreateDbContext();
 

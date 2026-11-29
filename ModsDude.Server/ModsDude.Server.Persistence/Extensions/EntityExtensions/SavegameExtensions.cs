@@ -244,7 +244,7 @@ public static class SavegameExtensions
     public static async Task<KeysetPage<SavegameCheckout>> GetHistoryAsync(
         this DbSet<SavegameCheckout> dbSet,
         RepoId repoId, SavegameId savegameId,
-        (DateTime TakenAt, SavegameCheckoutId Id)? before, int limit,
+        (DateTimeOffset TakenAt, SavegameCheckoutId Id)? before, int limit,
         CancellationToken cancellationToken)
     {
         var source = before is { } bound
@@ -508,9 +508,9 @@ public record SavegameRow(
     SavegameId Id,
     SavegameName Name,
     ProfileId? ProfileId,
-    DateTime Created,
+    DateTimeOffset Created,
     SavegameSnapshotNumber HeadSnapshot,
-    DateTime? ArchivedAt,
+    DateTimeOffset? ArchivedAt,
     int Version);
 
 
@@ -526,7 +526,7 @@ public record SavegameSnapshotRow(
     RevisionNumber? ProfileRevision,
     string ContentHash,
     long SizeBytes,
-    DateTime Created,
+    DateTimeOffset Created,
     UserId CreatedBy,
     string? Label,
     SavegameSnapshotOrigin Origin,
@@ -559,7 +559,7 @@ public record CheckoutRevisionHold(
     ProfileId ProfileId,
     SavegameId SavegameId,
     UserId HeldBy,
-    DateTime TakenAt,
+    DateTimeOffset TakenAt,
     RevisionNumber HoldsFromRevision)
 {
     public bool Holds(RevisionNumber revision) => revision.Value >= HoldsFromRevision.Value;

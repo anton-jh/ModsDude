@@ -42,7 +42,7 @@ public class Savegame : IArchivable
         RepoId repoId,
         SavegameName name,
         ProfileId? profileId,
-        DateTime created)
+        DateTimeOffset created)
     {
         RepoId = repoId;
         Name = name;
@@ -68,7 +68,7 @@ public class Savegame : IArchivable
     /// </summary>
     public ProfileId? ProfileId { get; private set; }
 
-    public DateTime Created { get; private set; }
+    public DateTimeOffset Created { get; private set; }
 
     /// <summary>
     /// The snapshot a read means when it does not say, and the only one a check-in may produce a
@@ -78,7 +78,7 @@ public class Savegame : IArchivable
     public SavegameSnapshotNumber HeadSnapshot { get; private set; } = SavegameSnapshotNumber.None;
 
     /// <inheritdoc cref="IArchivable.ArchivedAt"/>
-    public DateTime? ArchivedAt { get; private set; }
+    public DateTimeOffset? ArchivedAt { get; private set; }
 
     public bool IsArchived => ArchivedAt is not null;
 
@@ -99,7 +99,7 @@ public class Savegame : IArchivable
         Version++;
     }
 
-    public void Archive(DateTime now)
+    public void Archive(DateTimeOffset now)
     {
         if (ArchivedAt is not null)
         {
@@ -166,7 +166,7 @@ public class Savegame : IArchivable
         string contentHash,
         long sizeBytes,
         UserId createdBy,
-        DateTime now,
+        DateTimeOffset now,
         string? label = null,
         SavegameSnapshotOrigin origin = SavegameSnapshotOrigin.CheckedIn,
         SavegameSnapshotNumber? baseSnapshot = null,

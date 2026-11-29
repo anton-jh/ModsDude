@@ -22,7 +22,7 @@ public class ProfileRevisionRequest
         ProfileId profileId,
         UserId userId,
         ProfileRevisionRequestId requestId,
-        DateTime at,
+        DateTimeOffset at,
         RevisionNumber answeredWith)
     {
         RepoId = repoId;
@@ -37,7 +37,7 @@ public class ProfileRevisionRequest
     public UserId UserId { get; private set; }
 
     public ProfileRevisionRequestId RequestId { get; private set; }
-    public DateTime At { get; private set; }
+    public DateTimeOffset At { get; private set; }
 
     /// <summary>The revision the request was answered with: the one it minted, or the head where nothing changed.</summary>
     public RevisionNumber AnsweredWith { get; private set; }
@@ -46,7 +46,7 @@ public class ProfileRevisionRequest
     public bool Answers(ProfileRevisionRequestId requestId) => RequestId == requestId;
 
     /// <summary>Records a newer request by the same person, which is the only one they can still repeat.</summary>
-    public void Replace(ProfileRevisionRequestId requestId, DateTime at, RevisionNumber answeredWith)
+    public void Replace(ProfileRevisionRequestId requestId, DateTimeOffset at, RevisionNumber answeredWith)
     {
         RequestId = requestId;
         At = at;

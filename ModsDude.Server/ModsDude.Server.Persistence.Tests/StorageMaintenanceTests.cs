@@ -23,7 +23,7 @@ public class StorageMaintenanceTests(StorageDatabaseFixture fixture) : IClassFix
     private readonly FakeBlobContainers _blobs = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 11, 1, 4, 0, 0, TimeSpan.Zero));
 
-    private DateTime Now => _time.GetUtcNow().UtcDateTime;
+    private DateTimeOffset Now => _time.GetUtcNow();
 
 
     public Task InitializeAsync() => fixture.ResetAsync();

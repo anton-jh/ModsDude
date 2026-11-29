@@ -231,8 +231,8 @@ public static class AccountsSetup
     {
         public TokenCertificateStatus Status() => new(
         [
-            new("Signing", Signing.NotAfter.ToUniversalTime()),
-            new("Encryption", Encryption.NotAfter.ToUniversalTime())
+            new("Signing", new DateTimeOffset(Signing.NotAfter).ToUniversalTime()),
+            new("Encryption", new DateTimeOffset(Encryption.NotAfter).ToUniversalTime())
         ]);
     }
 }

@@ -12,8 +12,8 @@ public class ProfileRevisionTests
     private static readonly ModId _modId = new("FS25_TestMod");
     private static readonly ModId _otherModId = new("FS25_OtherMod");
     private static readonly UserId _author = new("author");
-    private static readonly DateTime _now = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-    private static readonly DateTime _earlier = _now.AddDays(-30);
+    private static readonly DateTimeOffset _now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset _earlier = _now.AddDays(-30);
 
 
     [Fact]

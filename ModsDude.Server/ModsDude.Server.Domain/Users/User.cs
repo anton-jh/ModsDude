@@ -8,7 +8,7 @@ public class User : ITagged
 
 
     /// <summary>Only <see cref="UserSignUp"/> creates users.</summary>
-    internal User(UserId id, DisplayName displayName, DateTime created)
+    internal User(UserId id, DisplayName displayName, DateTimeOffset created)
     {
         Id = id;
         DisplayName = displayName;
@@ -26,9 +26,9 @@ public class User : ITagged
     public NameKey NameKey { get; private set; }
     public FourDigitTag Tag { get; private set; }
     public string TagSeed => Id.Value;
-    public DateTime Created { get; init; }
-    public DateTime LastSeen { get; set; }
-    public DateTime ProfileLastUpdated { get; private set; }
+    public DateTimeOffset Created { get; init; }
+    public DateTimeOffset LastSeen { get; set; }
+    public DateTimeOffset ProfileLastUpdated { get; private set; }
     public bool IsTrusted { get; private set; } = false;
 
     /// <summary>
@@ -38,7 +38,7 @@ public class User : ITagged
     public int TrustEpoch { get; private set; }
 
     /// <summary>When the user was blocked from the API, or null while they are not.</summary>
-    public DateTime? BlockedAt { get; private set; }
+    public DateTimeOffset? BlockedAt { get; private set; }
 
     public bool IsBlocked => BlockedAt is not null;
 
@@ -57,7 +57,7 @@ public class User : ITagged
 
 
     /// <summary>Keeps the tag; the caller then checks it is free under the new name.</summary>
-    public void Rename(DisplayName displayName, DateTime now)
+    public void Rename(DisplayName displayName, DateTimeOffset now)
     {
         DisplayName = displayName;
         NameKey = NameKey.For(displayName.Value);
@@ -71,7 +71,7 @@ public class User : ITagged
     }
 
     /// <param name="avatarHash">An image address the caller has checked is stored, or null to remove the picture.</param>
-    public void SetAvatar(string? avatarHash, DateTime now)
+    public void SetAvatar(string? avatarHash, DateTimeOffset now)
     {
         AvatarHash = avatarHash;
         ProfileLastUpdated = now;
@@ -92,7 +92,7 @@ public class User : ITagged
     }
 
     /// <summary>Keeps the time of the first block when repeated.</summary>
-    public void Block(DateTime now)
+    public void Block(DateTimeOffset now)
     {
         BlockedAt ??= now;
     }

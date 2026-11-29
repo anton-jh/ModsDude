@@ -4,7 +4,7 @@ namespace ModsDude.Server.Api.Deploy;
 public interface IUpdateAnnouncement
 {
     /// <summary>When the update on its way was announced, in UTC. Null where none is.</summary>
-    DateTime? AnnouncedAt { get; }
+    DateTimeOffset? AnnouncedAt { get; }
 
     /// <summary>Idempotent: an announcement already standing keeps its time.</summary>
     void Announce();
@@ -27,10 +27,10 @@ public sealed class UpdateAnnouncement(TimeProvider time) : IUpdateAnnouncement
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(20);
 
     private readonly Lock _lock = new();
-    private DateTime? _announcedAt;
+    private DateTimeOffset? _announcedAt;
 
 
-    public DateTime? AnnouncedAt
+    public DateTimeOffset? AnnouncedAt
     {
         get
         {
@@ -45,7 +45,7 @@ public sealed class UpdateAnnouncement(TimeProvider time) : IUpdateAnnouncement
     {
         lock (_lock)
         {
-            _announcedAt = Standing() ?? time.GetUtcNow().UtcDateTime;
+            _announcedAt = Standing() ?? time.GetUtcNow();
         }
     }
 
@@ -58,6 +58,6 @@ public sealed class UpdateAnnouncement(TimeProvider time) : IUpdateAnnouncement
     }
 
 
-    private DateTime? Standing()
-        => _announcedAt is DateTime at && time.GetUtcNow().UtcDateTime - at < Lifetime ? at : null;
+    private DateTimeOffset? Standing()
+        => _announcedAt is DateTimeOffset at && time.GetUtcNow() - at < Lifetime ? at : null;
 }

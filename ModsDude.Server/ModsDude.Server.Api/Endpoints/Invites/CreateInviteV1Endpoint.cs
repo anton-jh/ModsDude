@@ -50,7 +50,7 @@ public class CreateInviteV1Endpoint : IEndpoint
             return authResult;
         }
 
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
         var repo = new RepoId(repoId);
         var requestId = new RepoInviteRequestId(request.RequestId);
 

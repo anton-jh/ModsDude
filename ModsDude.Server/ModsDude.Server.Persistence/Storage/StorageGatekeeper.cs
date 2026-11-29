@@ -65,7 +65,7 @@ public class StorageGatekeeper(
                 return ["Another run bound storage while this one inspected it."];
             }
 
-            binding = StorageBinding.Create(Guid.NewGuid(), time.GetUtcNow().UtcDateTime, inspection.StorageAccount);
+            binding = StorageBinding.Create(Guid.NewGuid(), time.GetUtcNow(), inspection.StorageAccount);
             dbContext.StorageBindings.Add(binding);
         }
         else if (binding is null || binding.BindingId != inspection.Binding?.BindingId)
@@ -159,7 +159,7 @@ public class StorageGatekeeper(
 
         if (binding is null)
         {
-            binding = StorageBinding.Create(Guid.NewGuid(), time.GetUtcNow().UtcDateTime, blobs.StorageAccount);
+            binding = StorageBinding.Create(Guid.NewGuid(), time.GetUtcNow(), blobs.StorageAccount);
             dbContext.StorageBindings.Add(binding);
         }
 

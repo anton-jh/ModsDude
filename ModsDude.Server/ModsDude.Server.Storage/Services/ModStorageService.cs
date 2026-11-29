@@ -36,7 +36,7 @@ internal class ModStorageService(
             keyCache,
             Container().GetBlobClient(BlobNames.Upload(repoId, userId, uploadId)),
             BlobSasPermissions.Create | BlobSasPermissions.Write,
-            new DateTimeOffset(time.GetUtcNow().UtcDateTime),
+            time.GetUtcNow(),
             cancellationToken);
     }
 
@@ -46,7 +46,7 @@ internal class ModStorageService(
             keyCache,
             Container().GetBlobClient(BlobNames.Mod(repoId, modId, versionId)),
             BlobSasPermissions.Read,
-            new DateTimeOffset(time.GetUtcNow().UtcDateTime),
+            time.GetUtcNow(),
             cancellationToken);
     }
 

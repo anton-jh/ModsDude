@@ -55,7 +55,7 @@ public class SetAvatarV1Endpoint : IEndpoint
         var user = await dbContext.Users.GetAsync(claimsPrincipal.GetUserId(), cancellationToken)
             ?? throw new NotAuthenticatedException();
 
-        user.SetAvatar(request.Hash, time.GetUtcNow().UtcDateTime);
+        user.SetAvatar(request.Hash, time.GetUtcNow());
 
         await unitOfWork.CommitAsync(cancellationToken);
 

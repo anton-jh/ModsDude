@@ -24,7 +24,7 @@ public class UnconfirmedAccountPruner(
 
     public async Task<UnconfirmedAccountPruneResult> PruneAsync(CancellationToken cancellationToken)
     {
-        var cutoff = time.GetUtcNow().UtcDateTime - ConfirmationPeriod;
+        var cutoff = time.GetUtcNow() - ConfirmationPeriod;
 
         var unconfirmed = await dbContext.UserAccounts
             .AsNoTracking()

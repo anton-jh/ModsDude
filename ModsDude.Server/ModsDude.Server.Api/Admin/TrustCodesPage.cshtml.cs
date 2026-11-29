@@ -30,7 +30,7 @@ public class TrustCodesPageModel(
 
     public async Task OnGetAsync(Guid? issued, CancellationToken cancellationToken)
     {
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
         var trustCodes = await dbContext.TrustCodes.GetLatestAsync(_listedCodes, cancellationToken);
 
         var redeemers = trustCodes
@@ -62,7 +62,7 @@ public class TrustCodesPageModel(
             return ShowError("Pick when the trust code expires.");
         }
 
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
         var trustCode = await dbContext.IssueAsync(
             code => new TrustCode(code, request, now, now.AddHours(expiresInHours)),
             ct => dbContext.TrustCodes.GetByRequestIdAsync(request, ct),
@@ -98,7 +98,7 @@ public class TrustCodesPageModel(
             return ShowError("That trust code has been revoked.");
         }
 
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
         var expiresAt = now.AddHours(expiresInHours);
         trustCode.ChangeExpiry(expiresAt, now);
 
@@ -137,7 +137,7 @@ public class TrustCodesPageModel(
             return ShowError("That trust code has already been redeemed.");
         }
 
-        trustCode.Revoke(time.GetUtcNow().UtcDateTime);
+        trustCode.Revoke(time.GetUtcNow());
 
         try
         {
@@ -175,14 +175,14 @@ public class TrustCodesPageModel(
         Guid Id,
         string Code,
         TrustCodeStatus Status,
-        DateTime Created,
-        DateTime ExpiresAt,
+        DateTimeOffset Created,
+        DateTimeOffset ExpiresAt,
         string? RedeemedBy,
-        DateTime? RedeemedAt)
+        DateTimeOffset? RedeemedAt)
     {
         public bool CanChangeExpiry => Status is TrustCodeStatus.Active or TrustCodeStatus.Expired;
 
-        public static TrustCodeRow Of(TrustCode trustCode, DateTime now, IReadOnlyDictionary<UserId, UserNameplate> nameplates)
+        public static TrustCodeRow Of(TrustCode trustCode, DateTimeOffset now, IReadOnlyDictionary<UserId, UserNameplate> nameplates)
         {
             return new(
                 trustCode.Id.Value,

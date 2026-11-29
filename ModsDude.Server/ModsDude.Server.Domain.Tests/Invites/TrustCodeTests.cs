@@ -6,8 +6,8 @@ namespace ModsDude.Server.Domain.Tests.Invites;
 
 public class TrustCodeTests
 {
-    private static readonly DateTime _created = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
-    private static readonly DateTime _expiresAt = _created.AddDays(2);
+    private static readonly DateTimeOffset _created = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset _expiresAt = _created.AddDays(2);
 
 
     [Fact]

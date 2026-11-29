@@ -8,7 +8,7 @@ namespace ModsDude.Server.Domain.Tests.Users;
 
 public class UserSignUpTests
 {
-    private static readonly DateTime _now = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
     private static readonly UserId _newUser = new("new-user");
 
     private readonly User _creator = new(new UserId("creator"), new DisplayName("Creator"), _now);

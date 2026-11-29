@@ -130,8 +130,8 @@ public record SavegameCheckoutDto(
             checkout.RepoId.Value,
             checkout.SavegameId.Value,
             user,
-            checkout.TakenAt,
-            checkout.EndedAt,
+            checkout.TakenAt.UtcDateTime,
+            checkout.EndedAt?.UtcDateTime,
             checkout.EndedReason,
             checkout.Status);
     }

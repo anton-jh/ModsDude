@@ -24,7 +24,7 @@ public record RepoDetailsDto(
             repo.AdapterData.Id.Value,
             repo.AdapterData.Configuration.Value,
             members.Select(x => RepoMemberDto.FromModel(x.User, x.Membership)).ToList(),
-            repo.ArchivedAt,
+            repo.ArchivedAt?.UtcDateTime,
             repo.Version);
     }
 }

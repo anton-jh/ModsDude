@@ -13,7 +13,7 @@ public static class UserSignUp
     public static User Create(
         UserId id,
         DisplayName displayName,
-        DateTime now,
+        DateTimeOffset now,
         TrustCode? trustCode,
         IReadOnlyList<RepoInviteRedemption> invites)
     {

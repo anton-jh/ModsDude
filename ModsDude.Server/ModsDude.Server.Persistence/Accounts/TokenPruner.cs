@@ -21,7 +21,7 @@ public class TokenPruner(
 
     public async Task<TokenPruneResult> PruneAsync(CancellationToken cancellationToken)
     {
-        var threshold = new DateTimeOffset(DateTime.SpecifyKind(time.GetUtcNow().UtcDateTime, DateTimeKind.Utc)) - MinimumAge;
+        var threshold = time.GetUtcNow() - MinimumAge;
 
         var prunedTokens = await tokens.PruneAsync(threshold, cancellationToken);
         var prunedAuthorizations = await authorizations.PruneAsync(threshold, cancellationToken);

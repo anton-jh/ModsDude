@@ -73,7 +73,7 @@ public class RegisterModV1Endpoint : IEndpoint
         var userId = claimsPrincipal.GetUserId();
         var context = await BlobLabelContext.ReadAsync(dbContext, new RepoId(repoId), userId, cancellationToken);
         var label = new ModBlobLabel(
-            context.RepoId, context.RepoName, context.Game, context.AddedBy, context.AddedByName, time.GetUtcNow().UtcDateTime,
+            context.RepoId, context.RepoName, context.Game, context.AddedBy, context.AddedByName, time.GetUtcNow(),
             modId, versionId, request.DisplayName, request.FileName);
 
         // Held until the registration commits; see IStorageMaintenance.DeleteReleasedModFileAsync. It also
@@ -117,7 +117,7 @@ public class RegisterModV1Endpoint : IEndpoint
             return TypedResults.BadRequest(Problems.VersionPlacementConflict(new RepoId(repoId), modId));
         }
 
-        var timestamp = time.GetUtcNow().UtcDateTime;
+        var timestamp = time.GetUtcNow();
 
         var modVersion = new ModVersion()
         {

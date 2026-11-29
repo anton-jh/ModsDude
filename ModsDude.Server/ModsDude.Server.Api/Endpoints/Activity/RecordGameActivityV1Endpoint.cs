@@ -75,7 +75,7 @@ public class RecordGameActivityV1Endpoint : IEndpoint
         var game = new GameKey(request.Game);
         var pinned = request.PinnedRevision is int revision ? new RevisionNumber(revision) : (RevisionNumber?)null;
         var savegameId = request.SavegameId is Guid id ? new SavegameId(id) : (SavegameId?)null;
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
 
         if (await dbContext.GameActivities.GetAsync(userId, game, cancellationToken) is GameActivity existing)
         {

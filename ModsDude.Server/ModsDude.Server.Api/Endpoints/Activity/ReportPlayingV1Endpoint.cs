@@ -54,7 +54,7 @@ public class ReportPlayingV1Endpoint : IEndpoint
 
         if (request.IsPlaying)
         {
-            activity.SeenPlaying(time.GetUtcNow().UtcDateTime);
+            activity.SeenPlaying(time.GetUtcNow());
         }
         else
         {

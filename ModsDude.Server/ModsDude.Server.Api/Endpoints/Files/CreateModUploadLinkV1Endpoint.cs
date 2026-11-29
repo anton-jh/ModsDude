@@ -124,7 +124,7 @@ public class CreateModUploadLinkV1Endpoint : IEndpoint
 
         var link = await modStorageService.GetUploadLink(repoId, userId, uploadId, cancellationToken);
 
-        dbContext.FileTransfers.Add(new FileTransfer(repoId, userId, TransferredFile.Mod, TransferDirection.Upload, request.SizeBytes, time.GetUtcNow().UtcDateTime));
+        dbContext.FileTransfers.Add(new FileTransfer(repoId, userId, TransferredFile.Mod, TransferDirection.Upload, request.SizeBytes, time.GetUtcNow()));
         await unitOfWork.CommitAsync(cancellationToken);
 
         return TypedResults.Ok(new CreateModUploadLinkResponse(link, uploadId.Value, modStorageService.ContentHashMetadataKey));

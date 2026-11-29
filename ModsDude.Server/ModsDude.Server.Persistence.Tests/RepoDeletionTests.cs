@@ -110,19 +110,19 @@ public class RepoDeletionTests(DatabaseFixture fixture)
         using var dbContext = fixture.CreateDbContext();
 
         var userId = new UserId($"user-{Guid.NewGuid()}");
-        var user = new User(userId, new DisplayName(userId.Value), DateTime.UtcNow);
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, user)
+        var user = new User(userId, new DisplayName(userId.Value), DateTimeOffset.UtcNow);
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, user)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };
         var versions = new[] { CreateVersion(repo.Id, "1.0.0", 0), CreateVersion(repo.Id, "2.0.0", 1) };
 
-        var profile = new Profile(repo.Id, new ProfileName($"profile-{Guid.NewGuid()}"), DateTime.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
+        var profile = new Profile(repo.Id, new ProfileName($"profile-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, new ProfileCreateRequestId(Guid.NewGuid()));
         var revision = profile.CreateRevision(
             [new ProfileModPin { ModId = versions[0].ModId, VersionId = versions[0].Id, Locked = false }],
             [],
             _author,
-            DateTime.UtcNow);
+            DateTimeOffset.UtcNow);
 
         dbContext.Users.Add(user);
         dbContext.Repos.Add(repo);
@@ -150,7 +150,7 @@ public class RepoDeletionTests(DatabaseFixture fixture)
             [new ProfileModPin { ModId = _modId, VersionId = new ModVersionId(versionId), Locked = false }],
             previous,
             _author,
-            DateTime.UtcNow);
+            DateTimeOffset.UtcNow);
 
         dbContext.ProfileRevisions.Add(revision);
 
@@ -161,7 +161,7 @@ public class RepoDeletionTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var savegame = new Savegame(repoId, new SavegameName($"save-{Guid.NewGuid()}"), profileId, DateTime.UtcNow);
+        var savegame = new Savegame(repoId, new SavegameName($"save-{Guid.NewGuid()}"), profileId, DateTimeOffset.UtcNow);
 
         dbContext.Savegames.Add(savegame);
         dbContext.SavegameSnapshots.Add(savegame.CreateSnapshot(
@@ -169,8 +169,8 @@ public class RepoDeletionTests(DatabaseFixture fixture)
             new string('1', Sha256Hex.Length),
             sizeBytes: 1024,
             _author,
-            DateTime.UtcNow));
-        dbContext.SavegameCheckouts.Add(new SavegameCheckout(repoId, savegame.Id, _author, DateTime.UtcNow));
+            DateTimeOffset.UtcNow));
+        dbContext.SavegameCheckouts.Add(new SavegameCheckout(repoId, savegame.Id, _author, DateTimeOffset.UtcNow));
 
         await dbContext.SaveChangesAsync(CancellationToken.None);
     }
@@ -185,8 +185,8 @@ public class RepoDeletionTests(DatabaseFixture fixture)
             new RepoInviteRequestId(Guid.NewGuid()),
             RepoMembershipLevel.Member,
             _author,
-            DateTime.UtcNow,
-            expiresAt: DateTime.UtcNow.AddDays(7),
+            DateTimeOffset.UtcNow,
+            expiresAt: DateTimeOffset.UtcNow.AddDays(7),
             maximumUses: null));
 
         await dbContext.SaveChangesAsync(CancellationToken.None);

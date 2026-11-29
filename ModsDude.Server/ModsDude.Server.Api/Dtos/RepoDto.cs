@@ -19,7 +19,7 @@ public record RepoDto(Guid Id, string Name, string Tag, string AdapterId, string
             repo.Tag.Value,
             repo.AdapterData.Id.Value,
             repo.AdapterData.Configuration.Value,
-            repo.ArchivedAt,
+            repo.ArchivedAt?.UtcDateTime,
             repo.Version);
     }
 }

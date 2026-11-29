@@ -8,7 +8,7 @@ namespace ModsDude.Server.Domain.Tests.Invites;
 
 public class RepoInviteTests
 {
-    private static readonly DateTime _created = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _created = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
     private static readonly RepoId _repo = new(Guid.NewGuid());
     private static readonly UserId _creator = new("creator");
     private const RepoMembershipLevel CreatorLevel = RepoMembershipLevel.Member;
@@ -274,7 +274,7 @@ public class RepoInviteTests
     }
 
 
-    private static RepoInvite CreateInvite(int? maximumUses = null, DateTime? expiresAt = null, RepoMembershipLevel level = RepoMembershipLevel.Member)
+    private static RepoInvite CreateInvite(int? maximumUses = null, DateTimeOffset? expiresAt = null, RepoMembershipLevel level = RepoMembershipLevel.Member)
     {
         return new RepoInvite(
             _repo,

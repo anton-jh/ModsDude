@@ -11,7 +11,7 @@ public class SavegameCheckInClaimRuleTests
     private static readonly SavegameId _savegameId = new(Guid.NewGuid());
     private static readonly UserId _caller = new("anton");
     private static readonly UserId _other = new("friend");
-    private static readonly DateTime _takenAt = new(2026, 3, 3, 20, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _takenAt = new(2026, 3, 3, 20, 0, 0, TimeSpan.Zero);
 
 
     [Theory]

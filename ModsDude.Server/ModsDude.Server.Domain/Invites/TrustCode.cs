@@ -11,7 +11,7 @@ public class TrustCode
     // ef
     private TrustCode() { }
 
-    public TrustCode(InviteCode code, TrustCodeRequestId requestId, DateTime created, DateTime expiresAt)
+    public TrustCode(InviteCode code, TrustCodeRequestId requestId, DateTimeOffset created, DateTimeOffset expiresAt)
     {
         if (expiresAt <= created)
         {
@@ -29,10 +29,10 @@ public class TrustCode
 
     public InviteCode Code { get; private set; }
     public TrustCodeRequestId RequestId { get; private set; }
-    public DateTime Created { get; private set; }
-    public DateTime ExpiresAt { get; private set; }
+    public DateTimeOffset Created { get; private set; }
+    public DateTimeOffset ExpiresAt { get; private set; }
     public UserId? RedeemedBy { get; private set; }
-    public DateTime? RedeemedAt { get; private set; }
+    public DateTimeOffset? RedeemedAt { get; private set; }
 
     /// <summary>
     /// The redeemer's <see cref="User.TrustEpoch"/> at redemption. Unique together with
@@ -40,13 +40,13 @@ public class TrustCode
     /// user whose trust was revoked can be trusted again with a new one.
     /// </summary>
     public int? RedeemedTrustEpoch { get; private set; }
-    public DateTime? RevokedAt { get; private set; }
+    public DateTimeOffset? RevokedAt { get; private set; }
 
     /// <summary>Counts changes. A concurrency token, so two redemptions cannot both be saved.</summary>
     public int Version { get; private set; }
 
 
-    public TrustCodeStatus GetStatus(DateTime now)
+    public TrustCodeStatus GetStatus(DateTimeOffset now)
     {
         if (RedeemedAt is not null)
         {
@@ -66,7 +66,7 @@ public class TrustCode
         return TrustCodeStatus.Active;
     }
 
-    public void Redeem(User user, DateTime now)
+    public void Redeem(User user, DateTimeOffset now)
     {
         if (GetStatus(now) is not TrustCodeStatus.Active)
         {
@@ -104,7 +104,7 @@ public class TrustCode
     }
 
     /// <summary>Also brings an expired code back. A redeemed or revoked one is done with.</summary>
-    public void ChangeExpiry(DateTime expiresAt, DateTime now)
+    public void ChangeExpiry(DateTimeOffset expiresAt, DateTimeOffset now)
     {
         if (RedeemedAt is not null || RevokedAt is not null)
         {
@@ -122,7 +122,7 @@ public class TrustCode
     }
 
     /// <summary>Idempotent. A redeemed code has already done its work and cannot be revoked.</summary>
-    public void Revoke(DateTime now)
+    public void Revoke(DateTimeOffset now)
     {
         if (RedeemedAt is not null)
         {

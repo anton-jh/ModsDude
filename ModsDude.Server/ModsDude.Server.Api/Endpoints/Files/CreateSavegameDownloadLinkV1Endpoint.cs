@@ -81,7 +81,7 @@ public class CreateSavegameDownloadLinkV1Endpoint : IEndpoint
 
         var link = await savegameStorageService.GetDownloadLink(repoId, savegameId, request.ContentHash, cancellationToken);
 
-        dbContext.FileTransfers.Add(new FileTransfer(repoId, userId, TransferredFile.Savegame, TransferDirection.Download, size, time.GetUtcNow().UtcDateTime));
+        dbContext.FileTransfers.Add(new FileTransfer(repoId, userId, TransferredFile.Savegame, TransferDirection.Download, size, time.GetUtcNow()));
         await unitOfWork.CommitAsync(cancellationToken);
 
         return TypedResults.Ok(new CreateSavegameDownloadLinkResponse(link));

@@ -155,7 +155,7 @@ public class StoragePageModel(
         GameOptions = [.. materialized.Select(x => x.Game).OfType<string>().Distinct().Order(StringComparer.Ordinal)];
     }
 
-    private List<T> Sorted<T>(IEnumerable<T> rows, Func<T, string> name, Func<T, long> size, Func<T, DateTime?> time)
+    private List<T> Sorted<T>(IEnumerable<T> rows, Func<T, string> name, Func<T, long> size, Func<T, DateTimeOffset?> time)
     {
         return Filter.Sort switch
         {

@@ -236,7 +236,7 @@ public class StorageMaintenance(
             return;
         }
 
-        var cutoff = time.GetUtcNow().UtcDateTime.AddDays(-Math.Max(retentionDays, storageDays));
+        var cutoff = time.GetUtcNow().AddDays(-Math.Max(retentionDays, storageDays));
         var pruned = await dbContext.DeletedBlobs.Where(x => x.Deleted < cutoff).ExecuteDeleteAsync(cancellationToken);
 
         if (pruned > 0)
@@ -257,7 +257,7 @@ public class StorageMaintenance(
             dbContext.StorageMaintenanceStatuses.Add(status);
         }
 
-        status.RecordRun(time.GetUtcNow().UtcDateTime, audited, refusals, deleted);
+        status.RecordRun(time.GetUtcNow(), audited, refusals, deleted);
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 

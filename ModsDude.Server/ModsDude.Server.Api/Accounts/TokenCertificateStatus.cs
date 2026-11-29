@@ -10,7 +10,7 @@ public sealed record TokenCertificateStatus(IReadOnlyList<TokenCertificateExpiry
 
 
     /// <summary>Soonest first.</summary>
-    public IReadOnlyList<TokenCertificateExpiry> ExpiringBy(DateTime now)
+    public IReadOnlyList<TokenCertificateExpiry> ExpiringBy(DateTimeOffset now)
     {
         return Certificates
             .Where(x => x.NotAfter - now <= WarningPeriod)
@@ -21,7 +21,7 @@ public sealed record TokenCertificateStatus(IReadOnlyList<TokenCertificateExpiry
 }
 
 /// <param name="NotAfter">UTC.</param>
-public sealed record TokenCertificateExpiry(string Name, DateTime NotAfter)
+public sealed record TokenCertificateExpiry(string Name, DateTimeOffset NotAfter)
 {
-    public bool IsExpiredAt(DateTime now) => NotAfter <= now;
+    public bool IsExpiredAt(DateTimeOffset now) => NotAfter <= now;
 }

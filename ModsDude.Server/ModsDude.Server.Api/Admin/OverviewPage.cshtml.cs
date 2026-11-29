@@ -55,12 +55,12 @@ public class OverviewPageModel(
     public int MissingBlobCount { get; private set; }
 
     public IReadOnlyList<TokenCertificateExpiry> ExpiringTokenCertificates { get; private set; } = [];
-    public DateTime TokenCertificatesCheckedAt { get; private set; }
+    public DateTimeOffset TokenCertificatesCheckedAt { get; private set; }
 
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
 
         ExpiringTokenCertificates = tokenCertificates.ExpiringBy(now);
         TokenCertificatesCheckedAt = now;
@@ -81,7 +81,7 @@ public class OverviewPageModel(
     }
 
 
-    private async Task LoadUsersAndReposAsync(DateTime now, CancellationToken cancellationToken)
+    private async Task LoadUsersAndReposAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var activeShortSince = now.AddDays(-AdminWindows.ActiveUserShortDays);
         var activeLongSince = now.AddDays(-AdminWindows.ActiveUserLongDays);
@@ -152,16 +152,16 @@ public class OverviewPageModel(
             : null;
     }
 
-    private async Task LoadBackupsAsync(DateTime now, CancellationToken cancellationToken)
+    private async Task LoadBackupsAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         BackupListing = await backupStorage.ListBackups(cancellationToken);
-        BackupsCheckedAt = new DateTimeOffset(now, TimeSpan.Zero);
+        BackupsCheckedAt = now;
         Backups = BackupListing is BackupListing.Listed listed
             ? BackupStatus.Summarise(listed.Blobs, BackupsCheckedAt)
             : null;
     }
 
-    private async Task LoadTrafficAsync(DateTime now, CancellationToken cancellationToken)
+    private async Task LoadTrafficAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         Traffic = TrafficRow.PerFile(await dbContext.FileTransfers.GetTotalsSinceAsync(now.AddDays(-AdminWindows.TrafficDays), cancellationToken));
     }

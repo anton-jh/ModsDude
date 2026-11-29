@@ -87,13 +87,13 @@ public class RepoMembershipConcurrencyTests(DatabaseFixture fixture)
     {
         using var dbContext = fixture.CreateDbContext();
 
-        var first = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("First"), DateTime.UtcNow);
+        var first = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("First"), DateTimeOffset.UtcNow);
 
         first.AssignTag(TestTags.Next());
-        var second = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("Second"), DateTime.UtcNow);
+        var second = new User(new UserId($"user-{Guid.NewGuid()}"), new DisplayName("Second"), DateTimeOffset.UtcNow);
         second.AssignTag(TestTags.Next());
 
-        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTime.UtcNow, first)
+        var repo = new Repo(new RepoName($"repo-{Guid.NewGuid()}"), DateTimeOffset.UtcNow, first)
         {
             AdapterData = new AdapterData(new AdapterIdentifier("_test@1"), new AdapterConfiguration("{}"))
         };

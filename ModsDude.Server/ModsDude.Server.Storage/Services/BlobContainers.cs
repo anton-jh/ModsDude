@@ -132,7 +132,7 @@ internal class BlobContainers(
 
         var source = Client(container).GetBlobClient(upload.Name);
         var target = Client(container).GetBlockBlobClient(destination);
-        var sourceLink = new Uri(await BlobSasLinks.CreateAsync(keyCache, source, BlobSasPermissions.Read, new DateTimeOffset(time.GetUtcNow().UtcDateTime), cancellationToken));
+        var sourceLink = new Uri(await BlobSasLinks.CreateAsync(keyCache, source, BlobSasPermissions.Read, time.GetUtcNow(), cancellationToken));
 
         // Ids of their own for every copy, so two copies to one destination at once never commit each
         // other's blocks. Every id has the same length, as storage requires.

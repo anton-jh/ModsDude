@@ -72,7 +72,7 @@ public class CreateModDownloadLinkV1Endpoint : IEndpoint
 
         var link = await modStorageService.GetDownloadLink(repoId, modId, versionId, cancellationToken);
 
-        dbContext.FileTransfers.Add(new FileTransfer(repoId, userId, TransferredFile.Mod, TransferDirection.Download, size, time.GetUtcNow().UtcDateTime));
+        dbContext.FileTransfers.Add(new FileTransfer(repoId, userId, TransferredFile.Mod, TransferDirection.Download, size, time.GetUtcNow()));
         await unitOfWork.CommitAsync(cancellationToken);
 
         return TypedResults.Ok(new CreateModDownloadLinkResponse(link));

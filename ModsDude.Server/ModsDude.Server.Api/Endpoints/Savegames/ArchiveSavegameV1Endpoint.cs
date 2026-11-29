@@ -53,7 +53,7 @@ public class ArchiveSavegameV1Endpoint : IEndpoint
             return TypedResults.BadRequest(Problems.NotFound);
         }
 
-        savegame.Archive(time.GetUtcNow().UtcDateTime);
+        savegame.Archive(time.GetUtcNow());
 
         try
         {

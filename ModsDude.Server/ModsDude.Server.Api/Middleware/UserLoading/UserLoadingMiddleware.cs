@@ -55,7 +55,7 @@ public class UserLoadingMiddleware(
     /// <summary>Only once per <see cref="_lastSeenResolution"/>.</summary>
     private async Task TouchUserAsync(User user, CancellationToken cancellationToken)
     {
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
 
         if (now - user.LastSeen <= _lastSeenResolution)
         {

@@ -55,7 +55,7 @@ public class SetModVersionAttributesV1Endpoint : IEndpoint
             return VersionNotFound(key.Repo, key.Mod, key.Version);
         }
 
-        modVersion.SetAttributes(attributes, request.AttributesRevision, time.GetUtcNow().UtcDateTime);
+        modVersion.SetAttributes(attributes, request.AttributesRevision, time.GetUtcNow());
 
         try
         {
@@ -75,7 +75,7 @@ public class SetModVersionAttributesV1Endpoint : IEndpoint
 
             if (modVersion.AttributesRevision < request.AttributesRevision)
             {
-                modVersion.SetAttributes(attributes, request.AttributesRevision, time.GetUtcNow().UtcDateTime);
+                modVersion.SetAttributes(attributes, request.AttributesRevision, time.GetUtcNow());
                 await unitOfWork.CommitAsync(cancellationToken);
             }
         }

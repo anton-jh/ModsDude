@@ -64,7 +64,7 @@ public class RetentionJobs(
 
     private (DateOnly Today, DateTimeOffset Now) Now()
     {
-        DateTimeOffset now = time.GetUtcNow().UtcDateTime;
+        var now = time.GetUtcNow();
         var zone = TimeZoneInfo.FindSystemTimeZoneById(options.Value.TimeZone);
 
         return (DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime), now);
