@@ -1239,6 +1239,10 @@
             "format": "guid",
             "type": "string"
           },
+          "ignoreListVersion": {
+            "format": "int32",
+            "type": "integer"
+          },
           "name": {
             "type": "string"
           },

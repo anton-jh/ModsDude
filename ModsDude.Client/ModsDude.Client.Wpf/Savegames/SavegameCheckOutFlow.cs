@@ -192,7 +192,7 @@ public sealed class SavegameCheckOutFlow(
         runningGuard.EnsureNotRunning(game.Identity, game.Name);
 
         // A check-out activates the profile once the save is written, and a copy where it was asked to.
-        var runsOn = mode is SavegameCheckOutMode.CheckOut && repo.Adapter.CanSupportMods
+        var runsOn = mode is SavegameCheckOutMode.CheckOut && repo.Adapter.HasProfiles
             ? profileStore.Find(repo.Id, savegame.ProfileId)
             : plan.Activates;
 

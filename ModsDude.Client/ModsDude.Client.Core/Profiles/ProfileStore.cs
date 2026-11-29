@@ -15,9 +15,11 @@ public sealed class ProfileStore(
     : IProfileStore
 {
     private readonly StoreLoads<Guid> _loads = new(dispatcher, logger);
+    private readonly StoreLoads<Guid> _archivedLoads = new(dispatcher, logger);
     private readonly Lock _lock = new();
     private readonly Dictionary<Guid, ObservableCollection<Profile>> _live = [];
     private readonly HashSet<Guid> _loaded = [];
+    private readonly Dictionary<Guid, IReadOnlyList<ProfileDto>> _archived = [];
 
     /// <summary>
     /// Every live profile by repo and id, replaced whole on every change, because <see cref="Find"/>
@@ -60,6 +62,14 @@ public sealed class ProfileStore(
         }
     }
 
+    public IReadOnlyList<ProfileDto> Archived(Guid repoId)
+    {
+        lock (_lock)
+        {
+            return _archived.GetValueOrDefault(repoId) ?? [];
+        }
+    }
+
     public bool IsLoaded(Guid repoId)
     {
         lock (_lock)
@@ -79,8 +89,23 @@ public sealed class ProfileStore(
             ? Task.CompletedTask
             : _loads.ReadAsync(repoId, ct => profilesClient.GetProfilesV1Async(repoId, ct), profiles => Reconcile(repoId, profiles), cancellationToken);
 
-    public Task RefreshAsync(Guid repoId, CancellationToken cancellationToken)
-        => _loads.RefreshAsync(repoId, ct => profilesClient.GetProfilesV1Async(repoId, ct), profiles => Reconcile(repoId, profiles), cancellationToken);
+    public Task EnsureArchivedLoadedAsync(Guid repoId, CancellationToken cancellationToken)
+        => IsArchivedHeld(repoId)
+            ? Task.CompletedTask
+            : _archivedLoads.ReadAsync(repoId, ct => profilesClient.GetArchivedProfilesV1Async(repoId, ct), profiles => HoldArchived(repoId, profiles), cancellationToken);
+
+    public async Task RefreshAsync(Guid repoId, CancellationToken cancellationToken)
+    {
+        await _loads.RefreshAsync(repoId, ct => profilesClient.GetProfilesV1Async(repoId, ct), profiles => Reconcile(repoId, profiles), cancellationToken);
+
+        if (IsArchivedHeld(repoId))
+        {
+            await RefreshArchivedAsync(repoId, cancellationToken);
+        }
+    }
+
+    public Task RefreshArchivedAsync(Guid repoId, CancellationToken cancellationToken)
+        => _archivedLoads.RefreshAsync(repoId, ct => profilesClient.GetArchivedProfilesV1Async(repoId, ct), profiles => HoldArchived(repoId, profiles), cancellationToken);
 
     public async Task<Profile> CreateAsync(
         Guid repoId,
@@ -137,7 +162,7 @@ public sealed class ProfileStore(
     }
 
     public Task ArchiveAsync(Profile profile, CancellationToken cancellationToken)
-        => _loads.WriteAsync(
+        => WriteMovingAsync(
             profile.RepoId,
             ct => profilesClient.ArchiveProfileV1Async(profile.RepoId, profile.Id, ct),
             dto => Remove(dto.RepoId, dto.Id),
@@ -145,7 +170,7 @@ public sealed class ProfileStore(
 
     public async Task<Profile> RestoreAsync(Guid repoId, Guid profileId, string? name, CancellationToken cancellationToken)
     {
-        var restored = await _loads.WriteAsync(
+        var restored = await WriteMovingAsync(
             repoId,
             ct => profilesClient.RestoreProfileV1Async(repoId, profileId, new RestoreRequest { Name = name }, ct),
             UpsertCreated,
@@ -155,11 +180,44 @@ public sealed class ProfileStore(
     }
 
     public Task DeleteAsync(Guid repoId, Guid profileId, CancellationToken cancellationToken)
-        => _loads.WriteAsync(
+        => WriteMovingAsync(
             repoId,
-            ct => profilesClient.DeleteProfileV1Async(repoId, profileId, ct),
-            () => Remove(repoId, profileId),
+            async ct =>
+            {
+                await profilesClient.DeleteProfileV1Async(repoId, profileId, ct);
+
+                return true;
+            },
+            _ => Remove(repoId, profileId),
             cancellationToken);
+
+    /// <summary>
+    /// A write that moves a profile into, out of or within the archive: applied to the live list, then
+    /// the archived list read again where it is held. Marked as a write on the archived list too, so a
+    /// read that was out while it was sent is read again rather than landing on top of it.
+    /// </summary>
+    private async Task<T> WriteMovingAsync<T>(Guid repoId, Func<CancellationToken, Task<T>> send, Action<T> apply, CancellationToken cancellationToken)
+    {
+        var answer = await _loads.WriteAsync(repoId, send, apply, cancellationToken);
+
+        await _archivedLoads.ApplyAsync(repoId, () => { });
+
+        if (IsArchivedHeld(repoId))
+        {
+            try
+            {
+                await RefreshArchivedAsync(repoId, CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                // The write went through, so a caller told it failed would undo its own half. The next
+                // read catches the archived list up.
+                logger.LogWarning(exception, "Could not read the archived profiles of repo {Repo} again after a write.", repoId);
+            }
+        }
+
+        return answer;
+    }
 
     public async Task<ProfileRevisionDto> RestoreRevisionAsync(Profile profile, Guid requestId, int number, int basedOn, CancellationToken cancellationToken)
     {
@@ -187,23 +245,27 @@ public sealed class ProfileStore(
     public void ClearUserState()
     {
         _loads.Reset();
+        _archivedLoads.Reset();
 
-        List<(Guid RepoId, ObservableCollection<Profile> Live)> cleared;
+        List<ObservableCollection<Profile>> cleared;
+        List<Guid> repos;
 
         lock (_lock)
         {
-            cleared = [.. _live.Select(x => (x.Key, x.Value))];
+            cleared = [.. _live.Values];
+            repos = [.. _live.Keys.Union(_archived.Keys).Order()];
             _loaded.Clear();
+            _archived.Clear();
         }
 
-        foreach (var (_, live) in cleared)
+        foreach (var live in cleared)
         {
             live.Clear();
         }
 
         Publish();
 
-        foreach (var (repoId, _) in cleared)
+        foreach (var repoId in repos)
         {
             Changed?.Invoke(repoId);
         }
@@ -242,6 +304,31 @@ public sealed class ProfileStore(
         }
 
         Reread?.Invoke(repoId);
+    }
+
+    private void HoldArchived(Guid repoId, ICollection<ProfileDto> profiles)
+    {
+        IReadOnlyList<ProfileDto> ordered = [.. profiles.OrderBy(x => x.Id)];
+
+        lock (_lock)
+        {
+            if (_archived.TryGetValue(repoId, out var held) && held.SequenceEqual(ordered))
+            {
+                return;
+            }
+
+            _archived[repoId] = ordered;
+        }
+
+        Changed?.Invoke(repoId);
+    }
+
+    private bool IsArchivedHeld(Guid repoId)
+    {
+        lock (_lock)
+        {
+            return _archived.ContainsKey(repoId);
+        }
     }
 
     /// <summary>Puts a profile the server just answered with into its repo's list, or updates the one there.</summary>

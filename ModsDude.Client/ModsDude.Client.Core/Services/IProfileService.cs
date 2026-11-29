@@ -4,8 +4,8 @@ using ModsDude.Client.Core.Profiles;
 namespace ModsDude.Client.Core.Services;
 
 /// <summary>
-/// What a profile holds beyond its place in the list: its history, what it pins, and archived ones.
-/// The live list itself is <see cref="IProfileStore"/>.
+/// What a profile holds beyond its place in the list: its history and what it pins. The live and
+/// archived lists are <see cref="IProfileStore"/>.
 /// </summary>
 public interface IProfileService : IProfileRevisionComparer
 {
@@ -14,12 +14,6 @@ public interface IProfileService : IProfileRevisionComparer
     /// null where it does not exist.
     /// </summary>
     Task<ProfileDto?> FindProfile(Guid repoId, Guid profileId, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// The repo's archived profiles. Read on demand rather than held: the Archive is a page somebody
-    /// visits, not a thing the shell is built from.
-    /// </summary>
-    Task<IReadOnlyList<ProfileDto>> GetArchivedProfiles(Guid repoId, CancellationToken cancellationToken);
 
     /// <summary>How many mods the profile's current revision pins and how big they are.</summary>
     Task<ProfileModStatistics> GetModStatistics(Guid repoId, Guid profileId, CancellationToken cancellationToken);

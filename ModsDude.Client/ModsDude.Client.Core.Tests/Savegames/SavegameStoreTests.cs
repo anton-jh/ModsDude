@@ -191,6 +191,41 @@ public class SavegameStoreTests
         Assert.Equal(2, harness.Server.ArchivedReads);
     }
 
+    /// <summary>Pruning and other people's check-outs change a savegame's history while its row stays the same, so pages are told on every read.</summary>
+    [Fact]
+    public async Task Every_read_of_a_repos_live_savegames_is_announced_even_when_nothing_changed()
+    {
+        var harness = new Harness();
+        harness.Server.Add("Harvest");
+        var reread = new List<Guid>();
+        harness.Store.Reread += reread.Add;
+
+        await harness.Store.RefreshAsync(_repoId, CancellationToken.None);
+        await harness.Store.EnsureArchivedLoadedAsync(_repoId, CancellationToken.None);
+        var changed = harness.Announced();
+        await harness.Store.RefreshAsync(_repoId, CancellationToken.None);
+
+        Assert.Equal([_repoId, _repoId], reread);
+        Assert.Empty(changed);
+    }
+
+    [Fact]
+    public async Task A_read_answered_after_the_user_changed_is_not_announced()
+    {
+        var harness = new Harness();
+        harness.Server.Add("Harvest");
+        var reread = new List<Guid>();
+        harness.Store.Reread += reread.Add;
+        var gate = harness.Server.Hold();
+
+        var read = harness.Store.RefreshAsync(_repoId, CancellationToken.None);
+        harness.Store.ClearUserState();
+        gate.SetResult();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
+        Assert.Empty(reread);
+    }
+
     [Fact]
     public async Task A_read_still_out_when_the_user_changes_holds_nothing_of_theirs()
     {

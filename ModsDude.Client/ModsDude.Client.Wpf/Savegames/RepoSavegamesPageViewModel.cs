@@ -343,6 +343,7 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
 
         // After the first publish, so nothing redraws a list that has not been drawn.
         _store.Changed += OnSavegamesChanged;
+        _store.Reread += OnSavegamesReread;
         _profileStore.Changed += OnProfilesChanged;
         _bindingStore.BindingsChanged += OnBindingsChanged;
         _games.GameChanged += OnFolderStateChanged;
@@ -404,6 +405,7 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
     public void Dispose()
     {
         _store.Changed -= OnSavegamesChanged;
+        _store.Reread -= OnSavegamesReread;
         _profileStore.Changed -= OnProfilesChanged;
         _bindingStore.BindingsChanged -= OnBindingsChanged;
         _games.GameChanged -= OnFolderStateChanged;
@@ -695,7 +697,6 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
             savegames.Select(x => x.Checkout?.User).OfType<UserDto>());
 
         var rows = Savegames.ToDictionary(x => x.Id);
-        var selectedHistoryMoved = false;
 
         for (var i = Savegames.Count - 1; i >= 0; i--)
         {
@@ -712,8 +713,6 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
 
             if (rows.TryGetValue(savegame.Id, out var row))
             {
-                selectedHistoryMoved |= row == Selected && HistoryMoved(row.Savegame, savegame);
-
                 row.Update(savegame, isAmbiguous, HolderAvatar(savegame, row));
             }
             else
@@ -749,19 +748,12 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
 
         IsEmpty = Savegames.Count == 0;
 
-        var previous = Selected;
-
         // Assigning a different row is what loads its timeline.
         Selected = Savegames.FirstOrDefault(x => x.Id == wanted) ?? Savegames.FirstOrDefault();
 
         if (wanted is Guid arrived && Selected?.Id == arrived)
         {
             _selectOnArrival = null;
-        }
-
-        if (selectedHistoryMoved && Selected is SavegameListItemViewModel selected && selected == previous)
-        {
-            _ = ReloadTimelineAsync(selected);
         }
 
         if (annotate)
@@ -771,13 +763,6 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
             _ = AnnotateAsync([.. Savegames], _annotation.Token);
         }
     }
-
-    /// <summary>Whether what the history column shows for a savegame can have changed.</summary>
-    private static bool HistoryMoved(SavegameDto before, SavegameDto after)
-        => before.Head?.Number != after.Head?.Number
-            || before.SnapshotCount != after.SnapshotCount
-            || before.Checkout?.Id != after.Checkout?.Id
-            || before.Checkout?.Status != after.Checkout?.Status;
 
     /// <summary>The holder's avatar, kept where the holder has not changed so its picture is not loaded again.</summary>
     private AvatarViewModel? HolderAvatar(SavegameDto savegame, SavegameListItemViewModel? row)
@@ -827,6 +812,18 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
     {
         // Any repo: a savegame this game holds from another one is named on the rows here.
         _ = RepublishAsync(annotate: true);
+    }
+
+    /// <summary>
+    /// Pruning, retention and other people's check-outs change a savegame's history without changing
+    /// the list, so the history shown is read again whenever the repo's savegames are.
+    /// </summary>
+    private void OnSavegamesReread(Guid repoId)
+    {
+        if (repoId == _repo.Id && Selected is SavegameListItemViewModel selected)
+        {
+            _ = ReloadTimelineAsync(selected);
+        }
     }
 
     private void OnProfilesChanged(Guid repoId)
@@ -1029,8 +1026,11 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
         return timeline.Append(snapshots, claims);
     }
 
+    /// <summary>Shows a fresh read of the timeline, keeping the selected entry where it is still there.</summary>
     private void ShowTimeline(SavegameTimeline timeline)
     {
+        var kept = SelectedEntry?.Key;
+
         Timeline.Clear();
 
         foreach (var entry in TimelineEntries(timeline))
@@ -1038,7 +1038,7 @@ public partial class RepoSavegamesPageViewModel : PageViewModel, ISavegameRowAct
             Timeline.Add(entry);
         }
 
-        SelectedEntry = Timeline.FirstOrDefault();
+        SelectedEntry = Timeline.FirstOrDefault(x => x.Key == kept) ?? Timeline.FirstOrDefault();
     }
 
     /// <summary>

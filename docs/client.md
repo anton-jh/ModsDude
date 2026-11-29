@@ -46,8 +46,10 @@ The main window has an icon **rail**:
 - Account
 
 A repo has sections (Overview, Admin, Members, Mods, Savegames, Archive) and a list of its profiles. Mods
-and Savegames are left out when the adapter doesn't support them. Connect game and the game page are
-sub-pages of Overview. A profile has tabs: Overview, Mods (the editor, or a read-only list for guests)
+and Savegames are left out when the adapter doesn't support them. A profile is a mod list, so only a game
+with mods has profiles (`HasProfiles`, derived from `CanSupportMods`). Without them, the repo page has no
+profile list, the Overview no profile count or members' profiles, and the Archive no archived profiles.
+Connect game and the game page are sub-pages of Overview. A profile has tabs: Overview, Mods (the editor, or a read-only list for guests)
 and History.
 
 - `NavigationManager` builds pages lazily when they are selected. Sub-pages use `Parent` and `GoBack`.
@@ -229,8 +231,17 @@ The app is useless without the server, so it never falls back to cached data.
 
 Server data lives in **stores** (`RepoStore`, `ProfileStore`, `ModStore`, `SavegameStore`, ...). Pages
 read lists from stores rather than calling the API to refresh themselves. A store load is a promise
-(`StoreLoads`), so several readers share one request. Some detail data is still read straight from the
-API (see [Known issues](known-issues.md#hygiene)).
+(`StoreLoads`), so several readers share one request.
+
+- `ProfileStore` and `SavegameStore` hold each repo's archived list beside its live one. An archived list
+  is read only once something asks for it (the Archive page, a link into an archived profile), and is
+  then read again with the live one.
+- `IProfileStore.Reread` and `ISavegameStore.Reread` fire after every read of a repo's profiles or live
+  savegames, changed or not. Detail data beside the list that can move without the list changing reads
+  again then: the profile history and the savegame timeline.
+- The mod list editor keeps the head revision and ignore list version its draft was read from
+  (`ProfileEditorBasis`). When the store's profile moves past either, a clean draft reloads by itself and
+  a draft with unsaved changes shows "Changed elsewhere" with Reload, which asks first.
 
 `ChangePoll` polls `GET changes` a minute after the previous poll finished, whether or not the window is
 visible, and not while offline. It re-reads only the loaded stores whose counters moved. A poll where any
@@ -254,7 +265,8 @@ through `OlderPages`. Its "Load older" control (`SharedTemplates.xaml`) sits at 
 - Pruning, selecting what's deletable and comparing work on the revisions read so far.
 - The savegame timeline merges two logs, snapshots and checkouts (`SavegameTimeline`). It shows only
   moments both logs have been read past, so reading further only adds rows older than those shown.
-- `RepoSavegamesPageViewModel.ReloadTimelineAsync` is where the timeline is read.
+- `RepoSavegamesPageViewModel.ReloadTimelineAsync` is where the timeline is read. A reload keeps the
+  selected entry where it is still there.
 
 Server errors are matched by problem type, never by status code.
 

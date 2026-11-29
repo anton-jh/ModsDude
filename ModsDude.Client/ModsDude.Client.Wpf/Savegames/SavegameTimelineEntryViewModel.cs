@@ -54,6 +54,7 @@ public enum SavegameTimelineRank
 public sealed class SavegameTimelineEntryViewModel
 {
     private SavegameTimelineEntryViewModel(
+        string id,
         DateTime moment,
         DateTimeOffset now,
         SavegameTimelineRank rank,
@@ -61,6 +62,7 @@ public sealed class SavegameTimelineEntryViewModel
         string who,
         string detail)
     {
+        Key = (rank, id);
         Moment = moment;
         Rank = rank;
         Title = title;
@@ -70,6 +72,9 @@ public sealed class SavegameTimelineEntryViewModel
         AgoText = SavegameWording.Ago(moment, now);
     }
 
+
+    /// <summary>Which entry this is, the same across reads of the timeline, so a reload keeps it selected.</summary>
+    public (SavegameTimelineRank Rank, string Id) Key { get; }
 
     /// <summary>The sort key. Everything here is ordered newest first off this field, then by <see cref="Rank"/>.</summary>
     public DateTime Moment { get; }
@@ -139,6 +144,7 @@ public sealed class SavegameTimelineEntryViewModel
     public static SavegameTimelineEntryViewModel ForSnapshot(SavegameSnapshotDto snapshot, bool isHead, DateTimeOffset now)
     {
         return new SavegameTimelineEntryViewModel(
+            snapshot.Number.ToString(CultureInfo.InvariantCulture),
             snapshot.Created,
             now,
             SavegameTimelineRank.Snapshot,
@@ -167,6 +173,7 @@ public sealed class SavegameTimelineEntryViewModel
         var closed = checkout.EndedAt is not null;
 
         return new SavegameTimelineEntryViewModel(
+            checkout.Id.ToString(),
             checkout.TakenAt,
             now,
             SavegameTimelineRank.ClaimTaken,
@@ -189,6 +196,7 @@ public sealed class SavegameTimelineEntryViewModel
         var (title, detail) = DescribeEnd(checkout.EndedReason);
 
         return new SavegameTimelineEntryViewModel(
+            checkout.Id.ToString(),
             // The caller only builds this for a claim that ended. The fallback is so a stray one
             // lands somewhere truthful rather than throwing in the middle of a list build.
             checkout.EndedAt ?? checkout.TakenAt,

@@ -34,17 +34,14 @@ public class GetArchivedProfilesV1Endpoint : IEndpoint
         CancellationToken cancellationToken)
     {
         var profiles = await dbContext.Profiles
+            .AsNoTracking()
             .Where(x => x.RepoId == new RepoId(repoId) && x.ArchivedAt != null)
             // Most recently archived first, and the timestamp is load-bearing rather than decorative:
             // several archived profiles may share a name, and it is the only thing telling them apart.
             .OrderByDescending(x => x.ArchivedAt)
             .ThenBy(x => x.Name)
-            .Select(x => new { x.Id, x.RepoId, x.Name, x.HeadRevision, x.ArchivedAt, x.Version })
             .ToListAsync(cancellationToken);
 
-        var dtos = profiles.Select(x => new ProfileDto(
-            x.Id.Value, x.RepoId.Value, x.Name.Value, x.HeadRevision.Value, x.ArchivedAt, x.Version));
-
-        return TypedResults.Ok(dtos);
+        return TypedResults.Ok(profiles.Select(ProfileDto.FromModel));
     }
 }

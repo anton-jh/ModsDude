@@ -25,17 +25,13 @@ public class GetProfilesV1Endpoint : IEndpoint
         ApplicationDbContext dbContext,
         CancellationToken cancellationToken)
     {
-        // Projected rather than materialized, out of habit rather than necessity now: a profile row
-        // no longer carries its mod list, so this is four columns either way.
         // Live profiles only. An archived one still exists and everything pointing at it goes on
         // pointing at it; it is simply not in this list - see the repo's Archive page.
         var profiles = await dbContext.Profiles
+            .AsNoTracking()
             .Where(x => x.RepoId == new RepoId(repoId) && x.ArchivedAt == null)
-            .Select(x => new { x.Id, x.RepoId, x.Name, x.HeadRevision, x.ArchivedAt, x.Version })
             .ToListAsync(cancellationToken);
 
-        var dtos = profiles.Select(x => new ProfileDto(x.Id.Value, x.RepoId.Value, x.Name.Value, x.HeadRevision.Value, x.ArchivedAt, x.Version));
-
-        return TypedResults.Ok(dtos);
+        return TypedResults.Ok(profiles.Select(ProfileDto.FromModel));
     }
 }

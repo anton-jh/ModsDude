@@ -15,6 +15,10 @@ internal sealed class FakeProfilesServer : IProfilesClient
 
     public int Reads { get; private set; }
 
+    public int ArchivedReads { get; private set; }
+
+    public bool FailArchivedReads { get; set; }
+
     /// <summary>Holds the next list read until the test releases it, answering with the list as it was when asked.</summary>
     public TaskCompletionSource Hold()
         => _held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -119,8 +123,22 @@ internal sealed class FakeProfilesServer : IProfilesClient
             : throw new ApiException<CustomProblemDetails>(
                 "Not found", 400, null, new Dictionary<string, IEnumerable<string>>(), new CustomProblemDetails { Type = ProblemType.NotFound }, null);
 
-    public Task DeleteProfileV1Async(Guid repoId, Guid profileId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
-    public Task<ICollection<ProfileDto>> GetArchivedProfilesV1Async(Guid repoId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+    public Task<ICollection<ProfileDto>> GetArchivedProfilesV1Async(Guid repoId, CancellationToken cancellationToken = default)
+    {
+        ArchivedReads++;
+
+        return FailArchivedReads
+            ? throw new HttpRequestException("down")
+            : Task.FromResult<ICollection<ProfileDto>>([.. Profiles.Where(x => x.RepoId == repoId && x.ArchivedAt is not null).Select(x => x with { })]);
+    }
+
+    public Task DeleteProfileV1Async(Guid repoId, Guid profileId, CancellationToken cancellationToken = default)
+    {
+        Profiles.RemoveAll(x => x.RepoId == repoId && x.Id == profileId);
+
+        return Task.CompletedTask;
+    }
+
     public Task<ProfileIgnoreListDto> GetProfileIgnoreListV1Async(Guid repoId, Guid profileId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
     public Task<ProfileIgnoreListDto> SetProfileIgnoreListV1Async(Guid repoId, Guid profileId, SetProfileIgnoreListRequest request, CancellationToken cancellationToken = default) => throw new NotImplementedException();
     public Task<GetProfileRevisionsResponse> GetProfileRevisionsV1Async(Guid repoId, Guid profileId, string? cursor = null, int? limit = null, CancellationToken cancellationToken = default) => throw new NotImplementedException();
