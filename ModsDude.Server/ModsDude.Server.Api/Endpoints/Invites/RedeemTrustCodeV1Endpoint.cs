@@ -6,7 +6,6 @@ using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Api.Invites;
 using ModsDude.Server.Application.Dependencies;
 using ModsDude.Server.Application.Exceptions;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Invites;
 using ModsDude.Server.Persistence.DbContexts;
 using ModsDude.Server.Persistence.Extensions.EntityExtensions;
@@ -36,7 +35,7 @@ public class RedeemTrustCodeV1Endpoint : IEndpoint
         ApplicationDbContext dbContext,
         IInviteCodeLookup inviteCodes,
         IUnitOfWork unitOfWork,
-        ITimeService timeService,
+        TimeProvider time,
         ILogger<RedeemTrustCodeV1Endpoint> logger,
         CancellationToken cancellationToken)
     {
@@ -59,7 +58,7 @@ public class RedeemTrustCodeV1Endpoint : IEndpoint
             return TypedResults.Ok(CurrentUserDto.FromModel(user));
         }
 
-        var now = timeService.Now();
+        var now = time.GetUtcNow().UtcDateTime;
         var status = trustCode.GetStatus(now);
         if (status is not TrustCodeStatus.Active)
         {

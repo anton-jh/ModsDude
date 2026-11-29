@@ -4,7 +4,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Authorization;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Activity;
 using ModsDude.Server.Domain.Profiles;
 using ModsDude.Server.Domain.RepoMemberships;
@@ -44,7 +43,7 @@ public class RecordGameActivityV1Endpoint : IEndpoint
         RecordGameActivityRequest request,
         ClaimsPrincipal claimsPrincipal,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         ILogger<RecordGameActivityV1Endpoint> logger,
         CancellationToken cancellationToken)
@@ -76,7 +75,7 @@ public class RecordGameActivityV1Endpoint : IEndpoint
         var game = new GameKey(request.Game);
         var pinned = request.PinnedRevision is int revision ? new RevisionNumber(revision) : (RevisionNumber?)null;
         var savegameId = request.SavegameId is Guid id ? new SavegameId(id) : (SavegameId?)null;
-        var now = timeService.Now();
+        var now = time.GetUtcNow().UtcDateTime;
 
         if (await dbContext.GameActivities.GetAsync(userId, game, cancellationToken) is GameActivity existing)
         {

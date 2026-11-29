@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using ModsDude.Server.Application.Services;
+using Microsoft.Extensions.Time.Testing;
 using ModsDude.Server.Domain.Invites;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
@@ -30,7 +30,7 @@ public class UnconfirmedAccountPrunerTests(DatabaseFixture fixture) : IAsyncLife
             .AddDbContext<ApplicationDbContext>(options => options
                 .UseNpgsql(DatabaseFixture.ConnectionString)
                 .AddInterceptors(_confirmBeforeSaving))
-            .AddSingleton<ITimeService>(new FixedTime(_now))
+            .AddSingleton<TimeProvider>(new FakeTimeProvider(_now))
             .AddScoped<IUnconfirmedAccountPruner, UnconfirmedAccountPruner>()
             .BuildServiceProvider();
 
@@ -233,11 +233,6 @@ public class UnconfirmedAccountPrunerTests(DatabaseFixture fixture) : IAsyncLife
 
 
     private sealed record SignUp(UserId UserId, RepoId RepoId, RepoInviteId InviteId, TrustCodeId? TrustCodeId);
-
-    private sealed class FixedTime(DateTime now) : ITimeService
-    {
-        public DateTime Now() => now;
-    }
 
     /// <summary>
     /// Confirms the account's email on another connection just before the pruner saves, the way the

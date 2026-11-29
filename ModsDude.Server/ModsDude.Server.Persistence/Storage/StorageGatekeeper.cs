@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Storage;
 using ModsDude.Server.Persistence.DbContexts;
 
@@ -14,7 +13,7 @@ namespace ModsDude.Server.Persistence.Storage;
 public class StorageGatekeeper(
     ApplicationDbContext dbContext,
     IBlobContainers blobs,
-    ITimeService timeService,
+    TimeProvider time,
     ILogger<StorageGatekeeper> logger)
     : IStorageGatekeeper
 {
@@ -66,7 +65,7 @@ public class StorageGatekeeper(
                 return ["Another run bound storage while this one inspected it."];
             }
 
-            binding = StorageBinding.Create(Guid.NewGuid(), timeService.Now(), inspection.StorageAccount);
+            binding = StorageBinding.Create(Guid.NewGuid(), time.GetUtcNow().UtcDateTime, inspection.StorageAccount);
             dbContext.StorageBindings.Add(binding);
         }
         else if (binding is null || binding.BindingId != inspection.Binding?.BindingId)
@@ -160,7 +159,7 @@ public class StorageGatekeeper(
 
         if (binding is null)
         {
-            binding = StorageBinding.Create(Guid.NewGuid(), timeService.Now(), blobs.StorageAccount);
+            binding = StorageBinding.Create(Guid.NewGuid(), time.GetUtcNow().UtcDateTime, blobs.StorageAccount);
             dbContext.StorageBindings.Add(binding);
         }
 

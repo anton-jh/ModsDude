@@ -4,7 +4,6 @@ using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
 using ModsDude.Server.Application.Exceptions;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Storage;
 using ModsDude.Server.Persistence.DbContexts;
 using ModsDude.Server.Persistence.Extensions.EntityExtensions;
@@ -38,7 +37,7 @@ public class SetAvatarV1Endpoint : IEndpoint
         ApplicationDbContext dbContext,
         IModImageStorageService imageStorageService,
         IUnitOfWork unitOfWork,
-        ITimeService timeService,
+        TimeProvider time,
         CancellationToken cancellationToken)
     {
         if (!Sha256Hex.IsValid(request.Hash))
@@ -56,7 +55,7 @@ public class SetAvatarV1Endpoint : IEndpoint
         var user = await dbContext.Users.GetAsync(claimsPrincipal.GetUserId(), cancellationToken)
             ?? throw new NotAuthenticatedException();
 
-        user.SetAvatar(request.Hash, timeService.Now());
+        user.SetAvatar(request.Hash, time.GetUtcNow().UtcDateTime);
 
         await unitOfWork.CommitAsync(cancellationToken);
 

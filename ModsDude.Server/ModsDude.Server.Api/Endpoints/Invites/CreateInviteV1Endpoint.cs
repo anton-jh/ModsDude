@@ -3,7 +3,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Authorization;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Invites;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
@@ -35,7 +34,7 @@ public class CreateInviteV1Endpoint : IEndpoint
         Guid repoId, CreateInviteRequest request,
         ClaimsPrincipal claimsPrincipal,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         ILogger<CreateInviteV1Endpoint> logger,
         CancellationToken cancellationToken)
     {
@@ -51,7 +50,7 @@ public class CreateInviteV1Endpoint : IEndpoint
             return authResult;
         }
 
-        var now = timeService.Now();
+        var now = time.GetUtcNow().UtcDateTime;
         var repo = new RepoId(repoId);
         var requestId = new RepoInviteRequestId(request.RequestId);
 

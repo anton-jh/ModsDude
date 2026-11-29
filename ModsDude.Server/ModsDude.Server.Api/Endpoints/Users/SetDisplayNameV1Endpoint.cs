@@ -3,7 +3,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Exceptions;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Users;
 using ModsDude.Server.Persistence.DbContexts;
 using ModsDude.Server.Persistence.Extensions.EntityExtensions;
@@ -32,7 +31,7 @@ public class SetDisplayNameV1Endpoint : IEndpoint
         SetDisplayNameRequest request,
         ClaimsPrincipal claimsPrincipal,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         ILogger<SetDisplayNameV1Endpoint> logger,
         CancellationToken cancellationToken)
     {
@@ -44,7 +43,7 @@ public class SetDisplayNameV1Endpoint : IEndpoint
         var user = await dbContext.Users.GetAsync(claimsPrincipal.GetUserId(), cancellationToken)
             ?? throw new NotAuthenticatedException();
 
-        user.Rename(displayName, timeService.Now());
+        user.Rename(displayName, time.GetUtcNow().UtcDateTime);
 
         if (!await dbContext.SaveWithFreeTagAsync(user, logger, cancellationToken))
         {

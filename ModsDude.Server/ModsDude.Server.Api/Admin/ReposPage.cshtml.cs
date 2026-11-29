@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain;
 using ModsDude.Server.Domain.Invites;
 using ModsDude.Server.Domain.RepoMemberships;
@@ -23,7 +22,7 @@ public class ReposPageModel(
     IUnitOfWork unitOfWork,
     IAdminMemberships memberships,
     IRetentionSweeper retentionSweeper,
-    ITimeService timeService,
+    TimeProvider time,
     ILogger<ReposPageModel> logger)
     : PageModel
 {
@@ -50,7 +49,7 @@ public class ReposPageModel(
     public async Task OnGetAsync(Guid? open, CancellationToken cancellationToken)
     {
         Open = open;
-        var now = timeService.Now();
+        var now = time.GetUtcNow().UtcDateTime;
 
         var repos = await dbContext.Repos
             .AsNoTracking()
@@ -210,7 +209,7 @@ public class ReposPageModel(
             return ShowError(repoId, _repoGone);
         }
 
-        repo.Archive(timeService.Now());
+        repo.Archive(time.GetUtcNow().UtcDateTime);
 
         if (await CommitAsync(repoId, cancellationToken) is false)
         {
@@ -293,7 +292,7 @@ public class ReposPageModel(
             return ShowError(repoId, _repoGone);
         }
 
-        var result = await retentionSweeper.PruneNowAsync(id, history, timeService.Now(), cancellationToken);
+        var result = await retentionSweeper.PruneNowAsync(id, history, time.GetUtcNow().UtcDateTime, cancellationToken);
 
         logger.LogInformation("Admin {Operator} pruned {History} in repo {RepoId}: {Deleted} deleted, {Failures} failures.",
             User.OperatorName(), history, repoId, result.Deleted, result.Failures);
@@ -347,7 +346,7 @@ public class ReposPageModel(
             return ShowError(repoId, "Max uses must be at least 1.");
         }
 
-        var now = timeService.Now();
+        var now = time.GetUtcNow().UtcDateTime;
         var invite = await dbContext.IssueAsync(
             code => new RepoInvite(
                 id,
@@ -375,7 +374,7 @@ public class ReposPageModel(
             return ShowError(repoId, "That invite no longer exists.");
         }
 
-        var now = timeService.Now();
+        var now = time.GetUtcNow().UtcDateTime;
 
         if (invite.GetOwnStatus(now) is InviteStatus.Active)
         {

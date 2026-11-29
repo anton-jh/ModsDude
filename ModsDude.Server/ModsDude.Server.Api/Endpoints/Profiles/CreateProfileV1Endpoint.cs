@@ -4,7 +4,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Profiles;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
@@ -40,7 +39,7 @@ public class CreateProfileV1Endpoint : IEndpoint
         CreateProfileRequest request,
         ClaimsPrincipal claimsPrincipal,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         IRetentionUpkeep retentionUpkeep,
         ILogger<CreateProfileV1Endpoint> logger,
@@ -96,7 +95,7 @@ public class CreateProfileV1Endpoint : IEndpoint
             return TypedResults.BadRequest(problem);
         }
 
-        var now = timeService.Now();
+        var now = time.GetUtcNow().UtcDateTime;
         var profile = new Profile(new RepoId(repoId), new ProfileName(request.Name), now, requestId);
 
         // A profile is never without a revision: an empty mod list is revision 1 pinning nothing,

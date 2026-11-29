@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Persistence.DbContexts;
 using ModsDude.Server.Persistence.Extensions.EntityExtensions;
@@ -46,13 +45,13 @@ public class GetGameActivityV1Endpoint : IEndpoint
         Guid? repoId,
         HttpContext httpContext,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         CancellationToken cancellationToken)
     {
         var rows = await dbContext.GetVisibleToAsync(
             httpContext.User.GetUserId(),
             repoId is Guid only ? new RepoId(only) : null,
-            timeService.Now() - Window,
+            time.GetUtcNow().UtcDateTime - Window,
             cancellationToken);
 
         return TypedResults.Ok(rows.Select(x => new GameActivityDto(

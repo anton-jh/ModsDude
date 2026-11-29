@@ -1,7 +1,6 @@
 using Azure.Storage.Blobs;
 using Azure.Storage.Sas;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Mods;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Storage;
@@ -13,7 +12,7 @@ internal class ModStorageService(
     BlobServiceClient blobServiceClient,
     IBlobContainers blobContainers,
     IUserDelegationKeyCache keyCache,
-    ITimeService timeService)
+    TimeProvider time)
     : IModStorageService
 {
     public string ContentHashMetadataKey => StoredBlob.ContentHashKey;
@@ -37,7 +36,7 @@ internal class ModStorageService(
             keyCache,
             Container().GetBlobClient(BlobNames.Upload(repoId, userId, uploadId)),
             BlobSasPermissions.Create | BlobSasPermissions.Write,
-            new DateTimeOffset(timeService.Now()),
+            new DateTimeOffset(time.GetUtcNow().UtcDateTime),
             cancellationToken);
     }
 
@@ -47,7 +46,7 @@ internal class ModStorageService(
             keyCache,
             Container().GetBlobClient(BlobNames.Mod(repoId, modId, versionId)),
             BlobSasPermissions.Read,
-            new DateTimeOffset(timeService.Now()),
+            new DateTimeOffset(time.GetUtcNow().UtcDateTime),
             cancellationToken);
     }
 

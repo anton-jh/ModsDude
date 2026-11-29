@@ -6,7 +6,6 @@ using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Api.Maintenance;
 using ModsDude.Server.Application.Authorization;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Mods;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
@@ -51,7 +50,7 @@ public class CreateModUploadLinkV1Endpoint : IEndpoint
         IModStorageService modStorageService,
         IStorageMaintenance storageMaintenance,
         IOptions<StorageMaintenanceOptions> maintenanceOptions,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         CancellationToken cancellationToken)
     {
@@ -125,7 +124,7 @@ public class CreateModUploadLinkV1Endpoint : IEndpoint
 
         var link = await modStorageService.GetUploadLink(repoId, userId, uploadId, cancellationToken);
 
-        dbContext.FileTransfers.Add(new FileTransfer(repoId, userId, TransferredFile.Mod, TransferDirection.Upload, request.SizeBytes, timeService.Now()));
+        dbContext.FileTransfers.Add(new FileTransfer(repoId, userId, TransferredFile.Mod, TransferDirection.Upload, request.SizeBytes, time.GetUtcNow().UtcDateTime));
         await unitOfWork.CommitAsync(cancellationToken);
 
         return TypedResults.Ok(new CreateModUploadLinkResponse(link, uploadId.Value, modStorageService.ContentHashMetadataKey));

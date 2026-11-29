@@ -3,7 +3,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Authorization;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Savegames;
@@ -77,7 +76,7 @@ public class CreateSavegameUploadLinkV1Endpoint : IEndpoint
         ClaimsPrincipal claimsPrincipal,
         ApplicationDbContext dbContext,
         ISavegameStorageService savegameStorageService,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         CancellationToken cancellationToken)
     {
@@ -123,7 +122,7 @@ public class CreateSavegameUploadLinkV1Endpoint : IEndpoint
 
         var link = await savegameStorageService.GetUploadLink(new(request.RepoId), userId, uploadId, cancellationToken);
 
-        dbContext.FileTransfers.Add(new FileTransfer(new(request.RepoId), userId, TransferredFile.Savegame, TransferDirection.Upload, request.SizeBytes, timeService.Now()));
+        dbContext.FileTransfers.Add(new FileTransfer(new(request.RepoId), userId, TransferredFile.Savegame, TransferDirection.Upload, request.SizeBytes, time.GetUtcNow().UtcDateTime));
         await unitOfWork.CommitAsync(cancellationToken);
 
         return TypedResults.Ok(new CreateSavegameUploadLinkResponse(link, uploadId.Value, false, savegameStorageService.ContentHashMetadataKey));

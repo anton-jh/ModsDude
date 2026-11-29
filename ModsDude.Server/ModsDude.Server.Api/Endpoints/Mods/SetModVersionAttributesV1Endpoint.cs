@@ -4,7 +4,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Mods;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
@@ -34,7 +33,7 @@ public class SetModVersionAttributesV1Endpoint : IEndpoint
         Guid repoId, string modId, string versionId,
         SetModVersionAttributesRequest request,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         CancellationToken cancellationToken)
     {
@@ -56,7 +55,7 @@ public class SetModVersionAttributesV1Endpoint : IEndpoint
             return VersionNotFound(key.Repo, key.Mod, key.Version);
         }
 
-        modVersion.SetAttributes(attributes, request.AttributesRevision, timeService.Now());
+        modVersion.SetAttributes(attributes, request.AttributesRevision, time.GetUtcNow().UtcDateTime);
 
         try
         {
@@ -76,7 +75,7 @@ public class SetModVersionAttributesV1Endpoint : IEndpoint
 
             if (modVersion.AttributesRevision < request.AttributesRevision)
             {
-                modVersion.SetAttributes(attributes, request.AttributesRevision, timeService.Now());
+                modVersion.SetAttributes(attributes, request.AttributesRevision, time.GetUtcNow().UtcDateTime);
                 await unitOfWork.CommitAsync(cancellationToken);
             }
         }

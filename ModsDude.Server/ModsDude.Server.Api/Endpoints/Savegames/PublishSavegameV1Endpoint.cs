@@ -4,7 +4,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Profiles;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
@@ -74,7 +73,7 @@ public class PublishSavegameV1Endpoint : IEndpoint
         ClaimsPrincipal claimsPrincipal,
         ApplicationDbContext dbContext,
         IStagedUploads stagedUploads,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         IRetentionUpkeep retentionUpkeep,
         CancellationToken cancellationToken)
@@ -136,7 +135,7 @@ public class PublishSavegameV1Endpoint : IEndpoint
         // already, or copied there from the upload.
         var context = await BlobLabelContext.ReadAsync(dbContext, repo, userId, cancellationToken);
         var label = new SavegameBlobLabel(
-            context.RepoId, context.RepoName, context.Game, context.AddedBy, context.AddedByName, timeService.Now(),
+            context.RepoId, context.RepoName, context.Game, context.AddedBy, context.AddedByName, time.GetUtcNow().UtcDateTime,
             savegameId, new SavegameName(request.Name).Value);
 
         var uploadId = request.UploadId is Guid upload ? new UploadId(upload) : (UploadId?)null;
@@ -147,7 +146,7 @@ public class PublishSavegameV1Endpoint : IEndpoint
             return TypedResults.BadRequest(refused);
         }
 
-        var now = timeService.Now();
+        var now = time.GetUtcNow().UtcDateTime;
 
         var savegame = new Savegame(repo, new SavegameName(request.Name), profileId, now)
         {

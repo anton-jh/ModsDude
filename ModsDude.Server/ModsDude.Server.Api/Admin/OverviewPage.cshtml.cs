@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using ModsDude.Server.Api.Accounts;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Backups;
 using ModsDude.Server.Domain.Invites;
 using ModsDude.Server.Domain.Repos;
@@ -18,7 +17,7 @@ public class OverviewPageModel(
     ApplicationDbContext dbContext,
     IBackupStorageService backupStorage,
     TokenCertificateStatus tokenCertificates,
-    ITimeService timeService)
+    TimeProvider time)
     : PageModel
 {
     private const int _largestListed = 10;
@@ -61,7 +60,7 @@ public class OverviewPageModel(
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        var now = timeService.Now();
+        var now = time.GetUtcNow().UtcDateTime;
 
         ExpiringTokenCertificates = tokenCertificates.ExpiringBy(now);
         TokenCertificatesCheckedAt = now;

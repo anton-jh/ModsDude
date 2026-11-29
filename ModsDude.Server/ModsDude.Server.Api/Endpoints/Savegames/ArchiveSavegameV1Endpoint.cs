@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Savegames;
@@ -44,7 +43,7 @@ public class ArchiveSavegameV1Endpoint : IEndpoint
     private static async Task<Results<Ok, BadRequest<CustomProblemDetails>>> Archive(
         Guid repoId, Guid savegameId,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         CancellationToken cancellationToken)
     {
@@ -54,7 +53,7 @@ public class ArchiveSavegameV1Endpoint : IEndpoint
             return TypedResults.BadRequest(Problems.NotFound);
         }
 
-        savegame.Archive(timeService.Now());
+        savegame.Archive(time.GetUtcNow().UtcDateTime);
 
         try
         {

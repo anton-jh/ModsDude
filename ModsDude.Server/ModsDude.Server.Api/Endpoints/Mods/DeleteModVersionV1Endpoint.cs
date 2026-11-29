@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Mods;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
@@ -28,7 +27,7 @@ public class DeleteModVersionV1Endpoint : IEndpoint
     private static async Task<Results<Ok, BadRequest<CustomProblemDetails>>> Delete(
         Guid repoId, string modId, string versionId,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         IRetentionUpkeep retentionUpkeep,
         CancellationToken cancellationToken)
@@ -63,7 +62,7 @@ public class DeleteModVersionV1Endpoint : IEndpoint
 
         // Its file is queued for deletion by the database's delete trigger.
         dbContext.ModVersions.Remove(modVersion);
-        ModVersionSequencer.CloseGap(remaining, modVersion, timeService.Now());
+        ModVersionSequencer.CloseGap(remaining, modVersion, time.GetUtcNow().UtcDateTime);
 
         // Off every ignore list in the repo, in the same commit, so a version imported again later is
         // offered again.

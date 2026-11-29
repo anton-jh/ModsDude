@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Storage;
 using ModsDude.Server.Persistence.DbContexts;
 
@@ -14,7 +13,7 @@ namespace ModsDude.Server.Persistence.Storage;
 public class BlobDeleter(
     ApplicationDbContext dbContext,
     IBlobContainers blobs,
-    ITimeService timeService,
+    TimeProvider time,
     ILogger<BlobDeleter> logger)
     : IBlobDeleter
 {
@@ -27,7 +26,7 @@ public class BlobDeleter(
         var isReferenced = await dbContext.IsReferencedAsync(candidate.Container, candidate.BlobName, cancellationToken);
         var isRequeued = !await dbContext.BlobDeletionCandidates.AnyAsync(x => x.Id == candidate.Id && x.Requeued == candidate.Requeued, cancellationToken);
 
-        var decision = BlobDeletionRule.Decide(candidate, stored, isReferenced, isRequeued, timeService.Now(), minimumAge);
+        var decision = BlobDeletionRule.Decide(candidate, stored, isReferenced, isRequeued, time.GetUtcNow().UtcDateTime, minimumAge);
 
         switch (decision.Verdict)
         {
@@ -72,7 +71,7 @@ public class BlobDeleter(
 
     private async Task<DeletedBlob> RecordAsync(BlobDeletionCandidate candidate, StoredBlob stored, string container)
     {
-        var record = new DeletedBlob(candidate, stored, timeService.Now());
+        var record = new DeletedBlob(candidate, stored, time.GetUtcNow().UtcDateTime);
 
         try
         {

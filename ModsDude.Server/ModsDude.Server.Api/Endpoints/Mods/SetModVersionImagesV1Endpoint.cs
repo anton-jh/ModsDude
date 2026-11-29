@@ -3,7 +3,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Mods;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
@@ -48,7 +47,7 @@ public class SetModVersionImagesV1Endpoint : IEndpoint
         SetModVersionImagesRequest request,
         ApplicationDbContext dbContext,
         IModImageStorageService imageStorageService,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         CancellationToken cancellationToken)
     {
@@ -93,7 +92,7 @@ public class SetModVersionImagesV1Endpoint : IEndpoint
             return TypedResults.BadRequest(Problems.ImageDoesNotExist(absent));
         }
 
-        modVersion.SetImages(images, timeService.Now());
+        modVersion.SetImages(images, time.GetUtcNow().UtcDateTime);
         await unitOfWork.CommitAsync(cancellationToken);
 
         return TypedResults.Ok(ModDto.FromModel(modVersion));

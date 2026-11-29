@@ -4,7 +4,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Savegames;
@@ -62,7 +61,7 @@ public class RestoreSavegameSnapshotV1Endpoint : IEndpoint
         RestoreSavegameSnapshotRequest request,
         ClaimsPrincipal claimsPrincipal,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         IRetentionUpkeep retentionUpkeep,
         ISavegameStorageService savegameStorageService,
@@ -109,7 +108,7 @@ public class RestoreSavegameSnapshotV1Endpoint : IEndpoint
             return TypedResults.BadRequest(Problems.NotFound.With(x => x.Detail = $"Savegame '{savegameId}' has no snapshot {number}"));
         }
 
-        var now = timeService.Now();
+        var now = time.GetUtcNow().UtcDateTime;
 
         // Claimed, so a deletion run cannot delete the blob while the source snapshot is deleted
         // before this commits. A blob that has gone is refused over: the source may have been deleted,

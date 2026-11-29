@@ -17,7 +17,6 @@ using ModsDude.Server.Api.Maintenance;
 using ModsDude.Server.Api.ModHub;
 using ModsDude.Server.Api.Middleware.UserLoading;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Persistence.DbContexts;
 using ModsDude.Server.Persistence.Retention;
 using ModsDude.Server.Persistence.Statistics;
@@ -187,7 +186,7 @@ if (!isDescribingOnly)
 }
 
 builder.Services
-    .AddSingleton<ITimeService, TimeService>();
+    .AddSingleton(TimeProvider.System);
 
 builder.Services
     .AddDbContext<ApplicationDbContext>(options =>
@@ -308,7 +307,7 @@ if (!app.Services.GetRequiredService<IOptions<DeployOptions>>().Value.IsConfigur
     app.Logger.LogInformation("No deploy token is configured, so CI cannot announce updates to clients.");
 }
 
-foreach (var certificate in app.Services.GetRequiredService<TokenCertificateStatus>().ExpiringBy(app.Services.GetRequiredService<ITimeService>().Now()))
+foreach (var certificate in app.Services.GetRequiredService<TokenCertificateStatus>().ExpiringBy(app.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime))
 {
     app.Logger.LogWarning(
         "The token {Certificate} certificate runs out at {NotAfter:u}. Replace both with scripts/new-token-certificates.ps1.",

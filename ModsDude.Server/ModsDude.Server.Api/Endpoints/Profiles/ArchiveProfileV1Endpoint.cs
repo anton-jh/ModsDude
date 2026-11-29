@@ -4,7 +4,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Profiles;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
@@ -47,7 +46,7 @@ public class ArchiveProfileV1Endpoint : IEndpoint
     private static async Task<Results<Ok<ProfileDto>, BadRequest<CustomProblemDetails>>> Archive(
         Guid repoId, Guid profileId,
         ApplicationDbContext dbContext,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         CancellationToken cancellationToken)
     {
@@ -57,7 +56,7 @@ public class ArchiveProfileV1Endpoint : IEndpoint
             return TypedResults.BadRequest(Problems.NotFound);
         }
 
-        profile.Archive(timeService.Now());
+        profile.Archive(time.GetUtcNow().UtcDateTime);
 
         try
         {

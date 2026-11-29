@@ -4,7 +4,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Authorization;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Users;
 using ModsDude.Server.Persistence.DbContexts;
@@ -29,7 +28,7 @@ public class CreateRepoV1Endpoint : IEndpoint
 
     private static async Task<Results<Ok<RepoDto>, BadRequest<CustomProblemDetails>, Forbidden<CustomProblemDetails>>> CreateRepo(
         CreateRepoRequest request,
-        ITimeService timeService,
+        TimeProvider time,
         ApplicationDbContext dbContext,
         HttpContext httpContext,
         ILogger<CreateRepoV1Endpoint> logger,
@@ -59,7 +58,7 @@ public class CreateRepoV1Endpoint : IEndpoint
             return TypedResults.Ok(RepoDto.FromModel(original));
         }
 
-        var now = timeService.Now();
+        var now = time.GetUtcNow().UtcDateTime;
 
         // Names are not unique: somebody else's repo may already be called this, and so may one of
         // the caller's own. The tag keeps them apart in a list.

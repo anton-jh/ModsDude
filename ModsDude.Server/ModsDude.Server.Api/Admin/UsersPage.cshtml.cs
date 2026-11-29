@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Users;
@@ -16,7 +15,7 @@ public class UsersPageModel(
     ApplicationDbContext dbContext,
     IUnitOfWork unitOfWork,
     IAdminMemberships memberships,
-    ITimeService timeService,
+    TimeProvider time,
     ILogger<UsersPageModel> logger)
     : PageModel
 {
@@ -53,7 +52,7 @@ public class UsersPageModel(
             .ToListAsync(cancellationToken))
             .ToLookup(x => x.UserId);
 
-        var trafficTotals = await dbContext.FileTransfers.GetTotalsSinceAsync(timeService.Now().AddDays(-AdminWindows.TrafficDays), cancellationToken);
+        var trafficTotals = await dbContext.FileTransfers.GetTotalsSinceAsync(time.GetUtcNow().UtcDateTime.AddDays(-AdminWindows.TrafficDays), cancellationToken);
         var traffic = trafficTotals.ToLookup(x => x.UserId);
         var trafficPerRepo = trafficTotals.ToLookup(x => (x.UserId, x.RepoId));
 
@@ -99,7 +98,7 @@ public class UsersPageModel(
             return ShowError(userId, _userGone);
         }
 
-        user.Block(timeService.Now());
+        user.Block(time.GetUtcNow().UtcDateTime);
         await unitOfWork.CommitAsync(cancellationToken);
         logger.LogInformation("Admin {Operator} blocked user {UserId}.", User.OperatorName(), userId);
 
@@ -161,7 +160,7 @@ public class UsersPageModel(
         }
 
         var previous = user.DisplayName;
-        user.Rename(displayName, timeService.Now());
+        user.Rename(displayName, time.GetUtcNow().UtcDateTime);
 
         if (!await dbContext.SaveWithFreeTagAsync(user, logger, cancellationToken))
         {
@@ -181,7 +180,7 @@ public class UsersPageModel(
             return ShowError(userId, _userGone);
         }
 
-        user.SetAvatar(null, timeService.Now());
+        user.SetAvatar(null, time.GetUtcNow().UtcDateTime);
         await unitOfWork.CommitAsync(cancellationToken);
         logger.LogInformation("Admin {Operator} removed the avatar of user {UserId}.", User.OperatorName(), userId);
 

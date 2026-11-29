@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Api.Invites;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Invites;
 using ModsDude.Server.Domain.Users;
 using ModsDude.Server.Persistence.Accounts;
@@ -17,7 +16,7 @@ public class AccountSignUp(
     ApplicationDbContext dbContext,
     UserManager<UserAccount> userManager,
     IInviteCodeLookup inviteCodes,
-    ITimeService timeService,
+    TimeProvider time,
     ILogger<AccountSignUp> logger)
     : IAccountSignUp
 {
@@ -64,7 +63,7 @@ public class AccountSignUp(
         var email = form.Email.Trim();
 
         // Tracked but not saved yet: the password rules find the user, and its name, in the change tracker.
-        var user = UserSignUp.Create(userId, displayName, timeService.Now(), trustCode, invites);
+        var user = UserSignUp.Create(userId, displayName, time.GetUtcNow().UtcDateTime, trustCode, invites);
         dbContext.Users.Add(user);
 
         var account = new UserAccount
@@ -187,7 +186,7 @@ public class AccountSignUp(
             return null;
         }
 
-        if (lookup.Value.GetStatus(timeService.Now()) is var status and not TrustCodeStatus.Active)
+        if (lookup.Value.GetStatus(time.GetUtcNow().UtcDateTime) is var status and not TrustCodeStatus.Active)
         {
             errors.Add(new(SignUpField.TrustCode, Problems.TrustCodeNotUsable(status).Detail!));
             return null;
@@ -225,7 +224,7 @@ public class AccountSignUp(
                 continue;
             }
 
-            if (repo.GetInviteStatus(invite, timeService.Now()) is var status and not InviteStatus.Active)
+            if (repo.GetInviteStatus(invite, time.GetUtcNow().UtcDateTime) is var status and not InviteStatus.Active)
             {
                 errors.Add(new(SignUpField.InviteCode, Problems.InviteNotUsable(status).Detail!, index));
                 continue;

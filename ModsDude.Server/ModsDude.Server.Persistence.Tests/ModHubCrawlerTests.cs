@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
+using Microsoft.Extensions.Time.Testing;
 using ModsDude.Server.Domain.ModHub;
 using ModsDude.Server.ModHub;
 using Npgsql;
@@ -12,12 +12,12 @@ namespace ModsDude.Server.Persistence.Tests;
 [Collection(nameof(DatabaseCollection))]
 public class ModHubCrawlerTests(DatabaseFixture fixture)
 {
-    private static readonly DateTime _start = new(2026, 6, 1, 17, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTimeOffset _start = new(2026, 6, 1, 17, 0, 0, TimeSpan.Zero);
     private static readonly TimeSpan _sweepInterval = TimeSpan.FromDays(7);
 
     private readonly string _game = $"t{Guid.NewGuid():N}";
     private readonly FakeModHubSite _site = new();
-    private readonly Clock _clock = new() { Current = _start };
+    private readonly FakeTimeProvider _clock = new(_start);
 
 
     [Fact]
@@ -99,18 +99,18 @@ public class ModHubCrawlerTests(DatabaseFixture fixture)
         _site.List([1, 2, 3], [4, 5, 6]);
         await CrawlAsync();
 
-        _clock.Current = _start + _sweepInterval - TimeSpan.FromHours(1);
+        _clock.SetUtcNow(_start + _sweepInterval - TimeSpan.FromHours(1));
         _site.ForgetRequests();
         await CrawlAsync();
 
         Assert.Equal([0], _site.PagesRead);
 
-        _clock.Current = _start + _sweepInterval;
+        _clock.SetUtcNow(_start + _sweepInterval);
         _site.ForgetRequests();
         await CrawlAsync();
 
         Assert.Equal([0, 1, 2, 0], _site.PagesRead);
-        Assert.Equal(_clock.Current, (await StateAsync()).SweepCompletedAt);
+        Assert.Equal(_clock.GetUtcNow(), (await StateAsync()).SweepCompletedAt);
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public class ModHubCrawlerTests(DatabaseFixture fixture)
         // 100 is new; 3 was updated and lifted to the top.
         _site.List([100, 3, 1, 2], [4, 5, 6, 7], [8, 9]);
         _site.Versions[3] = "2.0";
-        _clock.Current = _start.AddDays(1);
+        _clock.SetUtcNow(_start.AddDays(1));
         _site.ForgetRequests();
         await CrawlAsync();
 
@@ -132,7 +132,7 @@ public class ModHubCrawlerTests(DatabaseFixture fixture)
 
         var state = await StateAsync();
         Assert.Equal([100, 3, 1, 2], state.HeadModIds);
-        Assert.Equal(_clock.Current, state.PolledAt);
+        Assert.Equal(_clock.GetUtcNow(), state.PolledAt);
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public class ModHubCrawlerTests(DatabaseFixture fixture)
         await CrawlAsync();
 
         _site.List([11, 12], [13, 14], [15, 16], [1, 2], [3, 4]);
-        _clock.Current = _start.AddDays(1);
+        _clock.SetUtcNow(_start.AddDays(1));
         _site.ForgetRequests();
         await CrawlAsync(pollPageLimit: 2);
 
@@ -158,15 +158,15 @@ public class ModHubCrawlerTests(DatabaseFixture fixture)
         await CrawlAsync();
 
         _site.List([3, 4, 1, 2]);
-        _clock.Current = _start.AddDays(1);
+        _clock.SetUtcNow(_start.AddDays(1));
         await CrawlAsync();
 
-        _clock.Current = _start.AddDays(2);
+        _clock.SetUtcNow(_start.AddDays(2));
         _site.ForgetRequests();
         await CrawlAsync(refreshPerPoll: 2);
 
         Assert.Equal([1, 2], _site.ModsRead.Order());
-        Assert.Equal(_clock.Current, (await StoredAsync(1)).FetchedAt);
+        Assert.Equal(_clock.GetUtcNow(), (await StoredAsync(1)).FetchedAt);
         Assert.Equal(_start.AddDays(1), (await StoredAsync(3)).FetchedAt);
     }
 
@@ -178,7 +178,7 @@ public class ModHubCrawlerTests(DatabaseFixture fixture)
 
         _site.List([1, 3]);
         _site.Versions.Remove(2);
-        _clock.Current = _start.AddDays(1);
+        _clock.SetUtcNow(_start.AddDays(1));
         await CrawlAsync(refreshPerPoll: 3);
 
         Assert.Equal([1, 3], await StoredIdsAsync());
@@ -192,7 +192,7 @@ public class ModHubCrawlerTests(DatabaseFixture fixture)
         var before = await StateAsync();
 
         _site.List();
-        _clock.Current = _start + _sweepInterval;
+        _clock.SetUtcNow(_start + _sweepInterval);
         var outcome = await CrawlAsync(refreshPerPoll: 3);
 
         Assert.Equal([new ModHubGameCrawl(_game, ModHubGameCrawlResult.Unreadable)], outcome.Games);
@@ -334,12 +334,4 @@ public class ModHubCrawlerTests(DatabaseFixture fixture)
     }
 
 
-    private sealed record StoredMod(int ModHubId, string Version, DateTimeOffset FetchedAt);
-
-    private sealed class Clock : ITimeService
-    {
-        public DateTime Current { get; set; }
-
-        public DateTime Now() => Current;
-    }
-}
+    private sealed record StoredMod(int ModHubId, string Version, DateTimeOffset FetchedAt);}

@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Exceptions;
 using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Users;
@@ -16,7 +15,7 @@ namespace ModsDude.Server.Persistence.Accounts;
 /// </summary>
 public class UnconfirmedAccountPruner(
     ApplicationDbContext dbContext,
-    ITimeService timeService,
+    TimeProvider time,
     ILogger<UnconfirmedAccountPruner> logger)
     : IUnconfirmedAccountPruner
 {
@@ -25,7 +24,7 @@ public class UnconfirmedAccountPruner(
 
     public async Task<UnconfirmedAccountPruneResult> PruneAsync(CancellationToken cancellationToken)
     {
-        var cutoff = timeService.Now() - ConfirmationPeriod;
+        var cutoff = time.GetUtcNow().UtcDateTime - ConfirmationPeriod;
 
         var unconfirmed = await dbContext.UserAccounts
             .AsNoTracking()

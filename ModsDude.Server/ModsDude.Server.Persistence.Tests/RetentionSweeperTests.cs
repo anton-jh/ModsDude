@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using ModsDude.Server.Application.Services;
+using Microsoft.Extensions.Time.Testing;
 using ModsDude.Server.Domain.Mods;
 using ModsDude.Server.Domain.Profiles;
 using ModsDude.Server.Domain.Repos;
@@ -521,7 +521,7 @@ public class RetentionSweeperTests(DatabaseFixture fixture)
     }
 
     private static IRetentionUpkeep CreateUpkeep(ApplicationDbContext dbContext)
-        => new RetentionUpkeep(dbContext, new FixedTime(), NullLogger<RetentionUpkeep>.Instance);
+        => new RetentionUpkeep(dbContext, new FakeTimeProvider(_now), NullLogger<RetentionUpkeep>.Instance);
 
     private async Task<List<(int Number, DeletionSchedule? Schedule)>> SnapshotSchedulesAsync(RepoId repoId, SavegameId savegameId)
     {
@@ -716,11 +716,5 @@ public class RetentionSweeperTests(DatabaseFixture fixture)
         await dbContext.SaveChangesAsync();
 
         return profile.Id;
-    }
-
-
-    private class FixedTime : ITimeService
-    {
-        public DateTime Now() => _now.UtcDateTime;
     }
 }

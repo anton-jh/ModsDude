@@ -6,7 +6,6 @@ using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Api.Invites;
 using ModsDude.Server.Application.Dependencies;
 using ModsDude.Server.Application.Exceptions;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Invites;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Persistence.DbContexts;
@@ -45,7 +44,7 @@ public class RedeemInviteV1Endpoint : IEndpoint
         ApplicationDbContext dbContext,
         IInviteCodeLookup inviteCodes,
         IUnitOfWork unitOfWork,
-        ITimeService timeService,
+        TimeProvider time,
         CancellationToken cancellationToken)
     {
         var lookup = await inviteCodes.FindInviteAsync(request.Code, cancellationToken);
@@ -67,7 +66,7 @@ public class RedeemInviteV1Endpoint : IEndpoint
             return TypedResults.Ok(new RepoMembershipDto(RepoDto.FromModel(repo), existing.Level));
         }
 
-        var now = timeService.Now();
+        var now = time.GetUtcNow().UtcDateTime;
 
         var status = repo.GetInviteStatus(invite, now);
         if (status is not InviteStatus.Active)

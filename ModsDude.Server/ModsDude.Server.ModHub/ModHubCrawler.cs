@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.ModHub;
 using ModsDude.Server.Persistence;
 using ModsDude.Server.Persistence.DbContexts;
@@ -34,7 +33,7 @@ namespace ModsDude.Server.ModHub;
 public class ModHubCrawler(
     ApplicationDbContext dbContext,
     IModHubSite site,
-    ITimeService timeService,
+    TimeProvider time,
     ILogger<ModHubCrawler> logger)
     : IModHubCrawler
 {
@@ -110,7 +109,7 @@ public class ModHubCrawler(
 
         var run = new GameRun(game, state);
 
-        if (state.IsSweepDue(timeService.Now(), settings.SweepInterval))
+        if (state.IsSweepDue(time.GetUtcNow().UtcDateTime, settings.SweepInterval))
         {
             await SweepAsync(run, cancellationToken);
         }
@@ -136,7 +135,7 @@ public class ModHubCrawler(
             {
                 var pages = run.State.SweepPage;
 
-                run.State.CompleteSweep(timeService.Now());
+                run.State.CompleteSweep(time.GetUtcNow().UtcDateTime);
                 await SaveAsync(cancellationToken);
 
                 logger.LogInformation(
@@ -194,7 +193,7 @@ public class ModHubCrawler(
             await FetchAsync(run, id, cancellationToken);
         }
 
-        run.State.RecordPoll(firstPage ?? [], timeService.Now());
+        run.State.RecordPoll(firstPage ?? [], time.GetUtcNow().UtcDateTime);
         await SaveAsync(cancellationToken);
 
         if (changed.Count > 0)
@@ -262,11 +261,11 @@ public class ModHubCrawler(
 
         if (stored is null)
         {
-            dbContext.ModHubMods.Add(ModHubMod.Create(run.Game, modHubId, details, timeService.Now()));
+            dbContext.ModHubMods.Add(ModHubMod.Create(run.Game, modHubId, details, time.GetUtcNow().UtcDateTime));
         }
         else
         {
-            stored.Apply(details, timeService.Now());
+            stored.Apply(details, time.GetUtcNow().UtcDateTime);
         }
     }
 

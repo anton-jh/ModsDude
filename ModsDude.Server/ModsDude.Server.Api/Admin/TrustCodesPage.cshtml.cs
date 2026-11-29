@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Invites;
 using ModsDude.Server.Domain.Users;
 using ModsDude.Server.Persistence.DbContexts;
@@ -14,7 +13,7 @@ namespace ModsDude.Server.Api.Admin;
 public class TrustCodesPageModel(
     ApplicationDbContext dbContext,
     IUnitOfWork unitOfWork,
-    ITimeService timeService,
+    TimeProvider time,
     ILogger<TrustCodesPageModel> logger)
     : PageModel
 {
@@ -31,7 +30,7 @@ public class TrustCodesPageModel(
 
     public async Task OnGetAsync(Guid? issued, CancellationToken cancellationToken)
     {
-        var now = timeService.Now();
+        var now = time.GetUtcNow().UtcDateTime;
         var trustCodes = await dbContext.TrustCodes.GetLatestAsync(_listedCodes, cancellationToken);
 
         var redeemers = trustCodes
@@ -63,7 +62,7 @@ public class TrustCodesPageModel(
             return ShowError("Pick when the trust code expires.");
         }
 
-        var now = timeService.Now();
+        var now = time.GetUtcNow().UtcDateTime;
         var trustCode = await dbContext.IssueAsync(
             code => new TrustCode(code, request, now, now.AddHours(expiresInHours)),
             ct => dbContext.TrustCodes.GetByRequestIdAsync(request, ct),
@@ -99,7 +98,7 @@ public class TrustCodesPageModel(
             return ShowError("That trust code has been revoked.");
         }
 
-        var now = timeService.Now();
+        var now = time.GetUtcNow().UtcDateTime;
         var expiresAt = now.AddHours(expiresInHours);
         trustCode.ChangeExpiry(expiresAt, now);
 
@@ -138,7 +137,7 @@ public class TrustCodesPageModel(
             return ShowError("That trust code has already been redeemed.");
         }
 
-        trustCode.Revoke(timeService.Now());
+        trustCode.Revoke(time.GetUtcNow().UtcDateTime);
 
         try
         {

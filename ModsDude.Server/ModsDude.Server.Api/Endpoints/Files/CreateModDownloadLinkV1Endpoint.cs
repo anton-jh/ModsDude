@@ -4,7 +4,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.ErrorHandling;
 using ModsDude.Server.Application.Authorization;
 using ModsDude.Server.Application.Dependencies;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Mods;
 using ModsDude.Server.Domain.RepoMemberships;
 using ModsDude.Server.Domain.Repos;
@@ -33,7 +32,7 @@ public class CreateModDownloadLinkV1Endpoint : IEndpoint
         ClaimsPrincipal claimsPrincipal,
         ApplicationDbContext dbContext,
         IModStorageService modStorageService,
-        ITimeService timeService,
+        TimeProvider time,
         IUnitOfWork unitOfWork,
         CancellationToken cancellationToken)
     {
@@ -73,7 +72,7 @@ public class CreateModDownloadLinkV1Endpoint : IEndpoint
 
         var link = await modStorageService.GetDownloadLink(repoId, modId, versionId, cancellationToken);
 
-        dbContext.FileTransfers.Add(new FileTransfer(repoId, userId, TransferredFile.Mod, TransferDirection.Download, size, timeService.Now()));
+        dbContext.FileTransfers.Add(new FileTransfer(repoId, userId, TransferredFile.Mod, TransferDirection.Download, size, time.GetUtcNow().UtcDateTime));
         await unitOfWork.CommitAsync(cancellationToken);
 
         return TypedResults.Ok(new CreateModDownloadLinkResponse(link));

@@ -1,4 +1,3 @@
-using ModsDude.Server.Application.Services;
 
 namespace ModsDude.Server.Api.Deploy;
 
@@ -22,7 +21,7 @@ public interface IUpdateAnnouncement
 /// In memory: the deploy restarts the API, so the build it brings up starts with no announcement. An
 /// announcement nothing withdraws, such as one from a run whose runner was lost, lapses on its own.
 /// </remarks>
-public sealed class UpdateAnnouncement(ITimeService timeService) : IUpdateAnnouncement
+public sealed class UpdateAnnouncement(TimeProvider time) : IUpdateAnnouncement
 {
     /// <summary>Well past how long a run takes from starting to replacing the API.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(20);
@@ -46,7 +45,7 @@ public sealed class UpdateAnnouncement(ITimeService timeService) : IUpdateAnnoun
     {
         lock (_lock)
         {
-            _announcedAt = Standing() ?? timeService.Now();
+            _announcedAt = Standing() ?? time.GetUtcNow().UtcDateTime;
         }
     }
 
@@ -60,5 +59,5 @@ public sealed class UpdateAnnouncement(ITimeService timeService) : IUpdateAnnoun
 
 
     private DateTime? Standing()
-        => _announcedAt is DateTime at && timeService.Now() - at < Lifetime ? at : null;
+        => _announcedAt is DateTime at && time.GetUtcNow().UtcDateTime - at < Lifetime ? at : null;
 }

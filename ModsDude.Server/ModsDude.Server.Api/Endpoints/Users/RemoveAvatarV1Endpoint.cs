@@ -3,7 +3,6 @@ using ModsDude.Server.Api.Authorization;
 using ModsDude.Server.Api.Dtos;
 using ModsDude.Server.Application.Dependencies;
 using ModsDude.Server.Application.Exceptions;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Persistence.DbContexts;
 using ModsDude.Server.Persistence.Extensions.EntityExtensions;
 using System.Security.Claims;
@@ -28,13 +27,13 @@ public class RemoveAvatarV1Endpoint : IEndpoint
         ClaimsPrincipal claimsPrincipal,
         ApplicationDbContext dbContext,
         IUnitOfWork unitOfWork,
-        ITimeService timeService,
+        TimeProvider time,
         CancellationToken cancellationToken)
     {
         var user = await dbContext.Users.GetAsync(claimsPrincipal.GetUserId(), cancellationToken)
             ?? throw new NotAuthenticatedException();
 
-        user.SetAvatar(null, timeService.Now());
+        user.SetAvatar(null, time.GetUtcNow().UtcDateTime);
 
         await unitOfWork.CommitAsync(cancellationToken);
 

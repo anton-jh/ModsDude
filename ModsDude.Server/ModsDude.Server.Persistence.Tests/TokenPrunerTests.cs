@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using ModsDude.Server.Application.Services;
+using Microsoft.Extensions.Time.Testing;
 using ModsDude.Server.Persistence.Accounts;
 using ModsDude.Server.Persistence.DbContexts;
 using OpenIddict.Abstractions;
@@ -15,7 +15,7 @@ public class TokenPrunerTests : IAsyncLifetime
 
     private readonly ServiceProvider _services = new ServiceCollection()
         .AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(DatabaseFixture.ConnectionString))
-        .AddSingleton<ITimeService>(new FixedTime(_now))
+        .AddSingleton<TimeProvider>(new FakeTimeProvider(_now))
         .AddScoped<ITokenPruner, TokenPruner>()
         .AddOpenIddict()
         .AddCore(options => options.UseEntityFrameworkCore().UseDbContext<ApplicationDbContext>())
@@ -86,11 +86,5 @@ public class TokenPrunerTests : IAsyncLifetime
         using var scope = _services.CreateScope();
 
         return await scope.ServiceProvider.GetRequiredService<IOpenIddictTokenManager>().FindByIdAsync(id) is not null;
-    }
-
-
-    private sealed class FixedTime(DateTime now) : ITimeService
-    {
-        public DateTime Now() => now;
     }
 }

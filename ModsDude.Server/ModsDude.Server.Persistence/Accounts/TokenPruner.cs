@@ -1,4 +1,3 @@
-using ModsDude.Server.Application.Services;
 using OpenIddict.Abstractions;
 
 namespace ModsDude.Server.Persistence.Accounts;
@@ -10,7 +9,7 @@ namespace ModsDude.Server.Persistence.Accounts;
 public class TokenPruner(
     IOpenIddictTokenManager tokens,
     IOpenIddictAuthorizationManager authorizations,
-    ITimeService timeService)
+    TimeProvider time)
     : ITokenPruner
 {
     /// <summary>
@@ -22,7 +21,7 @@ public class TokenPruner(
 
     public async Task<TokenPruneResult> PruneAsync(CancellationToken cancellationToken)
     {
-        var threshold = new DateTimeOffset(DateTime.SpecifyKind(timeService.Now(), DateTimeKind.Utc)) - MinimumAge;
+        var threshold = new DateTimeOffset(DateTime.SpecifyKind(time.GetUtcNow().UtcDateTime, DateTimeKind.Utc)) - MinimumAge;
 
         var prunedTokens = await tokens.PruneAsync(threshold, cancellationToken);
         var prunedAuthorizations = await authorizations.PruneAsync(threshold, cancellationToken);

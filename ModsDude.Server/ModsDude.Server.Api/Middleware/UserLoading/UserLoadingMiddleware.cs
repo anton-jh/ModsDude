@@ -1,5 +1,4 @@
 using ModsDude.Server.Api.ErrorHandling;
-using ModsDude.Server.Application.Services;
 using ModsDude.Server.Domain.Users;
 using ModsDude.Server.Persistence.DbContexts;
 using static OpenIddict.Abstractions.OpenIddictConstants;
@@ -12,7 +11,7 @@ namespace ModsDude.Server.Api.Middleware.UserLoading;
 /// </summary>
 public class UserLoadingMiddleware(
     ApplicationDbContext dbContext,
-    ITimeService timeService)
+    TimeProvider time)
     : IMiddleware
 {
     private static readonly TimeSpan _lastSeenResolution = TimeSpan.FromHours(1);
@@ -56,7 +55,7 @@ public class UserLoadingMiddleware(
     /// <summary>Only once per <see cref="_lastSeenResolution"/>.</summary>
     private async Task TouchUserAsync(User user, CancellationToken cancellationToken)
     {
-        var now = timeService.Now();
+        var now = time.GetUtcNow().UtcDateTime;
 
         if (now - user.LastSeen <= _lastSeenResolution)
         {
