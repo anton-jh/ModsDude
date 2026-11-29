@@ -7,7 +7,11 @@ namespace ModsDude.Server.Domain.Mods;
 
 public class ModVersion
 {
+    public const int MaximumAttributes = 32;
+
+    private readonly List<ModAttribute> _attributes = [];
     private readonly List<ModImageReference> _images = [];
+    private int _attributesRevision;
 
 
     public required RepoId RepoId { get; init; }
@@ -49,7 +53,26 @@ public class ModVersion
     /// </summary>
     public required bool Locked { get; set; }
 
-    public required HashSet<ModAttribute> Attributes { get; init; }
+    /// <summary>
+    /// What the adapter tagged the mod with. Call <see cref="CheckAttributesAreValid"/> first; an
+    /// invalid set throws.
+    /// </summary>
+    public required IReadOnlyList<ModAttribute> Attributes
+    {
+        get => _attributes;
+        init => ReplaceAttributes(value);
+    }
+
+    /// <summary>
+    /// Which version of the adapter's attribute logic produced <see cref="Attributes"/>. 0 is a set
+    /// no adapter has reported, which an empty set alone cannot say.
+    /// </summary>
+    public int AttributesRevision
+    {
+        get => _attributesRevision;
+        init => _attributesRevision = RequireRevision(value);
+    }
+
     public IReadOnlyList<ModImageReference> Images => _images;
 
     public required DateTimeOffset Created { get; init; }
@@ -101,6 +124,51 @@ public class ModVersion
         _images.AddRange(images);
 
         Updated = timestamp;
+    }
+
+    /// <summary>
+    /// Whether a set of attributes fits what a version holds: at most <see cref="MaximumAttributes"/>,
+    /// each within <see cref="ModAttribute.IsValid"/>.
+    /// </summary>
+    public static bool CheckAttributesAreValid(IReadOnlyCollection<ModAttribute> attributes)
+    {
+        return attributes.Count <= MaximumAttributes && attributes.All(x => ModAttribute.IsValid(x.Key, x.Value));
+    }
+
+    /// <summary>
+    /// Replaces the whole set, so a repeat gives the same result. A set from an older
+    /// <paramref name="revision"/> than the stored one is ignored. Call <see cref="CheckAttributesAreValid"/> first.
+    /// </summary>
+    public void SetAttributes(IReadOnlyCollection<ModAttribute> attributes, int revision, DateTimeOffset timestamp)
+    {
+        if (RequireRevision(revision) < _attributesRevision)
+        {
+            return;
+        }
+
+        ReplaceAttributes(attributes);
+        _attributesRevision = revision;
+
+        Updated = timestamp;
+    }
+
+
+    private static int RequireRevision(int revision)
+    {
+        return revision >= 0
+            ? revision
+            : throw new DomainValidationException($"'{revision}' is not a valid attributes revision");
+    }
+
+    private void ReplaceAttributes(IReadOnlyCollection<ModAttribute> attributes)
+    {
+        if (!CheckAttributesAreValid(attributes))
+        {
+            throw new DomainValidationException($"Cannot set attributes on version '{Id.Value}' of mod '{ModId.Value}'. The set has more than {MaximumAttributes} attributes, or a key or value that is blank or too long");
+        }
+
+        _attributes.Clear();
+        _attributes.AddRange(attributes);
     }
 }
 

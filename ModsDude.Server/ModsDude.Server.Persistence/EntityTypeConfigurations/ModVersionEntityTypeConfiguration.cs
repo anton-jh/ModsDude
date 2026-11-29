@@ -14,7 +14,10 @@ internal class ModVersionEntityTypeConfiguration : IEntityTypeConfiguration<ModV
 
         builder.HasOne<Repo>().WithMany().HasForeignKey(x => x.RepoId).OnDelete(DeleteBehavior.Restrict);
 
+        // Through the backing field, because the entity checks a set before it takes it and a row read
+        // back is not a set being taken.
         builder.OwnsMany(x => x.Attributes);
+        builder.Navigation(x => x.Attributes).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.OwnsMany(x => x.Images, image =>
         {

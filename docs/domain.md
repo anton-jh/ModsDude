@@ -80,6 +80,12 @@ There is no `Mod` row. A `ModVersion`, keyed `(RepoId, ModId, VersionId)`, is on
 - `FileName`: the bare name the file gets in a game's mod folder.
 - `Locked`: whether the adapter considers the mod version-sensitive (see [Mods](mods.md#locking)).
 - Attributes and image references: display data only.
+- `AttributesRevision`: which revision of the adapter's attribute logic produced the attributes. 0 means
+  no adapter has reported them, which an empty set alone can't say.
+
+A version holds at most 32 attributes, each with a key of 1 to 32 characters and a value of at most 32.
+`SetAttributes` replaces the whole set and ignores a set from a lower revision than the stored one, so a
+repeat or a late arrival changes nothing.
 
 The client says where a new version goes ("after A, before B"), and `ModVersionSequencer` places it.
 Moving a version vacates its slot, then renumbers, because the unique index would otherwise collide

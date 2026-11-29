@@ -5,10 +5,6 @@ fixes it.
 
 ## Correctness
 
-**Attributes are missing on older mod versions.** Versions registered before the adapter reported
-attributes have none, and nothing backfills them, so attribute search can't find them. This conflicts
-with the rule that changes to stored data ship with a backfill.
-
 ## Unfinished
 
 **The repo page always shows profiles.** Its profile list and Create button show even when the adapter

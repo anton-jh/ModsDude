@@ -168,6 +168,29 @@ public class ModChangesTests(DatabaseFixture fixture)
     }
 
 
+    /// <summary>What the attribute backfill relies on: the set's rows are replaced, and members' change feeds carry it.</summary>
+    [Fact]
+    public async Task Setting_attributes_replaces_the_stored_rows_and_is_a_change()
+    {
+        var repoId = await GivenRepo();
+        await Register(repoId, ("a_mod", "1.0.0"));
+        await Change(repoId, "a_mod", "1.0.0", x => x.SetAttributes([new("kind", "map"), new("brand", "fendt")], 1, _now));
+        var first = await Read(repoId, after: 0);
+
+        await Change(repoId, "a_mod", "1.0.0", x => x.SetAttributes([new("kind", "vehicle")], 2, _now));
+
+        var changed = Assert.Single((await Read(repoId, first.Sequence)).Versions);
+        Assert.Equal([("kind", "vehicle")], changed.Attributes.Select(x => (x.Key, x.Value)));
+        Assert.Equal(2, changed.AttributesRevision);
+
+        using var dbContext = fixture.CreateDbContext();
+        var rows = await dbContext.Database
+            .SqlQuery<int>($"""SELECT count(*)::int AS "Value" FROM "ModAttribute" WHERE "ModVersionRepoId" = {repoId.Value}""")
+            .SingleAsync(CancellationToken.None);
+        Assert.Equal(1, rows);
+    }
+
+
     private async Task<ModChanges> Read(RepoId repoId, long after, int limit = 100)
     {
         using var dbContext = fixture.CreateDbContext();

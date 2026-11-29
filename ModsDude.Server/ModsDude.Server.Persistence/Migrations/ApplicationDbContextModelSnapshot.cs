@@ -355,6 +355,9 @@ namespace ModsDude.Server.Persistence.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 
+                    b.Property<int>("AttributesRevision")
+                        .HasColumnType("integer");
+
                     b.Property<long>("ChangeSequence")
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bigint");

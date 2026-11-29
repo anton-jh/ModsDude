@@ -13,6 +13,7 @@ using ModsDude.Client.Core.Savegames;
 using ModsDude.Client.Core.Services;
 using ModsDude.Client.Core.Sync;
 using ModsDude.Client.Core.Transfers;
+using ModsDude.Client.Wpf.Mods;
 using ModsDude.Client.Wpf.Mods.Import;
 using ModsDude.Client.Wpf.Savegames;
 using ModsDude.Client.Wpf.Shared;
@@ -168,6 +169,7 @@ public sealed class ProfileApplyService(
     ISessionWork session,
     IGoneRepos goneRepos,
     IGameActivityReporter activity,
+    IModAttributeBackfillRunner attributeBackfill,
     ILogger<ProfileApplyService> logger) : IProfileApplyService
 {
     /// <summary>
@@ -278,6 +280,11 @@ public sealed class ProfileApplyService(
         catch (OperationCanceledException) when (stop.IsCancellationRequested && cancellationToken.IsCancellationRequested is false)
         {
             return "The download was stopped.";
+        }
+        finally
+        {
+            // Whatever reached the store, however the fetch ended, may be a version still to tag.
+            attributeBackfill.Request();
         }
     }
 
@@ -813,6 +820,13 @@ public sealed class ProfileApplyService(
                 ProfileApplyStatus.Unavailable,
                 $"{where} is in use. "
                     + (clearing ? "It was not fully cleared." : "It does not match its profile."));
+        }
+        finally
+        {
+            if (PlannedDownloads.For(plan).IsAny)
+            {
+                attributeBackfill.Request();
+            }
         }
     }
 

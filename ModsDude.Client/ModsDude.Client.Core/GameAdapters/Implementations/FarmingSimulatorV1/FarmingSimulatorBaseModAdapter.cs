@@ -33,6 +33,8 @@ public class FarmingSimulatorBaseModAdapter(
     /// <inheritdoc/>
     public IReadOnlyList<ModAttributeDefinition> Attributes => FarmingSimulatorModAttributes.For(gameVersion);
 
+    public int AttributesRevision => 1;
+
     /// <summary>
     /// A removal weighs most: the game drops whatever the save held from that mod - vehicles,
     /// placeables - the next time it saves. A mod list here easily runs to hundreds, so a few added or
@@ -93,6 +95,18 @@ public class FarmingSimulatorBaseModAdapter(
 
     public Task<LocalMod?> ReadModFileAsync(string path, CancellationToken cancellationToken)
         => Task.Run(() => ModArchives.IsArchive(path) ? ReadModFromFile(path, gameVersion, cancellationToken) : null, cancellationToken);
+
+    public Task<IReadOnlyList<ModAttribute>?> ReadAttributesAsync(string path, CancellationToken cancellationToken)
+        => Task.Run(() => ReadAttributes(path, gameVersion, cancellationToken), cancellationToken);
+
+    private static IReadOnlyList<ModAttribute>? ReadAttributes(string path, FarmingSimulatorGameVersion gameVersion, CancellationToken cancellationToken)
+    {
+        using var zip = ModArchives.Open(path);
+
+        var desc = GetModDesc(zip, cancellationToken);
+
+        return desc.HasValue ? FarmingSimulatorModAttributes.Read(zip, desc.Value, gameVersion, cancellationToken) : null;
+    }
 
     private static LocalMod? ReadModFromFile(string path, FarmingSimulatorGameVersion gameVersion, CancellationToken cancellationToken)
     {

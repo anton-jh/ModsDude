@@ -66,6 +66,11 @@ public class RegisterModV1Endpoint : IEndpoint
             return TypedResults.BadRequest(Problems.InvalidContentHash(request.ContentHash));
         }
 
+        if (request.AttributesRevision < 0 || ModAttributeDto.ToModels(request.Attributes) is not { } attributes)
+        {
+            return TypedResults.BadRequest(Problems.InvalidModAttributes(modId, versionId));
+        }
+
         var userId = claimsPrincipal.GetUserId();
         var context = await BlobLabelContext.ReadAsync(dbContext, new RepoId(repoId), userId, cancellationToken);
         var label = new ModBlobLabel(
@@ -127,7 +132,8 @@ public class RegisterModV1Endpoint : IEndpoint
             ContentHash = request.ContentHash,
             SizeBytes = stored.Length,
             Locked = request.Locked,
-            Attributes = new(request.Attributes.Select(ModAttributeDto.ToModel)),
+            Attributes = attributes,
+            AttributesRevision = request.AttributesRevision,
             Created = timestamp,
             Updated = timestamp
         };
@@ -191,5 +197,6 @@ public class RegisterModV1Endpoint : IEndpoint
         bool Locked,
         ModVersionPlacement Placement,
         IEnumerable<ModAttributeDto> Attributes,
+        int AttributesRevision,
         Guid? UploadId);
 }

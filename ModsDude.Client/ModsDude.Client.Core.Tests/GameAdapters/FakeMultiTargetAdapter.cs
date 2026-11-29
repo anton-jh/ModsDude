@@ -120,6 +120,11 @@ internal class FakeMultiTargetBaseModAdapter : IBaseModAdapter
 {
     public SavegameCompatibilityPolicy SavegameCompatibility { get; } = new(1, 1, 5, 50);
 
+    public int AttributesRevision => 1;
+
+    public Task<IReadOnlyList<ModAttribute>?> ReadAttributesAsync(string path, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<ModAttribute>?>([]);
+
 
     /// <summary>
     /// Every zip in the folder is a mod, named after the file and versioned by whatever is written

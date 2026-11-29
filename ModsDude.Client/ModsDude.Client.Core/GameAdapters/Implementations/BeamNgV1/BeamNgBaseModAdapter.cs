@@ -21,6 +21,11 @@ public class BeamNgBaseModAdapter(ILoggerFactory? loggerFactory = null) : IBaseM
     /// <inheritdoc/>
     public IReadOnlyList<ModAttributeDefinition> Attributes => BeamNgModAttributes.Definitions;
 
+    public int AttributesRevision => 1;
+
+    public Task<IReadOnlyList<ModAttribute>?> ReadAttributesAsync(string path, CancellationToken cancellationToken)
+        => Task.Run(() => BeamNgModArchive.ReadAttributes(path, cancellationToken), cancellationToken);
+
     /// <summary>Not read while the game has no savegames here; the same weights as any long mod list.</summary>
     public SavegameCompatibilityPolicy SavegameCompatibility { get; } = new(
         AddedWeight: 1,
