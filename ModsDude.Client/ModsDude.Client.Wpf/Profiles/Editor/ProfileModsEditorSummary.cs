@@ -10,13 +10,17 @@ public sealed class ProfileModsEditorSummary
         ProfileDraft draft,
         ProfileEditorState state,
         bool showIgnored,
+        AvailableModFilter availableFilter,
         bool hasApplyTarget)
     {
         var updates = state.Updates;
         var changes = draft.Changes;
         var shownPins = state.PinnedShown.Count(x => x.IsTakenOut is false);
 
-        AvailableCountText = Describe(state.AvailableShown.Count, state.AvailableTotal);
+        AvailableCountText = Describe(state.AvailableShown.Count + state.MissingShown.Count, state.AvailableTotal + state.Missing.Count);
+
+        NotFoundCount = state.Missing.Count;
+        ShowsNotFoundFilter = NotFoundCount > 0 || availableFilter is AvailableModFilter.NotFound;
 
         HasIgnored = state.IgnoredCount > 0;
         IgnoredText = $"{state.IgnoredCount} ignored";
@@ -75,6 +79,11 @@ public sealed class ProfileModsEditorSummary
 
 
     public string AvailableCountText { get; }
+
+    public int NotFoundCount { get; }
+
+    /// <summary>Whether the left list's Not found filter is offered: while there is something to show, and while it is the filter.</summary>
+    public bool ShowsNotFoundFilter { get; }
 
     public bool HasIgnored { get; }
     public string IgnoredText { get; }

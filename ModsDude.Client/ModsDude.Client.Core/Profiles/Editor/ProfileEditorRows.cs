@@ -70,6 +70,20 @@ public sealed record AvailableModRow(
     string? SortTooltip);
 
 
+/// <summary>
+/// A mod an enabled savegame source lists that no source offers any version of, and that the profile
+/// neither holds nor held when the editor opened. It is there to be seen, so the user knows what to
+/// look for; it cannot be added.
+/// </summary>
+/// <param name="Title">The title the first save listing it recorded, or null.</param>
+/// <param name="Version">The version the first save listing it recorded, or null.</param>
+/// <param name="Sources">The saves listing it, where more than one savegame source is enabled.</param>
+public sealed record MissingModRow(ModKey ModId, string? Title, ModVersionKey? Version, string? Sources)
+{
+    public string Name => Title ?? ModId.Value;
+}
+
+
 /// <summary>A mod in the draft, or in the saved profile and taken out of the draft.</summary>
 /// <param name="Pin">What the draft pins, with the version's own adapter lock. Null when taken out.</param>
 /// <param name="Saved">What the saved profile pins, or null.</param>

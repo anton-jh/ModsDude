@@ -149,15 +149,9 @@
                                        Visibility="{Binding HasSize, Converter={StaticResource BoolToVisibilityConverter}}" />
 
                             <Border Margin="8 0 0 0"
-                                    Padding="6 1"
-                                    VerticalAlignment="Center"
-                                    CornerRadius="{StaticResource BadgeCornerRadius}"
-                                    BorderThickness="1"
-                                    BorderBrush="{DynamicResource RaisedStrokeBrush}"
-                                    Background="{DynamicResource RaisedBrush}"
+                                    Style="{StaticResource VersionChip}"
                                     Visibility="{Binding ShowsVersionChip, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <TextBlock Text="{Binding Version}"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            Style="{DynamicResource CaptionTextBlockStyle}" />
                             </Border>
                         </StackPanel>

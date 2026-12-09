@@ -358,12 +358,15 @@ public sealed class SavegamePublishWizard
         var names = registered
             .GroupBy(x => ModKey.From(x.ModId))
             .ToDictionary(x => x.Key, x => x.MaxBy(version => version.SequenceNumber)!.DisplayName);
+        var titles = listed
+            .Where(x => x.Title is not null)
+            .ToDictionary(x => x.ModId, x => x.Title!);
 
         return new SavegameModCheckStepViewModel(
             profileName,
             target.Revision,
             comparison,
-            x => names.GetValueOrDefault(x) ?? x.Value,
+            x => names.GetValueOrDefault(x) ?? titles.GetValueOrDefault(x) ?? x.Value,
             _canEditProfiles);
     }
 

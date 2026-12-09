@@ -480,6 +480,11 @@
         <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
     </Style>
 
+    <!-- A version string beside a mod's name. -->
+    <Style x:Key="VersionChip" TargetType="Border" BasedOn="{StaticResource StatusChip}">
+        <Setter Property="Padding" Value="6 1" />
+    </Style>
+
     <Style x:Key="SuccessStatusChip" TargetType="Border" BasedOn="{StaticResource StatusChip}">
         <Setter Property="Background" Value="{DynamicResource SuccessTintBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorderBrush}" />

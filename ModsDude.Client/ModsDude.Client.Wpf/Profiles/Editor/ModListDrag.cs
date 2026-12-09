@@ -1,3 +1,4 @@
+using ModsDude.Client.Wpf.Shared.Behaviors;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -102,11 +103,12 @@ public static class ModListDrag
     {
         var list = (ListBox)sender;
 
-        // Only presses that started on a row and not on one of its own controls can begin a drag.
-        // A press on the scrollbar is the scrollbar's, and stealing it would break the thumb.
+        // Only presses that started on a row that can be picked, and not on one of its own controls,
+        // can begin a drag. A press on the scrollbar is the scrollbar's, and stealing it would break
+        // the thumb.
         var onRow = e.OriginalSource is DependencyObject source
             && OwnsItsOwnInput(source, list) is false
-            && FindContainer(source) is not null;
+            && FindContainer(source) is { DataContext: ISelectableRow };
 
         list.SetValue(_originProperty, onRow ? e.GetPosition(list) : null);
     }

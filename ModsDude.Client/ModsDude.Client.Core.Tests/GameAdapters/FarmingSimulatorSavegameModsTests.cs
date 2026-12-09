@@ -17,7 +17,7 @@ public class FarmingSimulatorSavegameModsTests : IDisposable
 
 
     [Fact]
-    public void Every_listed_mod_is_read_with_its_version_sorted_by_mod_id()
+    public void Every_listed_mod_is_read_with_its_version_and_title_sorted_by_mod_id()
     {
         WriteCareer("""
             <careerSavegame revision="2" valid="true">
@@ -32,9 +32,9 @@ public class FarmingSimulatorSavegameModsTests : IDisposable
 
         Assert.Equal(
             [
-                new SavegameModReference(Mod("fs22_courseplay"), V("7.4.0.0")),
-                new SavegameModReference(Mod("fs22_haysqueezer"), V("1.0.0.1")),
-                new SavegameModReference(Mod("fs22_the_valley_the_old_farm"), V("1.0.0.1"))
+                new SavegameModReference(Mod("fs22_courseplay"), V("7.4.0.0"), "CoursePlay"),
+                new SavegameModReference(Mod("fs22_haysqueezer"), V("1.0.0.1"), "Lizard Roadrunner Haysqueezer"),
+                new SavegameModReference(Mod("fs22_the_valley_the_old_farm"), V("1.0.0.1"), "The Valley The Old Farm")
             ],
             mods);
     }
@@ -66,6 +66,34 @@ public class FarmingSimulatorSavegameModsTests : IDisposable
     }
 
     [Fact]
+    public void A_mod_without_a_usable_title_is_listed_without_one()
+    {
+        WriteCareer("""
+            <careerSavegame>
+                <mod modName="FS22_NoTitle" version="1.0.0.0"/>
+                <mod modName="FS22_BlankTitle" title="  " version="1.0.0.0"/>
+            </careerSavegame>
+            """);
+
+        var mods = Read();
+
+        Assert.Equal(2, mods.Count);
+        Assert.All(mods, x => Assert.Null(x.Title));
+    }
+
+    [Fact]
+    public void A_title_is_read_without_surrounding_whitespace()
+    {
+        WriteCareer("""
+            <careerSavegame>
+                <mod modName="FS22_Courseplay" title=" CoursePlay " version="7.4.0.0"/>
+            </careerSavegame>
+            """);
+
+        Assert.Equal("CoursePlay", Assert.Single(Read()).Title);
+    }
+
+    [Fact]
     public void An_entry_that_cannot_be_a_mod_id_is_left_out_and_the_rest_are_read()
     {
         WriteCareer("""
@@ -80,16 +108,16 @@ public class FarmingSimulatorSavegameModsTests : IDisposable
     }
 
     [Fact]
-    public void A_mod_listed_twice_is_read_once_with_the_first_version()
+    public void A_mod_listed_twice_is_read_once_as_first_listed()
     {
         WriteCareer("""
             <careerSavegame>
-                <mod modName="FS22_Courseplay" version="7.4.0.0"/>
-                <mod modName="fs22_courseplay" version="7.3.0.0"/>
+                <mod modName="FS22_Courseplay" title="CoursePlay" version="7.4.0.0"/>
+                <mod modName="fs22_courseplay" title="Older" version="7.3.0.0"/>
             </careerSavegame>
             """);
 
-        Assert.Equal([new SavegameModReference(Mod("fs22_courseplay"), V("7.4.0.0"))], Read());
+        Assert.Equal([new SavegameModReference(Mod("fs22_courseplay"), V("7.4.0.0"), "CoursePlay")], Read());
     }
 
     [Fact]

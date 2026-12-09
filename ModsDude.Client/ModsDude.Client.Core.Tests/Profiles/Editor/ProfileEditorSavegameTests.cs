@@ -1,3 +1,4 @@
+using ModsDude.Client.Core.Helpers;
 using ModsDude.Client.Core.Models;
 using ModsDude.Client.Core.ModVersions;
 using ModsDude.Client.Core.Profiles;
@@ -88,7 +89,7 @@ public class ProfileEditorSavegameTests
         var state = Compute(new ProfileEditorInputs(Draft(), catalog, Now) { IncludeRegistered = false, SavegameSources = [save] });
 
         Assert.Empty(state.Available);
-        Assert.Equal([Mod("m")], save.Match(catalog).NotFound);
+        Assert.Equal([Mod("m")], save.Match(catalog).NotFound.Select(x => x.ModId));
     }
 
     [Fact]
@@ -144,7 +145,7 @@ public class ProfileEditorSavegameTests
     }
 
     [Fact]
-    public void The_summary_counts_where_each_found_mod_comes_from_and_names_what_was_not_found()
+    public void The_summary_counts_where_each_found_mod_comes_from_and_what_was_not_found()
     {
         var save = Save(("a", "1.0"), ("b", "1.0"), ("c", "1.0"), ("gone", "1.0"), ("alsogone", null));
         var catalog = Snapshot([Registered("c", "1.0", 0)], [InFolder("a", "1.0"), InFolder("b", "1.0")]);
@@ -153,7 +154,7 @@ public class ProfileEditorSavegameTests
 
         Assert.Equal(5, summary.Listed);
         Assert.Equal([new SavegameModLocationCount("Mods", 2), new SavegameModLocationCount("This repo", 1)], summary.ByLocation);
-        Assert.Equal([Mod("alsogone"), Mod("gone")], summary.NotFound);
+        Assert.Equal(2, summary.NotFound);
     }
 
     [Fact]
@@ -166,6 +167,101 @@ public class ProfileEditorSavegameTests
 
         Assert.Equal(forwards.Found, backwards.Found, MatchComparer.Instance);
         Assert.Equal(forwards.NotFound, backwards.NotFound);
+    }
+
+    [Fact]
+    public void A_listed_mod_found_nowhere_is_a_missing_row_with_what_the_save_recorded()
+    {
+        var save = Save("My farm", "savegame1", [("gone", "1.2", "Gone Mod"), ("untitled", null, null), ("found", "1.0", null)]);
+
+        var state = Compute(SaveOnly(Draft(), save, [Registered("found", "1.0", 0)], []));
+
+        Assert.Equal(["found"], state.Available.Shown());
+        Assert.Equal(
+            [
+                new MissingModRow(Mod("gone"), "Gone Mod", V("1.2"), null),
+                new MissingModRow(Mod("untitled"), null, null, null)
+            ],
+            state.Missing);
+        Assert.Equal(state.Missing, state.MissingShown);
+        Assert.Equal("untitled", state.Missing[1].Name);
+    }
+
+    [Fact]
+    public void Missing_rows_are_sorted_by_name_falling_back_to_the_mod_id()
+    {
+        var save = Save("My farm", "savegame1", [("z", null, "beta"), ("alpha_id", null, null), ("a", null, "Gamma"), ("b", null, "beta")]);
+
+        var state = Compute(SaveOnly(Draft(), save, [], []));
+
+        Assert.Equal(["alpha_id", "b", "z", "a"], state.Missing.Select(x => x.ModId.Value));
+    }
+
+    [Fact]
+    public void A_mod_the_profile_pins_or_held_is_not_a_missing_row()
+    {
+        var draft = Draft(Pin("held", "1.0")).Pin([Pin("added", "1.0")]);
+
+        var state = Compute(SaveOnly(draft, Save(("held", "1.0"), ("added", "1.0"), ("gone", "1.0")), [], []));
+
+        Assert.Equal([Mod("gone")], state.Missing.Select(x => x.ModId));
+    }
+
+    [Fact]
+    public void A_mod_another_enabled_source_offers_is_a_left_row_and_not_missing()
+    {
+        var save = Save(("m", "1.0"));
+        var inputs = new ProfileEditorInputs(Draft(), Catalog([Local("m", "1.0", Downloads)]), Now) { IncludeRegistered = false, SavegameSources = [save] };
+
+        var state = Compute(inputs);
+
+        Assert.Equal([Mod("m")], save.Match(inputs.Catalog).NotFound.Select(x => x.ModId));
+        Assert.Equal(["m"], state.Available.Shown());
+        Assert.Empty(state.Missing);
+    }
+
+    [Fact]
+    public void A_mod_several_saves_miss_is_one_row_with_what_the_first_recorded_and_every_save_named()
+    {
+        var first = Save("First", "savegame1", [("gone", "1.0", "First title")]);
+        var second = Save("Second", "savegame2", [("gone", "2.0", "Second title"), ("onlysecond", null, null)]);
+
+        var state = Compute(new ProfileEditorInputs(Draft(), Snapshot([], []), Now) { IncludeRegistered = false, SavegameSources = [first, second] });
+
+        Assert.Equal(
+            [
+                new MissingModRow(Mod("gone"), "First title", V("1.0"), "First, Second"),
+                new MissingModRow(Mod("onlysecond"), null, null, "Second")
+            ],
+            state.Missing);
+    }
+
+    [Theory]
+    [InlineData(AvailableModFilter.All, true, true)]
+    [InlineData(AvailableModFilter.NotFound, false, true)]
+    [InlineData(AvailableModFilter.New, true, false)]
+    [InlineData(AvailableModFilter.Unordered, false, false)]
+    public void The_filter_decides_whether_left_rows_and_missing_rows_show(AvailableModFilter filter, bool showsLeftRow, bool showsMissingRow)
+    {
+        var inputs = SaveOnly(Draft(), Save(("folder", "1.0"), ("gone", "1.0")), [], [InFolder("folder", "1.0")]) with { AvailableFilter = filter };
+
+        var state = Compute(inputs);
+
+        Assert.Equal(showsLeftRow, state.AvailableShown.Count == 1);
+        Assert.Equal(showsMissingRow, state.MissingShown.Count == 1);
+        Assert.Single(state.Missing);
+    }
+
+    [Theory]
+    [InlineData("haysqueezer", true)]
+    [InlineData("roadrunner", true)]
+    [InlineData("courseplay", false)]
+    public void The_search_matches_a_missing_rows_title_and_mod_id(string search, bool shown)
+    {
+        var save = Save("My farm", "savegame1", [("fs22_haysqueezer", "1.0", "Lizard Roadrunner")]);
+        var inputs = SaveOnly(Draft(), save, [], []) with { Search = ModSearchQuery.Parse(search, []) };
+
+        Assert.Equal(shown, Compute(inputs).MissingShown.Count == 1);
     }
 
     [Fact]
@@ -183,11 +279,14 @@ public class ProfileEditorSavegameTests
 
 
     private static SavegameModSource Save(params (string Mod, string? Version)[] mods)
+        => Save("My farm", "savegame1", [.. mods.Select(x => (x.Mod, x.Version, (string?)null))]);
+
+    private static SavegameModSource Save(string name, string slot, IReadOnlyList<(string Mod, string? Version, string? Title)> mods)
         => new(
-            new ModSource(ModSourceId.ForSavegame(Game(), Slot("savegame1")), "My farm", "", ModSourceKind.Savegame),
+            new ModSource(ModSourceId.ForSavegame(Game(), Slot(slot)), name, "", ModSourceKind.Savegame),
             Game(),
-            Slot("savegame1"),
-            [.. mods.Select(x => new SavegameModReference(Mod(x.Mod), x.Version is null ? null : V(x.Version)))]);
+            Slot(slot),
+            [.. mods.Select(x => new SavegameModReference(Mod(x.Mod), x.Version is null ? null : V(x.Version), x.Title))]);
 
     /// <summary>The save is the only source on: the repo and the mod folder chips are off, so the folder is on standby.</summary>
     private static ProfileEditorInputs SaveOnly(

@@ -51,8 +51,20 @@ listed mod against every version the catalog knows, whatever its chip's state:
 - Versions offered: every one the repo holds, a remote source offers, or the save's own mod folder has.
 - Picked by default: the version the save recorded, else the one in its mod folder, else the newest.
   A version the user picks in the row wins.
-- Not found: listed mods with no such version. The chip counts found/listed and its tooltip names them,
-  with where each found mod's default version comes from.
+- Not found: listed mods with no such version. The chip counts found/listed; its tooltip says where each
+  found mod's default version comes from and how many weren't found.
+
+Not-found mods show after the left list's rows, once per mod, as read-only rows (`MissingModRow`):
+
+- Shown: the title and version the save recorded, the mod id, a "Not found" badge, and which saves list
+  it when more than one savegame chip is on. Where several saves list it, the first chip added gives the
+  title and version.
+- Left out: mods the profile pins or held, and mods any enabled source offers (they are normal rows).
+- Sorted by title, else mod id. Search matches both.
+- They can't be picked, dragged or added. Their copy button copies the title, else the mod id, for
+  searching elsewhere such as ModHub.
+- The **Not found** filter shows only them, with a count, and appears while there are any. **All**
+  shows them after the normal rows; the other filters don't.
 
 Turning a savegame chip on turns every other source off and loads its mod folder on standby. The left
 list is then what the save lists and the profile doesn't pin, and **Not in the sources** is what the

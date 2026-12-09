@@ -14,6 +14,10 @@ namespace ModsDude.Client.Core.Profiles.Editor;
 /// dismissed, or else the newest.
 /// </para>
 /// <para>
+/// After them come the mods an enabled savegame source lists that no source offers, so the user
+/// knows what to look for. They cannot be added.
+/// </para>
+/// <para>
 /// <b>The right list</b> is the draft: every pin, plus every saved pin the draft has taken out.
 /// Its selectors offer visible versions, and so do its updates - see <see cref="ProfileEditorCatalog"/>.
 /// </para>
@@ -28,6 +32,12 @@ public sealed record ProfileEditorState
 
     /// <summary>Every left row but those the ignore toggle is hiding.</summary>
     public required int AvailableTotal { get; init; }
+
+    /// <summary>Every mod an enabled savegame source lists that no source offers, shown or not, by name.</summary>
+    public required IReadOnlyList<MissingModRow> Missing { get; init; }
+
+    /// <summary>The missing rows the search and the filter let through, by name. Shown after <see cref="AvailableShown"/>.</summary>
+    public required IReadOnlyList<MissingModRow> MissingShown { get; init; }
 
     /// <summary>How many rows the ignore toggle is hiding or dimming among what the search and filter let through.</summary>
     public required int IgnoredCount { get; init; }
@@ -61,6 +71,7 @@ public sealed record ProfileEditorState
         var offered = OfferedVersions(inputs, savegameMatches);
 
         var available = AvailableRows(inputs, offered, Preferred(savegameMatches));
+        var missing = MissingRows(inputs, savegameMatches, offered);
         var (pinned, updates) = PinnedRows(inputs, offered);
 
         var availableShown = available
@@ -78,6 +89,8 @@ public sealed record ProfileEditorState
             Available = available,
             AvailableShown = availableShown,
             AvailableTotal = available.Count(x => inputs.ShowIgnored || x.IsIgnored is false),
+            Missing = missing,
+            MissingShown = [.. missing.Where(x => IsShown(inputs, x))],
             IgnoredCount = available.Count(x => x.IsIgnored && Matches(inputs, x.Version) && PassesFilter(inputs, x)),
             Pinned = pinned,
             PinnedShown = pinnedShown,
@@ -194,6 +207,47 @@ public sealed record ProfileEditorState
         }
 
         return rows;
+    }
+
+    /// <summary>
+    /// What the enabled savegame sources list and no enabled source offers, once per mod, with what the
+    /// first source listing it recorded. Sorted by name, then by mod id.
+    /// </summary>
+    private static List<MissingModRow> MissingRows(
+        ProfileEditorInputs inputs,
+        IReadOnlyList<SavegameModMatches> savegameMatches,
+        SortedDictionary<ModKey, HashSet<ModVersionKey>> offered)
+    {
+        var draft = inputs.Draft;
+        var nameSources = inputs.SavegameSources.Count > 1;
+        var listed = new Dictionary<ModKey, (SavegameModReference First, List<string> Sources)>();
+
+        foreach (var (source, matches) in inputs.SavegameSources.Zip(savegameMatches))
+        {
+            foreach (var mod in matches.NotFound)
+            {
+                if (offered.ContainsKey(mod.ModId) || draft.Pins.ContainsKey(mod.ModId) || draft.Saved.ContainsKey(mod.ModId))
+                {
+                    continue;
+                }
+
+                if (listed.TryGetValue(mod.ModId, out var entry) is false)
+                {
+                    listed[mod.ModId] = entry = (mod, []);
+                }
+
+                entry.Sources.Add(source.Source.Name);
+            }
+        }
+
+        return [.. listed.Values
+            .Select(x => new MissingModRow(
+                x.First.ModId,
+                x.First.Title,
+                x.First.Version,
+                nameSources ? string.Join(", ", x.Sources) : null))
+            .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(x => x.ModId.Value, StringComparer.Ordinal)];
     }
 
     private static (List<PinnedModRow> Rows, ProfileModUpdatePlan Updates) PinnedRows(
@@ -364,6 +418,7 @@ public sealed record ProfileEditorState
     {
         AvailableModFilter.New => row.Version.IsOnServer is false,
         AvailableModFilter.Unordered => row.OrderNotSettled,
+        AvailableModFilter.NotFound => false,
         _ => true
     };
 
@@ -371,6 +426,10 @@ public sealed record ProfileEditorState
         => (inputs.ShowIgnored || row.IsIgnored is false)
         && PassesFilter(inputs, row)
         && Matches(inputs, row.Version);
+
+    private static bool IsShown(ProfileEditorInputs inputs, MissingModRow row)
+        => inputs.AvailableFilter is AvailableModFilter.All or AvailableModFilter.NotFound
+        && inputs.Search.Matches([], row.Title, row.ModId.Value);
 
     private static bool IsShown(ProfileEditorInputs inputs, PinnedModRow row)
     {
