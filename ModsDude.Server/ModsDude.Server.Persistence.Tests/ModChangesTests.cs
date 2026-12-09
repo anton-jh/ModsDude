@@ -4,6 +4,7 @@ using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Users;
 using ModsDude.Server.Persistence.Changes;
 using ModsDude.Server.Persistence.DbContexts;
+using Npgsql;
 
 namespace ModsDude.Server.Persistence.Tests;
 
@@ -168,26 +169,46 @@ public class ModChangesTests(DatabaseFixture fixture)
     }
 
 
-    /// <summary>What the attribute backfill relies on: the set's rows are replaced, and members' change feeds carry it.</summary>
+    /// <summary>What the metadata backfill relies on: the sets' rows are replaced, and members' change feeds carry it.</summary>
     [Fact]
-    public async Task Setting_attributes_replaces_the_stored_rows_and_is_a_change()
+    public async Task Setting_metadata_replaces_the_stored_rows_and_is_a_change()
     {
         var repoId = await GivenRepo();
         await Register(repoId, ("a_mod", "1.0.0"));
-        await Change(repoId, "a_mod", "1.0.0", x => x.SetAttributes([new("kind", "map"), new("brand", "fendt")], 1, _now));
+        await Change(repoId, "a_mod", "1.0.0", x => x.SetMetadata([new("kind", "map"), new("brand", "fendt")], [new("b_mod"), new("c_mod")], 1, _now));
         var first = await Read(repoId, after: 0);
 
-        await Change(repoId, "a_mod", "1.0.0", x => x.SetAttributes([new("kind", "vehicle")], 2, _now));
+        await Change(repoId, "a_mod", "1.0.0", x => x.SetMetadata([new("kind", "vehicle")], [new("d_mod")], 2, _now));
 
         var changed = Assert.Single((await Read(repoId, first.Sequence)).Versions);
         Assert.Equal([("kind", "vehicle")], changed.Attributes.Select(x => (x.Key, x.Value)));
-        Assert.Equal(2, changed.AttributesRevision);
+        Assert.Equal(["d_mod"], changed.Dependencies.Select(x => x.ModId.Value));
+        Assert.Equal(2, changed.MetadataRevision);
 
         using var dbContext = fixture.CreateDbContext();
-        var rows = await dbContext.Database
+        var attributeRows = await dbContext.Database
             .SqlQuery<int>($"""SELECT count(*)::int AS "Value" FROM "ModAttribute" WHERE "ModVersionRepoId" = {repoId.Value}""")
             .SingleAsync(CancellationToken.None);
-        Assert.Equal(1, rows);
+        var dependencyRows = await dbContext.Database
+            .SqlQuery<int>($"""SELECT count(*)::int AS "Value" FROM "ModDependency" WHERE "ModVersionRepoId" = {repoId.Value}""")
+            .SingleAsync(CancellationToken.None);
+        Assert.Equal(1, attributeRows);
+        Assert.Equal(1, dependencyRows);
+    }
+
+    [Fact]
+    public async Task The_database_refuses_a_repeated_dependency()
+    {
+        var repoId = await GivenRepo();
+        await Register(repoId, ("a_mod", "1.0.0"));
+        await Change(repoId, "a_mod", "1.0.0", x => x.SetMetadata([], [new("b_mod")], 1, _now));
+
+        using var dbContext = fixture.CreateDbContext();
+
+        var exception = await Assert.ThrowsAsync<PostgresException>(() => dbContext.Database.ExecuteSqlAsync(
+            $"""INSERT INTO "ModDependency" ("ModVersionRepoId", "ModVersionModId", "ModVersionId", "ModId") VALUES ({repoId.Value}, 'a_mod', '1.0.0', 'b_mod')"""));
+
+        Assert.Equal("PK_ModDependency", exception.ConstraintName);
     }
 
 
@@ -252,7 +273,6 @@ public class ModChangesTests(DatabaseFixture fixture)
         ContentHash = TestHashes.Of($"{modId}-{versionId}"),
         SizeBytes = 1024,
         Locked = false,
-        Attributes = [],
         Created = _now,
         Updated = _now
     };

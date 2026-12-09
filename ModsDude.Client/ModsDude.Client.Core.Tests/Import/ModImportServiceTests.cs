@@ -522,7 +522,7 @@ public class ModImportServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task A_chosen_copy_registers_its_own_name_lock_and_attributes()
+    public async Task A_chosen_copy_registers_its_own_name_lock_and_metadata()
     {
         var version = Local("FS25_Plough", "1.0") with
         {
@@ -542,7 +542,8 @@ public class ModImportServiceTests : IDisposable
 
         Assert.Equal("Plough Deluxe", registration.DisplayName);
         Assert.True(registration.Locked);
-        Assert.Equal("deluxe", Assert.Single(registration.Attributes).Value);
+        Assert.Equal("deluxe", Assert.Single(registration.Metadata.Attributes).Value);
+        Assert.Equal(["fs25_deluxe_pack"], registration.Metadata.Dependencies);
     }
 
     [Fact]
@@ -914,6 +915,14 @@ public class ModImportServiceTests : IDisposable
 
         return name is null
             ? occurrence
-            : occurrence with { Mod = occurrence.Mod with { Locked = locked, Attributes = [new ModAttribute("edition", locked ? "deluxe" : "plain")] } };
+            : occurrence with
+            {
+                Mod = occurrence.Mod with
+                {
+                    Locked = locked,
+                    Attributes = [new ModAttribute("edition", locked ? "deluxe" : "plain")],
+                    Dependencies = [ModKey.From(locked ? "fs25_deluxe_pack" : "fs25_plain_pack")]
+                }
+            };
     }
 }

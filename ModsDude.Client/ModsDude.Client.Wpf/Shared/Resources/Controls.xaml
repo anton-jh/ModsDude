@@ -11,6 +11,7 @@
     <converters:IconKindToStringConverter x:Key="IconKindToStringConverter" />
     <converters:GlyphCenteringConverter x:Key="GlyphCenteringConverter" />
     <converters:PillRadiusConverter x:Key="PillRadiusConverter" />
+    <converters:NestingIndentConverter x:Key="NestingIndentConverter" />
 
     <!-- An icon glyph drawn centred in a frame: nudged so its ink is centred, not just its box. See
          GlyphCenteringConverter. -->
@@ -479,6 +480,11 @@
         <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
     </Style>
 
+    <!-- A version string beside a mod's name. -->
+    <Style x:Key="VersionChip" TargetType="Border" BasedOn="{StaticResource StatusChip}">
+        <Setter Property="Padding" Value="6 1" />
+    </Style>
+
     <Style x:Key="SuccessStatusChip" TargetType="Border" BasedOn="{StaticResource StatusChip}">
         <Setter Property="Background" Value="{DynamicResource SuccessTintBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorderBrush}" />
@@ -815,6 +821,7 @@
     <Style x:Key="ModRow" TargetType="ListBoxItem">
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Padding" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">

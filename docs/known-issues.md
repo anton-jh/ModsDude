@@ -15,6 +15,10 @@ access can too. Accepted for now, because codes are revocable and can be limited
 not `<` or `>` against one. Compare a plain column, as the mod feed does with its `long` sequence, or put
 the comparison in raw SQL, as the keyset listings do (see [Server](server.md#endpoints)).
 
+**Some versions declare no dependencies.** A version registered before its adapter read dependencies
+gets them only from the [metadata backfill](mods.md#metadata-backfill), which needs the file in a
+member's content store. Until then the editor can't warn about what it needs.
+
 ## Hygiene
 
 - Several long type comments repeat explanations that now live in these docs, for example on

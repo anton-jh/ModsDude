@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using ModsDude.Client.Core.Concurrency;
 using ModsDude.Client.Core.GameAdapters;
 using ModsDude.Client.Core.Helpers;
@@ -25,6 +26,7 @@ using ModsDude.Client.Wpf.Shell.Toasts;
 using System.Collections.Immutable;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
 
 namespace ModsDude.Client.Wpf.Profiles.Editor;
@@ -70,6 +72,7 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
     private readonly IResourceLeases _leases;
     private readonly IToastService _toasts;
     private readonly TimeProvider _time;
+    private readonly ILogger<ProfileModsEditorPageViewModel> _logger;
     private readonly IRemoteDownloadNotes _downloadNotes;
     private readonly ISavegamePublishFlow _publishFlow;
     private readonly ActiveProfile _activeProfile;
@@ -86,6 +89,7 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
     private ModSourceId? _savegameToAdd;
 
     private readonly Dictionary<ModKey, AvailableModRowViewModel> _availableRows = [];
+    private readonly Dictionary<ModKey, MissingModRowViewModel> _missingRows = [];
     private readonly Dictionary<ModKey, PinnedModRowViewModel> _pinnedRows = [];
 
     /// <summary>The catalog as last read, before the remote sources' answers are placed on it.</summary>
@@ -103,6 +107,7 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
     private bool _skipApplyOnce;
     private ProfileSaveRun? _markedRun;
     private IToast? _activationToast;
+    private IToast? _dependencyRemovalToast;
     private bool _suspended;
 
 
@@ -129,7 +134,8 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
         IRemoteDownloadNotes downloadNotes,
         ISavegameSlots savegameSlots,
         ISavegamePublishFlow publishFlow,
-        TimeProvider time)
+        TimeProvider time,
+        ILogger<ProfileModsEditorPageViewModel> logger)
     {
         _repo = repo;
         _profile = profile;
@@ -149,6 +155,7 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
         _leases = leases;
         _toasts = toasts;
         _time = time;
+        _logger = logger;
         _downloadNotes = downloadNotes;
         _publishFlow = publishFlow;
         _activeProfile = new ActiveProfile(repo.Id, profile.Id);
@@ -206,7 +213,8 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
 
     public EditorSourcesViewModel Sources { get; }
 
-    public BulkObservableCollection<AvailableModRowViewModel> AvailableRows { get; } = [];
+    /// <summary>The left list: <see cref="AvailableModRowViewModel"/>s, then <see cref="MissingModRowViewModel"/>s.</summary>
+    public BulkObservableCollection<object> AvailableRows { get; } = [];
     public BulkObservableCollection<PinnedModRowViewModel> PinnedRows { get; } = [];
 
     public ModListSelection AvailableSelection { get; }
@@ -349,13 +357,19 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
 
         var pickable = CanEdit;
 
-        Sync(AvailableRows, _availableRows, _state.Available, _state.AvailableShown, x => x.ModId,
+        var available = Sync(_availableRows, _state.Available, _state.AvailableShown, x => x.ModId,
             x => Watched(new AvailableModRowViewModel(_repo.Id, x, _itemFactory, OnVersionPicked), AvailableSelection),
             (row, x) => row.Update(x, pickable));
 
-        Sync(PinnedRows, _pinnedRows, _state.Pinned, _state.PinnedShown, x => x.ModId,
+        var missing = Sync(_missingRows, _state.Missing, _state.MissingShown, x => x.ModId,
+            x => new MissingModRowViewModel(x),
+            (row, x) => row.State = x);
+
+        AvailableRows.Reconcile([.. available, .. missing]);
+
+        PinnedRows.Reconcile(Sync(_pinnedRows, _state.Pinned, _state.PinnedShown, x => x.ModId,
             x => Watched(new PinnedModRowViewModel(_repo.Id, x, _itemFactory, OnVersionPicked, OnLockToggled), PinnedSelection),
-            (row, x) => row.Update(x, pickable));
+            (row, x) => row.Update(x, pickable)));
 
         StampMarks();
 
@@ -382,6 +396,7 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
         Draft,
         _state,
         ShowIgnored,
+        AvailableFilter,
         ApplyTarget is not null);
 
     /// <summary>Records an edit of the draft as one step, then shows it. Nothing is recorded while the draft may not change.</summary>
@@ -468,11 +483,10 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
     }
 
     /// <summary>
-    /// Makes <paramref name="shown"/> hold the rows for <paramref name="shownStates"/>, in order, reusing
-    /// every row whose mod is still there so its thumbnail and selection survive.
+    /// Brings one kind of row up to date with its states, reusing every row whose mod is still there so
+    /// its thumbnail and selection survive, and returns the rows for <paramref name="shownStates"/>, in order.
     /// </summary>
-    private static void Sync<TRow, TState>(
-        BulkObservableCollection<TRow> shown,
+    private static List<TRow> Sync<TRow, TState>(
         Dictionary<ModKey, TRow> rows,
         IReadOnlyList<TState> states,
         IReadOnlyList<TState> shownStates,
@@ -506,7 +520,7 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
             rows.Remove(gone);
         }
 
-        shown.Reconcile([.. shownStates.Select(x => rows[key(x)])]);
+        return [.. shownStates.Select(x => rows[key(x)])];
     }
 
     /// <summary>
@@ -620,9 +634,9 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
     private bool CanAddSelected() => CanEdit && AvailableSelection.HasSelection;
 
     [RelayCommand(CanExecute = nameof(CanAddAllShown))]
-    private void AddAllShown() => AddRows([.. AvailableRows]);
+    private void AddAllShown() => AddRows([.. AvailableRows.OfType<AvailableModRowViewModel>()]);
 
-    private bool CanAddAllShown() => CanEdit && AvailableRows.Count > 0;
+    private bool CanAddAllShown() => CanEdit && _state.AvailableShown.Count > 0;
 
     private void AddRows(IReadOnlyList<ISelectableRow> picked)
     {
@@ -631,6 +645,26 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
         Commit(
             Draft.Pin(rows.Select(x => new ProfileModPin(x.ModId, x.Version.VersionId, new ProfileModLock(false, x.State.LockedBySource)))),
             rows.Count == 1 ? $"Added {rows[0].Name}" : $"Added {ProfileModsEditorSummary.Mods(rows.Count)}");
+    }
+
+    [RelayCommand]
+    private void CopyMissing(MissingModRowViewModel? row)
+    {
+        if (row is null)
+        {
+            return;
+        }
+
+        // The clipboard belongs to whatever else on the machine is holding it open, and losing that
+        // race is not worth an error modal - the user can press Copy again.
+        try
+        {
+            Clipboard.SetDataObject(row.CopyText, copy: true);
+        }
+        catch (ExternalException exception)
+        {
+            _logger.LogInformation(exception, "The clipboard was busy; missing mod {ModId} was not copied.", row.ModId);
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
@@ -705,10 +739,78 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
     {
         var rows = picked.OfType<PinnedModRowViewModel>().Where(x => x.IsTakenOut is false).ToList();
 
-        Commit(
-            Draft.Remove(rows.Select(x => x.ModId)),
-            rows.Count == 1 ? $"Removed {rows[0].Name}" : $"Removed {ProfileModsEditorSummary.Mods(rows.Count)}");
+        if (CanEdit is false || rows.Count == 0)
+        {
+            return;
+        }
+
+        var removed = rows.Select(x => x.State.Pin!).ToList();
+        var description = rows.Count == 1 ? $"Removed {rows[0].Name}" : $"Removed {ProfileModsEditorSummary.Mods(rows.Count)}";
+
+        Commit(Draft.Remove(removed.Select(x => x.ModId)), description);
+        OfferDependencyRemoval(removed, description);
     }
+
+    /// <summary>After a removal, the toast offering to remove what only the removed mods needed.</summary>
+    private void OfferDependencyRemoval(IReadOnlyList<ProfileModPin> removed, string description)
+    {
+        RetireDependencyRemovalOffer();
+
+        var plan = PlanDependencyRemoval(removed);
+
+        if (plan.IsEmpty)
+        {
+            return;
+        }
+
+        _dependencyRemovalToast = _toasts.Show(
+            description,
+            ToastSeverity.Info,
+            new ToastAction(DescribeDependencyRemoval(plan.RemovableCount), () => RemoveDependenciesOfCommand.Execute(removed)));
+    }
+
+    private void RetireDependencyRemovalOffer()
+    {
+        _dependencyRemovalToast?.Dismiss();
+        _dependencyRemovalToast = null;
+    }
+
+    /// <summary>The struck-through row's way in: what only the saved version of that mod needed.</summary>
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private Task RemoveDependencies(PinnedModRowViewModel? row)
+        => row is { IsTakenOut: true, State.Saved: ProfileModPin saved } ? RemoveDependenciesOf([saved]) : Task.CompletedTask;
+
+    /// <summary>
+    /// What only <paramref name="removed"/> needed, planned again against the draft as it is now, each
+    /// with a box. What is confirmed is removed as one step.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private async Task RemoveDependenciesOf(IReadOnlyList<ProfileModPin>? removed)
+    {
+        var plan = PlanDependencyRemoval(removed ?? []);
+
+        if (plan.IsEmpty)
+        {
+            return;
+        }
+
+        var modal = new RemoveDependenciesModalViewModel(plan, NameOf);
+
+        await _modalService.Show(modal);
+
+        if (modal.Result.Count > 0)
+        {
+            Commit(
+                Draft.Remove(modal.Result),
+                modal.Result.Count == 1 ? $"Removed {NameOf(modal.Result[0])}" : $"Removed {modal.Result.Count} dependencies");
+        }
+    }
+
+    private DependencyRemovalPlan PlanDependencyRemoval(IReadOnlyList<ProfileModPin> removed)
+        => DependencyRemovalPlanner.Plan(Draft, removed, x => _catalogView.Resolve(new ModVersionIdentity(x.ModId, x.VersionId)));
+
+    private static string DescribeDependencyRemoval(int count)
+        => count == 1 ? "Remove 1 dependency" : $"Remove {count} dependencies";
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private void Revert(PinnedModRowViewModel? row)
@@ -886,7 +988,7 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
     }
 
     private string NameOf(ModKey modId)
-        => _pinnedRows.GetValueOrDefault(modId)?.Name ?? _availableRows.GetValueOrDefault(modId)?.Name ?? modId.Value;
+        => _pinnedRows.GetValueOrDefault(modId)?.Name ?? _availableRows.GetValueOrDefault(modId)?.Name ?? _catalogView.NameOf(modId);
 
     /// <summary>The locked mods with a newer version, each with a box to move it anyway.</summary>
     [RelayCommand(CanExecute = nameof(CanEdit))]
@@ -1634,6 +1736,7 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
 
         // The save belongs to the profile, not to this page, so it is not stopped here.
         RetireActivationOffer();
+        RetireDependencyRemovalOffer();
 
         foreach (var game in _watchedGames)
         {

@@ -1,4 +1,4 @@
-<UserControl x:Class="ModsDude.Client.Wpf.Mods.ModDependentsModal"
+<UserControl x:Class="ModsDude.Client.Wpf.Mods.ModPinsModal"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shared="clr-namespace:ModsDude.Client.Wpf.Shared"
@@ -7,7 +7,7 @@
              xmlns:mods="clr-namespace:ModsDude.Client.Wpf.Mods"
              mc:Ignorable="d"
              Width="620" MaxHeight="640"
-             d:DataContext="{d:DesignInstance Type=mods:ModDependentsModalViewModel, IsDesignTimeCreatable=False}"
+             d:DataContext="{d:DesignInstance Type=mods:ModPinsModalViewModel, IsDesignTimeCreatable=False}"
              Focusable="True">
 
     <shared:Surface Style="{StaticResource ModalSurface}">
@@ -45,7 +45,7 @@
                 <StackPanel>
                     <ItemsControl ItemsSource="{Binding Profiles}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type mods:ProfileDependentViewModel}">
+                            <DataTemplate DataType="{x:Type mods:ProfilePinsViewModel}">
                                 <Border Style="{StaticResource InsetWell}"
                                         Margin="0 0 0 12"
                                         Padding="12">

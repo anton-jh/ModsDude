@@ -36,7 +36,7 @@ Capabilities hang off the base and local stages through `Get…CapabilityAdapter
 | Capability | Base interface | Local interface |
 | --- | --- | --- |
 | Mods | `IBaseModAdapter`: attributes, savegame compatibility policy, reading a mod file, likely-copy names | `ILocalModAdapter`: mod targets, installed mods, layout |
-| Savegames | `IBaseSavegameAdapter` | `ILocalSavegameAdapter`: savegame targets, slots, what belongs in a packed save, rename edits, the mods a save lists |
+| Savegames | `IBaseSavegameAdapter` | `ILocalSavegameAdapter`: savegame targets, slots, what belongs in a packed save, rename edits, the mods a save lists (id, recorded version and title) |
 | Remote mod sources | `IRemoteModSourcesAdapter` | |
 
 Every capability is optional. The general code and UI adapt to what an adapter offers, never to which
@@ -135,10 +135,13 @@ order is built and stored is described under [Mods](mods.md#version-order).
   in natural order.
   - An adapter lists attributes most important first. `ModAttributeLimits.Fit` cuts keys and values to
     32 characters, drops repeats and keeps the first 32, the same limits the server holds a version to.
-  - `ReadAttributesAsync` reads a file's attributes whatever the file is called, for the
-    [backfill](mods.md#attribute-backfill), which reads content-store files named by hash.
-  - **`AttributesRevision`: bump it whenever what the adapter reads as attributes changes.** Every
-    registered version tagged by a lower revision is then read again by the backfill.
+- **Dependencies**: the ids of the mods a mod needs, names only. `ModDependencyLimits.Fit` drops the mod
+  itself and repeats, sorts by id and keeps the first 128, the same limit the server holds a version to.
+- **Metadata** is a version's attributes and dependencies together.
+  - `ReadMetadataAsync` reads a file's metadata whatever the file is called, for the
+    [backfill](mods.md#metadata-backfill), which reads content-store files named by hash.
+  - **`MetadataRevision`: bump it whenever what the adapter reads as attributes or dependencies
+    changes.** Every registered version tagged by a lower revision is then read again by the backfill.
 
 ### The Farming Simulator adapter
 
@@ -152,10 +155,12 @@ order is built and stored is described under [Mods](mods.md#version-order).
   have several. It is ranked map, script, vehicle, placeable, handtool: vehicle and placeable mods
   register their code as specializations, so `extraSourceFiles` marks a mod that is a script first.
   `categoryGroup` is ranked in shop order. They are listed `kind`, `multiplayer`, `categoryGroup`,
-  `category`, `brand`, so a map with dozens of brands keeps its kind. Attributes revision 1.
+  `category`, `brand`, so a map with dozens of brands keeps its kind.
+- Dependencies: each `dependencies/dependency` in `modDesc.xml`, trimmed. Paid DLCs (`pdlc_`) and names
+  that aren't valid mod ids are left out. Metadata revision 2.
 - Hardlinks are on: the game's own updater renames over files instead of rewriting them in place.
 - `ModHubModSource` offers newer ModHub versions through the server's crawler.
-- A save's mods are the `mod` entries in `careerSavegame.xml`, with their recorded version. Paid DLCs
+- A save's mods are the `mod` entries in `careerSavegame.xml`, with their recorded version and title. Paid DLCs
   (`pdlc_`) are left out, since they install with the game rather than into a mod folder.
 
 ### The BeamNG adapter
@@ -164,7 +169,8 @@ order is built and stored is described under [Mods](mods.md#version-order).
   stamp) and a dedicated server's resource folder.
 - It reads `mod_info/<id>/info.json` from the archive, falling back to the newest entry's date as the
   version. Hardlinks are off.
-- Attributes: `type` (vehicle, map, ui, script), from the archive's top-level folders. Attributes revision 1.
+- Attributes: `type` (vehicle, map, ui, script), from the archive's top-level folders. No dependencies.
+  Metadata revision 1.
 - It keeps `mods/db.json` in step with a managed file edit. The edit only switches on the profile's own
   mods, and leaves mods the game hasn't listed yet alone.
 

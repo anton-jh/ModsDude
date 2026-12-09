@@ -5,19 +5,19 @@ using ModsDude.Client.Core.Sync;
 
 namespace ModsDude.Client.Core.Mods;
 
-/// <inheritdoc cref="IModAttributeBackfill"/>
-public sealed class ModAttributeBackfill(
+/// <inheritdoc cref="IModMetadataBackfill"/>
+public sealed class ModMetadataBackfill(
     IModStore modStore,
     IContentStoreProvider contentStores,
     IModsClient modsClient,
-    ILogger<ModAttributeBackfill> logger)
-    : IModAttributeBackfill
+    ILogger<ModMetadataBackfill> logger)
+    : IModMetadataBackfill
 {
     /// <summary>Reads are local and the requests small, so a few at a time keeps both busy.</summary>
     public const int MaxConcurrentVersions = 4;
 
 
-    public async Task<IReadOnlyList<ModAttributeBackfillItem>> PlanAsync(IReadOnlyList<ModAttributeBackfillRepo> repos, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ModMetadataBackfillItem>> PlanAsync(IReadOnlyList<ModMetadataBackfillRepo> repos, CancellationToken cancellationToken)
     {
         var stores = contentStores.GetAllStores().Where(x => x.IsMarked).ToList();
 
@@ -26,17 +26,17 @@ public sealed class ModAttributeBackfill(
             return [];
         }
 
-        var items = new List<ModAttributeBackfillItem>();
+        var items = new List<ModMetadataBackfillItem>();
 
         foreach (var repo in repos.Where(CanWrite).OrderBy(x => x.Id))
         {
-            var revision = repo.ModAdapter!.AttributesRevision;
+            var revision = repo.ModAdapter!.MetadataRevision;
 
             foreach (var version in await modStore.GetAsync(repo.Id, cancellationToken))
             {
-                if (version.AttributesRevision < revision && FindFile(stores, version.ContentHash) is string path)
+                if (version.MetadataRevision < revision && FindFile(stores, version.ContentHash) is string path)
                 {
-                    items.Add(new ModAttributeBackfillItem(repo, version, path));
+                    items.Add(new ModMetadataBackfillItem(repo, version, path));
                 }
             }
         }
@@ -44,7 +44,7 @@ public sealed class ModAttributeBackfill(
         return items;
     }
 
-    public async Task RunAsync(IReadOnlyList<ModAttributeBackfillItem> items, IProgress<ModAttributeBackfillProgress> progress, CancellationToken cancellationToken)
+    public async Task RunAsync(IReadOnlyList<ModMetadataBackfillItem> items, IProgress<ModMetadataBackfillProgress> progress, CancellationToken cancellationToken)
     {
         var completed = 0;
         var written = new HashSet<Guid>();
@@ -60,7 +60,7 @@ public sealed class ModAttributeBackfill(
                 }
             }
 
-            progress.Report(new ModAttributeBackfillProgress(Interlocked.Increment(ref completed), items.Count, item.Repo.Name));
+            progress.Report(new ModMetadataBackfillProgress(Interlocked.Increment(ref completed), items.Count, item.Repo.Name));
         });
 
         foreach (var repoId in written.Order())
@@ -70,7 +70,7 @@ public sealed class ModAttributeBackfill(
     }
 
 
-    private static bool CanWrite(ModAttributeBackfillRepo repo)
+    private static bool CanWrite(ModMetadataBackfillRepo repo)
     {
         return repo.ModAdapter is not null && repo.MembershipLevel >= RepoMembershipLevel.Member;
     }
@@ -81,25 +81,26 @@ public sealed class ModAttributeBackfill(
     }
 
     /// <returns>Whether the server took a new set.</returns>
-    private async Task<bool> BackfillAsync(ModAttributeBackfillItem item, CancellationToken cancellationToken)
+    private async Task<bool> BackfillAsync(ModMetadataBackfillItem item, CancellationToken cancellationToken)
     {
         var version = item.Version;
 
-        if (await ReadAsync(item, cancellationToken) is not { } attributes)
+        if (await ReadAsync(item, cancellationToken) is not { } metadata)
         {
             return false;
         }
 
         try
         {
-            await modsClient.SetModVersionAttributesV1Async(
+            await modsClient.SetModVersionMetadataV1Async(
                 item.Repo.Id,
                 version.ModId,
                 version.VersionId,
-                new SetModVersionAttributesRequest()
+                new ModMetadataDto()
                 {
-                    Attributes = [.. attributes.Select(x => new ModAttributeDto() { Key = x.Key, Value = x.Value })],
-                    AttributesRevision = item.Repo.ModAdapter!.AttributesRevision
+                    Attributes = [.. metadata.Attributes.Select(x => new ModAttributeDto() { Key = x.Key, Value = x.Value })],
+                    Dependencies = [.. metadata.Dependencies.Select(x => x.Value)],
+                    Revision = item.Repo.ModAdapter!.MetadataRevision
                 },
                 cancellationToken);
 
@@ -107,7 +108,7 @@ public sealed class ModAttributeBackfill(
         }
         catch (ApiException<CustomProblemDetails> exception)
         {
-            logger.LogWarning(exception, "The server refused the attributes of {ModId} {VersionId} in repo {RepoId} ({ProblemType}); they stay as they are.",
+            logger.LogWarning(exception, "The server refused the metadata of {ModId} {VersionId} in repo {RepoId} ({ProblemType}); it stays as it is.",
                 version.ModId, version.VersionId, item.Repo.Id, exception.Result.Type);
 
             return false;
@@ -115,28 +116,30 @@ public sealed class ModAttributeBackfill(
     }
 
     /// <returns>Null where the file is not a mod or could not be read, which is logged.</returns>
-    private async Task<IReadOnlyList<ModAttribute>?> ReadAsync(ModAttributeBackfillItem item, CancellationToken cancellationToken)
+    private async Task<ModMetadata?> ReadAsync(ModMetadataBackfillItem item, CancellationToken cancellationToken)
     {
         var version = item.Version;
 
         try
         {
-            var attributes = await item.Repo.ModAdapter!.ReadAttributesAsync(item.FilePath, cancellationToken);
+            var metadata = await item.Repo.ModAdapter!.ReadMetadataAsync(item.FilePath, cancellationToken);
 
-            if (attributes is null)
+            if (metadata is null)
             {
-                logger.LogWarning("The stored file of {ModId} {VersionId} in repo {RepoId} does not read as a mod; its attributes stay as they are.",
+                logger.LogWarning("The stored file of {ModId} {VersionId} in repo {RepoId} does not read as a mod; its metadata stays as it is.",
                     version.ModId, version.VersionId, item.Repo.Id);
 
                 return null;
             }
 
-            return ModAttributeLimits.Fit(attributes);
+            return new ModMetadata(
+                ModAttributeLimits.Fit(metadata.Attributes),
+                ModDependencyLimits.Fit(ModKey.From(version.ModId), metadata.Dependencies));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // Includes a file the store tidied away since the plan, which the next run will not plan again.
-            logger.LogWarning(exception, "Could not read the attributes of {ModId} {VersionId} in repo {RepoId} from {File}; they stay as they are.",
+            logger.LogWarning(exception, "Could not read the metadata of {ModId} {VersionId} in repo {RepoId} from {File}; it stays as it is.",
                 version.ModId, version.VersionId, item.Repo.Id, item.FilePath);
 
             return null;

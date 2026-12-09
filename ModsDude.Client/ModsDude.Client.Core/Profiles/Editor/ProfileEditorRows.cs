@@ -70,6 +70,20 @@ public sealed record AvailableModRow(
     string? SortTooltip);
 
 
+/// <summary>
+/// A mod an enabled savegame source lists that no source offers any version of, and that the profile
+/// neither holds nor held when the editor opened. It is there to be seen, so the user knows what to
+/// look for; it cannot be added.
+/// </summary>
+/// <param name="Title">The title the first save listing it recorded, or null.</param>
+/// <param name="Version">The version the first save listing it recorded, or null.</param>
+/// <param name="Sources">The saves listing it, where more than one savegame source is enabled.</param>
+public sealed record MissingModRow(ModKey ModId, string? Title, ModVersionKey? Version, string? Sources)
+{
+    public string Name => Title ?? ModId.Value;
+}
+
+
 /// <summary>A mod in the draft, or in the saved profile and taken out of the draft.</summary>
 /// <param name="Pin">What the draft pins, with the version's own adapter lock. Null when taken out.</param>
 /// <param name="Saved">What the saved profile pins, or null.</param>
@@ -79,6 +93,11 @@ public sealed record AvailableModRow(
 /// </param>
 /// <param name="NotInSources">No enabled source offers any version of the mod.</param>
 /// <param name="Added">When the mod entered the profile at this version. Null for what only the draft has done.</param>
+/// <param name="MissingDependencies">What the pinned version declares it needs that the draft does not pin. Empty when taken out.</param>
+/// <param name="MissingDependenciesTooltip">Names <paramref name="MissingDependencies"/>, or null where there are none.</param>
+/// <param name="RemovableDependencies">
+/// How many of what the saved version needs could be taken out with it, by <see cref="DependencyRemovalPlanner"/>. Zero unless taken out.
+/// </param>
 public sealed record PinnedModRow(
     ModKey ModId,
     CatalogModVersion Version,
@@ -92,10 +111,15 @@ public sealed record PinnedModRow(
     bool HasUnsettledVersion,
     bool NotInSources,
     DateTimeOffset? Added,
+    IReadOnlyList<ModKey> MissingDependencies,
+    string? MissingDependenciesTooltip,
+    int RemovableDependencies,
     string? SortCaption,
     string? SortTooltip)
 {
     public bool IsTakenOut => Pin is null;
+
+    public bool HasMissingDependencies => MissingDependencies.Count > 0;
 
     public bool IsPending => Pin is not null && Version.IsOnServer is false;
 

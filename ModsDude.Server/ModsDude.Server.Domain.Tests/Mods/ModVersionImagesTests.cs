@@ -139,7 +139,6 @@ public class ModVersionImagesTests
         ContentHash = _hash,
         SizeBytes = 1024,
         Locked = false,
-        Attributes = [],
         Created = _registered,
         Updated = _registered
     };

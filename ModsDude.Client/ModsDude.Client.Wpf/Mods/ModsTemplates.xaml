@@ -10,8 +10,8 @@
     <DataTemplate DataType="{x:Type mods:ModDetailsModalViewModel}">
         <mods:ModDetailsModal />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type mods:ModDependentsModalViewModel}">
-        <mods:ModDependentsModal />
+    <DataTemplate DataType="{x:Type mods:ModPinsModalViewModel}">
+        <mods:ModPinsModal />
     </DataTemplate>
     <DataTemplate DataType="{x:Type mods:ModVersionArbitrationModalViewModel}">
         <mods:ModVersionArbitrationModal />

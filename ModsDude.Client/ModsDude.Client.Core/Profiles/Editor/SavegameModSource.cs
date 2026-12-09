@@ -47,7 +47,7 @@ public sealed class SavegameModSource
     public SavegameModMatches Match(ProfileEditorCatalog catalog)
     {
         var found = new List<SavegameModMatch>();
-        var notFound = new List<ModKey>();
+        var notFound = new List<SavegameModReference>();
 
         foreach (var mod in Mods)
         {
@@ -55,7 +55,7 @@ public sealed class SavegameModSource
 
             if (candidates.Count == 0)
             {
-                notFound.Add(mod.ModId);
+                notFound.Add(mod);
 
                 continue;
             }
@@ -71,7 +71,7 @@ public sealed class SavegameModSource
 
     /// <summary>
     /// How many mods the save lists, where the version picked by default comes from for each found
-    /// one, and which were not found.
+    /// one, and how many were not found.
     /// </summary>
     public SavegameSourceSummary Summarize(ProfileEditorCatalog catalog)
     {
@@ -85,7 +85,7 @@ public sealed class SavegameModSource
             .ThenBy(x => x.Location, StringComparer.Ordinal)
             .ToList();
 
-        return new SavegameSourceSummary(Mods.Count, byLocation, matches.NotFound);
+        return new SavegameSourceSummary(Mods.Count, byLocation, matches.NotFound.Count);
     }
 
 
@@ -97,8 +97,8 @@ public sealed class SavegameModSource
 
 
 /// <param name="Found">Sorted by mod id.</param>
-/// <param name="NotFound">Listed mods no version was found of, sorted by mod id.</param>
-public sealed record SavegameModMatches(IReadOnlyList<SavegameModMatch> Found, IReadOnlyList<ModKey> NotFound);
+/// <param name="NotFound">Listed mods no version was found of, as the save lists them, sorted by mod id.</param>
+public sealed record SavegameModMatches(IReadOnlyList<SavegameModMatch> Found, IReadOnlyList<SavegameModReference> NotFound);
 
 
 /// <param name="Versions">Oldest first.</param>
@@ -107,8 +107,7 @@ public sealed record SavegameModMatch(ModKey ModId, IReadOnlyList<ModVersionKey>
 
 
 /// <param name="ByLocation">Most first, then by name.</param>
-/// <param name="NotFound">Sorted by mod id.</param>
-public sealed record SavegameSourceSummary(int Listed, IReadOnlyList<SavegameModLocationCount> ByLocation, IReadOnlyList<ModKey> NotFound);
+public sealed record SavegameSourceSummary(int Listed, IReadOnlyList<SavegameModLocationCount> ByLocation, int NotFound);
 
 
 public sealed record SavegameModLocationCount(string Location, int Count);

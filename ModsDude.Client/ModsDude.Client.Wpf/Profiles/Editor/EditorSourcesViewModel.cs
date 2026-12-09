@@ -199,30 +199,22 @@ public sealed partial class EditorSourcesViewModel : ObservableObject
                 OnChipToggled,
                 canUnload: true,
                 detail: Describe(summary),
-                foundCount: summary.Listed - summary.NotFound.Count));
+                foundCount: summary.Listed - summary.NotFound));
         }
 
         OnPropertyChanged(nameof(CanAddSavegame));
     }
 
-    /// <summary>The savegame chip's tooltip: what it lists, where each found mod comes from, and what was not found.</summary>
+    /// <summary>The savegame chip's tooltip: what it lists, where each found mod comes from, and how many were not found.</summary>
     private static string Describe(SavegameSourceSummary summary)
     {
-        const int namesShown = 20;
-
         var lines = new List<string> { $"Listed: {summary.Listed:N0}" };
 
         lines.AddRange(summary.ByLocation.Select(x => $"{x.Location}: {x.Count:N0}"));
 
-        if (summary.NotFound.Count > 0)
+        if (summary.NotFound > 0)
         {
-            lines.Add($"Not found: {summary.NotFound.Count:N0}");
-            lines.AddRange(summary.NotFound.Take(namesShown).Select(x => $"  {x.Value}"));
-
-            if (summary.NotFound.Count > namesShown)
-            {
-                lines.Add($"  and {summary.NotFound.Count - namesShown:N0} more");
-            }
+            lines.Add($"Not found: {summary.NotFound:N0}");
         }
 
         return string.Join("\n", lines);

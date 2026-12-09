@@ -131,7 +131,6 @@ public class BlobReferencesTests(DatabaseFixture fixture)
                     ContentHash = TestHashes.Of(version.VersionId),
                     SizeBytes = 1024,
                     Locked = false,
-                    Attributes = [],
                     Created = _timestamp,
                     Updated = _timestamp
                 };

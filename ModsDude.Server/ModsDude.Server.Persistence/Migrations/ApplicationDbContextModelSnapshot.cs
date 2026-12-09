@@ -355,9 +355,6 @@ namespace ModsDude.Server.Persistence.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 
-                    b.Property<int>("AttributesRevision")
-                        .HasColumnType("integer");
-
                     b.Property<long>("ChangeSequence")
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bigint");
@@ -391,6 +388,9 @@ namespace ModsDude.Server.Persistence.Migrations
 
                     b.Property<bool>("Locked")
                         .HasColumnType("boolean");
+
+                    b.Property<int>("MetadataRevision")
+                        .HasColumnType("integer");
 
                     b.Property<int>("SequenceNumber")
                         .HasColumnType("integer");
@@ -1683,6 +1683,31 @@ namespace ModsDude.Server.Persistence.Migrations
                                 .HasForeignKey("ModVersionRepoId", "ModVersionModId", "ModVersionId");
                         });
 
+                    b.OwnsMany("ModsDude.Server.Domain.Mods.ModDependency", "Dependencies", b1 =>
+                        {
+                            b1.Property<Guid>("ModVersionRepoId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("ModVersionModId")
+                                .HasMaxLength(128)
+                                .HasColumnType("character varying(128)");
+
+                            b1.Property<string>("ModVersionId")
+                                .HasMaxLength(128)
+                                .HasColumnType("character varying(128)");
+
+                            b1.Property<string>("ModId")
+                                .HasMaxLength(128)
+                                .HasColumnType("character varying(128)");
+
+                            b1.HasKey("ModVersionRepoId", "ModVersionModId", "ModVersionId", "ModId");
+
+                            b1.ToTable("ModDependency");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ModVersionRepoId", "ModVersionModId", "ModVersionId");
+                        });
+
                     b.OwnsMany("ModsDude.Server.Domain.Mods.ModImageReference", "Images", b1 =>
                         {
                             b1.Property<Guid>("ModVersionRepoId")
@@ -1732,6 +1757,8 @@ namespace ModsDude.Server.Persistence.Migrations
                         });
 
                     b.Navigation("Attributes");
+
+                    b.Navigation("Dependencies");
 
                     b.Navigation("Images");
                 });

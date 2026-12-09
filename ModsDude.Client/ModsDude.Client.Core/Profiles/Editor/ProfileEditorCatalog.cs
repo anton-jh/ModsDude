@@ -90,6 +90,9 @@ public sealed class ProfileEditorCatalog
         ?? _known.GetValueOrDefault(identity)
         ?? Placeholder(identity);
 
+    /// <summary>The name of the mod's newest known version, or its id where no version is known.</summary>
+    public string NameOf(ModKey modId) => Index.GetValueOrDefault(modId)?.Order.LastOrDefault()?.Name ?? modId.Value;
+
     /// <summary>
     /// The pins whose version nothing but <paramref name="source"/> can supply: not registered, and
     /// found nowhere else. Unloading that source leaves them without a file to import.

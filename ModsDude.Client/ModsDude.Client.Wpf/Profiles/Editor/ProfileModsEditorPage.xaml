@@ -3,6 +3,7 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:behaviors="clr-namespace:ModsDude.Client.Wpf.Shared.Behaviors"
       xmlns:editor="clr-namespace:ModsDude.Client.Wpf.Profiles.Editor"
+      xmlns:mods="clr-namespace:ModsDude.Client.Wpf.Mods"
       xmlns:shared="clr-namespace:ModsDude.Client.Wpf.Shared"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -15,6 +16,10 @@
       d:DataContext="{d:DesignInstance Type=editor:ProfileModsEditorPageViewModel, IsDesignTimeCreatable=False}">
 
     <shared:AppPage.Resources>
+
+        <mods:ModRowStyleSelector x:Key="AvailableRowStyle"
+                                  Selectable="{StaticResource ModRow}"
+                                  ReadOnly="{StaticResource ReadOnlyModRow}" />
 
         <!-- A row's version: the box says what the row holds, one way only, and the list under it picks
              by command. It never holds a selection of its own, so it cannot show anything but the row. -->
@@ -453,6 +458,12 @@
                                                  Content="Unknown order"
                                                  ToolTip="Importing asks which version comes first"
                                                  IsChecked="{Binding AvailableFilter, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter=Unordered}" />
+                                    <RadioButton Style="{StaticResource FilterChip}"
+                                                 Content="Not found"
+                                                 shared:FilterChip.Count="{Binding Summary.NotFoundCount}"
+                                                 ToolTip="Listed by a savegame and offered by no source"
+                                                 Visibility="{Binding Summary.ShowsNotFoundFilter, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                 IsChecked="{Binding AvailableFilter, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter=NotFound}" />
                                 </WrapPanel>
 
                                 <ContentControl Grid.Column="1" Margin="12 0 0 0" VerticalAlignment="Top" Content="{Binding AvailableSorting}" />
@@ -463,6 +474,8 @@
                                     <ListBox x:Name="AvailableList"
                                              Style="{StaticResource ModList}"
                                              ItemsSource="{Binding AvailableRows}"
+                                             ItemContainerStyle="{x:Null}"
+                                             ItemContainerStyleSelector="{StaticResource AvailableRowStyle}"
                                              behaviors:ListSelection.Controller="{Binding AvailableSelection}"
                                              editor:ModListDrag.Kind="Available"
                                              editor:ModListDrag.DropCommand="{Binding RemoveSelectedCommand}">
@@ -478,7 +491,7 @@
                                             </ContextMenu>
                                         </ListBox.ContextMenu>
 
-                                        <ListBox.ItemTemplate>
+                                        <ListBox.Resources>
                                             <DataTemplate DataType="{x:Type editor:AvailableModRowViewModel}">
                                                 <Grid ColumnDefinitions="* auto auto">
                                                     <Grid.Style>
@@ -532,7 +545,84 @@
                                                     </StackPanel>
                                                 </Grid>
                                             </DataTemplate>
-                                        </ListBox.ItemTemplate>
+
+                                            <!-- Laid out like a mod row, with an empty frame where the icon goes and a
+                                                 hidden box where the checkbox goes, so the names line up down the list. -->
+                                            <DataTemplate DataType="{x:Type editor:MissingModRowViewModel}">
+                                                <Grid Height="67" ColumnDefinitions="auto auto * auto auto">
+                                                    <CheckBox Grid.Column="0"
+                                                              Margin="12 0 0 0"
+                                                              VerticalAlignment="Center"
+                                                              Visibility="Hidden" />
+
+                                                    <Border Grid.Column="1"
+                                                            Width="48" Height="48"
+                                                            Margin="6 0 0 0"
+                                                            CornerRadius="9"
+                                                            BorderThickness="1"
+                                                            BorderBrush="{DynamicResource RaisedStrokeBrush}"
+                                                            Background="{DynamicResource RaisedBrush}" />
+
+                                                    <Grid Grid.Column="2" Margin="16 0 12 0" VerticalAlignment="Center"
+                                                          RowDefinitions="auto auto" ColumnDefinitions="* auto">
+                                                        <TextBlock Grid.Row="0" Grid.Column="0"
+                                                                   Text="{Binding Name}"
+                                                                   ToolTip="{Binding Name}"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   TextWrapping="NoWrap"
+                                                                   VerticalAlignment="Center"
+                                                                   Style="{DynamicResource BodyStrongTextBlockStyle}" />
+
+                                                        <Border Grid.Row="0" Grid.Column="1"
+                                                                Margin="8 0 0 0"
+                                                                HorizontalAlignment="Right"
+                                                                Style="{StaticResource VersionChip}"
+                                                                ToolTip="The version the savegame recorded"
+                                                                Visibility="{Binding HasVersion, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                            <TextBlock Text="{Binding VersionText}"
+                                                                       Style="{DynamicResource CaptionTextBlockStyle}" />
+                                                        </Border>
+
+                                                        <TextBlock Grid.Row="1" Grid.Column="0"
+                                                                   Margin="0 2 0 0"
+                                                                   Text="{Binding ModIdText}"
+                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   TextWrapping="NoWrap" />
+
+                                                        <TextBlock Grid.Row="1" Grid.Column="1"
+                                                                   Margin="8 2 0 0"
+                                                                   MaxWidth="220"
+                                                                   Text="{Binding Sources}"
+                                                                   ToolTip="{Binding Sources}"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   TextWrapping="NoWrap"
+                                                                   TextAlignment="Right"
+                                                                   HorizontalAlignment="Right"
+                                                                   VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                                   Style="{DynamicResource CaptionTextBlockStyle}"
+                                                                   Visibility="{Binding HasSources, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                    </Grid>
+
+                                                    <Border Grid.Column="3"
+                                                            Margin="0 0 8 0"
+                                                            Style="{StaticResource CautionStatusChip}"
+                                                            ToolTip="No source offers any version of this mod">
+                                                        <TextBlock Style="{DynamicResource CaptionTextBlockStyle}" Text="Not found" />
+                                                    </Border>
+
+                                                    <Button Grid.Column="4"
+                                                            Margin="0 0 8 0"
+                                                            VerticalAlignment="Center"
+                                                            Style="{DynamicResource SubtleIconButton}"
+                                                            Content="&#xE8C8;"
+                                                            ToolTip="{Binding CopyTooltip}"
+                                                            Command="{Binding DataContext.CopyMissingCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                            CommandParameter="{Binding}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.Resources>
                                     </ListBox>
                                 </Border>
 
@@ -676,6 +766,11 @@
                                                  ToolTip="Not offered by any enabled source"
                                                  IsEnabled="{Binding Sources.HasEnabledSources}"
                                                  IsChecked="{Binding PinnedFilter, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter=NotInSources}" />
+                                    <RadioButton Style="{StaticResource FilterChip}"
+                                                 Content="Missing dependencies"
+                                                 shared:FilterChip.Count="{Binding Summary.MissingDependenciesCount}"
+                                                 ToolTip="Mods that need a mod this profile does not have"
+                                                 IsChecked="{Binding PinnedFilter, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter=MissingDependencies}" />
                                 </WrapPanel>
 
                                 <ContentControl Grid.Column="1" Margin="12 0 0 0" VerticalAlignment="Top" Content="{Binding PinnedSorting}" />
@@ -760,7 +855,7 @@
 
                                         <ListBox.ItemTemplate>
                                             <DataTemplate DataType="{x:Type editor:PinnedModRowViewModel}">
-                                                <Grid ColumnDefinitions="* auto auto">
+                                                <Grid ColumnDefinitions="* auto auto auto">
                                                     <Grid.Style>
                                                         <Style TargetType="Grid">
                                                             <Style.Triggers>
@@ -773,7 +868,15 @@
 
                                                     <ContentPresenter Grid.Column="0" Content="{Binding Item}" />
 
-                                                    <TextBlock Grid.Column="1"
+                                                    <Border Grid.Column="1"
+                                                            Margin="8 0 0 0"
+                                                            Style="{StaticResource CautionStatusChip}"
+                                                            ToolTip="{Binding MissingDependenciesTooltip}"
+                                                            Visibility="{Binding HasMissingDependencies, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                        <TextBlock Style="{DynamicResource CaptionTextBlockStyle}" Text="Missing dependencies" />
+                                                    </Border>
+
+                                                    <TextBlock Grid.Column="2"
                                                                Margin="8 0"
                                                                VerticalAlignment="Center"
                                                                Text="{Binding SortCaption}"
@@ -781,7 +884,7 @@
                                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                Visibility="{Binding HasSortCaption, Converter={StaticResource BoolToVisibilityConverter}}" />
 
-                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
+                                                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"
                                                                 IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Page}}">
 
                                                         <Button Style="{DynamicResource SubtleIconButton}"
@@ -813,6 +916,13 @@
                                                                 </Style>
                                                             </ToggleButton.Style>
                                                         </ToggleButton>
+
+                                                        <Button Style="{DynamicResource SubtleIconButton}"
+                                                                Content="&#xE74D;"
+                                                                ToolTip="{Binding RemoveDependenciesTooltip}"
+                                                                Visibility="{Binding HasRemovableDependencies, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                                Command="{Binding DataContext.RemoveDependenciesCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                                CommandParameter="{Binding}" />
 
                                                         <Button Style="{DynamicResource SubtleIconButton}"
                                                                 Content="&#xE7A7;"

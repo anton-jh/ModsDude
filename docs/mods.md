@@ -12,7 +12,7 @@ flat list of `CatalogModVersion`, one row per version. The profile editor adds r
 profiles' pins on top (`ProfileEditorState`). A row records:
 
 - whether the version is registered in the repo and whether it is present locally;
-- the attributes, images, content hash, size and sequence number;
+- the attributes, dependencies, images, content hash, size and sequence number;
 - usage (how many profiles pin it);
 - deletion schedule;
 - a remote download offer, if any;
@@ -51,8 +51,20 @@ listed mod against every version the catalog knows, whatever its chip's state:
 - Versions offered: every one the repo holds, a remote source offers, or the save's own mod folder has.
 - Picked by default: the version the save recorded, else the one in its mod folder, else the newest.
   A version the user picks in the row wins.
-- Not found: listed mods with no such version. The chip counts found/listed and its tooltip names them,
-  with where each found mod's default version comes from.
+- Not found: listed mods with no such version. The chip counts found/listed; its tooltip says where each
+  found mod's default version comes from and how many weren't found.
+
+Not-found mods show after the left list's rows, once per mod, as read-only rows (`MissingModRow`):
+
+- Shown: the title and version the save recorded, the mod id, a "Not found" badge, and which saves list
+  it when more than one savegame chip is on. Where several saves list it, the first chip added gives the
+  title and version.
+- Left out: mods the profile pins or held, and mods any enabled source offers (they are normal rows).
+- Sorted by title, else mod id. Search matches both.
+- They can't be picked, dragged or added. Their copy button copies the title, else the mod id, for
+  searching elsewhere such as ModHub.
+- The **Not found** filter shows only them, with a count, and appears while there are any. **All**
+  shows them after the normal rows; the other filters don't.
 
 Turning a savegame chip on turns every other source off and loads its mod folder on standby. The left
 list is then what the save lists and the profile doesn't pin, and **Not in the sources** is what the
@@ -161,32 +173,36 @@ repos.
 Measured on a real FS25 folder of 540 mods, store art was about 1% of the archive bytes, and the
 renditions came to a median of 2.7 KB per thumbnail and 21 KB per full image.
 
-### Attributes
+### Metadata
 
-A version's attributes are tags the adapter reads from the file (see
-[Adapters](adapters.md#other-adapter-knowledge)), for search, sorting and grouping. Search runs in the
-client. A registered version uses the server's attributes, even when the file is on this machine; an
-unregistered one uses its archive's. Registration sends the attributes with the adapter's
-`AttributesRevision`.
+A version's metadata is what the adapter reads from the file (see
+[Adapters](adapters.md#other-adapter-knowledge)):
 
-#### Attribute backfill
+- **Attributes:** tags for search, sorting and grouping. Search runs in the client.
+- **Dependencies:** the ids of the mods it needs. They only warn in the
+  [mod list editor](#the-mod-list-editor); nothing is blocked or added by itself.
 
-Versions tagged by an older revision of the adapter's attribute logic, or registered before the adapter
-reported attributes, get them from `ModAttributeBackfill`:
+A registered version uses the server's metadata, even when the file is on this machine; an unregistered
+one uses its archive's. Registration sends the metadata with the adapter's `MetadataRevision`.
+
+#### Metadata backfill
+
+Versions tagged by an older revision of the adapter's metadata logic, or registered before the adapter
+reported metadata, get it from `ModMetadataBackfill`:
 
 - **Runs:** once the repo list is in after sign-in, and after an apply or a download that put files in
-  a content store (`ModAttributeBackfillRunner`).
+  a content store (`ModMetadataBackfillRunner`).
 - **Picks:** registered versions below the adapter's revision, in repos where the user is a member or
   above, whose file a content store on this machine holds. The file is addressed by hash, so it is read
   without hashing.
-- **Does:** reads the attributes, four versions at a time, and replaces each version's set on the server
-  (`PUT .../versions/{versionId}/attributes`). Then it re-reads the mods of each repo it changed.
-- **Shows:** "Updating missing mod attributes" in the progress strip, only when something is picked.
+- **Does:** reads the metadata, four versions at a time, and replaces each version's metadata on the
+  server (`PUT .../versions/{versionId}/metadata`). Then it re-reads the mods of each repo it changed.
+- **Shows:** "Updating missing mod details" in the progress strip, only when something is picked.
   Cancel stops the run; the next trigger starts again.
 - **Failures:** a file that isn't a mod or can't be read, and a version the server refuses, are logged and
   skipped. They keep their revision and are picked again next run. Losing the server ends the run.
 
-A version that no member holds in a content store keeps the attributes it has.
+A version that no member holds in a content store keeps the metadata it has.
 
 ### Mod details
 
@@ -230,6 +246,23 @@ downloads, plus ignore list changes.
   shows its first two values and a count of the rest; the tooltip lists them all.
 - **Save** saves and then applies the profile to every game on this machine that follows it. **Save
   only** skips applying.
+
+#### Dependencies in the editor
+
+- A pinned row whose mod needs a mod the draft doesn't pin shows a "Missing dependencies" badge; the
+  tooltip names the missing mods. A "Missing dependencies" filter chip shows how many rows have one.
+- A dependency counts as present when any version of that mod is pinned. Removed rows don't warn.
+- Removing mods offers to remove what they leave unneeded (`DependencyRemovalPlanner`):
+  - Offered: mods the removed mods need, directly or through each other, that nothing else pinned needs.
+  - After every removal that leaves something to offer, a toast covers every mod removed in that step.
+    Its action opens the "Remove dependencies" modal.
+  - A struck-through row that was in the saved revision has a button that opens the same modal.
+  - The modal nests each dependency under the mod that needs it, once, with a checkbox per mod.
+    Unchecking a mod keeps it, and with it everything it needs; a mod with some dependencies kept shows
+    an indeterminate box.
+  - A mod locked in the saved revision (by the adapter or the profile) shows greyed out: it has to be
+    removed on its own. A mod only added in this draft never counts as locked.
+  - Confirming removes every checked mod as one undo step.
 
 Saving belongs to `ProfileSaveService`, not the page. It takes the profile lease, shows progress in the
 strip, can be cancelled, and survives navigating away. A page with unsaved work or a save in flight is

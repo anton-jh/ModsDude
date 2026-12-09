@@ -13,25 +13,22 @@ using ModsDude.Server.Persistence.Extensions.EntityExtensions;
 namespace ModsDude.Server.Api.Endpoints.Mods;
 
 /// <summary>
-/// Replaces a registered version's attributes with what a newer revision of the adapter reads from
+/// Replaces a registered version's metadata with what a newer revision of the adapter reads from
 /// the same file. Sent by a client's backfill, which reads the file from its content store.
 /// </summary>
-public class SetModVersionAttributesV1Endpoint : IEndpoint
+public class SetModVersionMetadataV1Endpoint : IEndpoint
 {
     public RouteHandlerBuilder Map(IEndpointRouteBuilder builder)
     {
-        return builder.MapPut("repos/{repoId:guid}/mods/{modId}/versions/{versionId}/attributes", SetAttributes)
+        return builder.MapPut("repos/{repoId:guid}/mods/{modId}/versions/{versionId}/metadata", SetMetadata)
             .WithTags("Mods")
             .RequireRepoLevel(RepoMembershipLevel.Member);
     }
 
 
-    public record SetModVersionAttributesRequest(IEnumerable<ModAttributeDto> Attributes, int AttributesRevision);
-
-
-    private static async Task<Results<Ok<ModDto>, BadRequest<CustomProblemDetails>>> SetAttributes(
+    private static async Task<Results<Ok<ModDto>, BadRequest<CustomProblemDetails>>> SetMetadata(
         Guid repoId, string modId, string versionId,
-        SetModVersionAttributesRequest request,
+        ModMetadataDto request,
         ApplicationDbContext dbContext,
         TimeProvider time,
         IUnitOfWork unitOfWork,
@@ -44,10 +41,13 @@ public class SetModVersionAttributesV1Endpoint : IEndpoint
 
         var key = (Repo: new RepoId(repoId), Mod: new ModId(modId), Version: new ModVersionId(versionId));
 
-        if (request.AttributesRevision < 0 || ModAttributeDto.ToModels(request.Attributes) is not { } attributes)
+        if (request.Check(key.Mod, key.Version) is { } invalidMetadata)
         {
-            return TypedResults.BadRequest(Problems.InvalidModAttributes(key.Mod, key.Version));
+            return TypedResults.BadRequest(invalidMetadata);
         }
+
+        var attributes = request.ToAttributes();
+        var dependencies = request.ToDependencies();
 
         var modVersion = await dbContext.ModVersions.GetAsync(key.Repo, key.Mod, key.Version, cancellationToken);
         if (modVersion is null)
@@ -55,7 +55,7 @@ public class SetModVersionAttributesV1Endpoint : IEndpoint
             return VersionNotFound(key.Repo, key.Mod, key.Version);
         }
 
-        modVersion.SetAttributes(attributes, request.AttributesRevision, time.GetUtcNow());
+        modVersion.SetMetadata(attributes, dependencies, request.Revision, time.GetUtcNow());
 
         try
         {
@@ -73,9 +73,9 @@ public class SetModVersionAttributesV1Endpoint : IEndpoint
                 return VersionNotFound(key.Repo, key.Mod, key.Version);
             }
 
-            if (modVersion.AttributesRevision < request.AttributesRevision)
+            if (modVersion.MetadataRevision < request.Revision)
             {
-                modVersion.SetAttributes(attributes, request.AttributesRevision, time.GetUtcNow());
+                modVersion.SetMetadata(attributes, dependencies, request.Revision, time.GetUtcNow());
                 await unitOfWork.CommitAsync(cancellationToken);
             }
         }

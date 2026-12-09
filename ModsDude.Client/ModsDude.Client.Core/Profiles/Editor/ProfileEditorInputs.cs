@@ -71,7 +71,10 @@ public enum AvailableModFilter
     New,
 
     /// <summary>The ordering could not place this version against the repo's newest.</summary>
-    Unordered
+    Unordered,
+
+    /// <summary>Only what an enabled savegame source lists and no source offers: the <see cref="MissingModRow"/>s.</summary>
+    NotFound
 }
 
 
@@ -91,5 +94,8 @@ public enum PinnedModFilter
     Locked,
 
     /// <summary>Pinned, and no enabled source offers or lists any version of it.</summary>
-    NotInSources
+    NotInSources,
+
+    /// <summary>Pinned, and declares a dependency the draft does not pin.</summary>
+    MissingDependencies
 }

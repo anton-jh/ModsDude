@@ -8,10 +8,11 @@ namespace ModsDude.Server.Domain.Mods;
 public class ModVersion
 {
     public const int MaximumAttributes = 32;
+    public const int MaximumDependencies = 128;
 
     private readonly List<ModAttribute> _attributes = [];
+    private readonly List<ModDependency> _dependencies = [];
     private readonly List<ModImageReference> _images = [];
-    private int _attributesRevision;
 
 
     public required RepoId RepoId { get; init; }
@@ -53,25 +54,21 @@ public class ModVersion
     /// </summary>
     public required bool Locked { get; set; }
 
-    /// <summary>
-    /// What the adapter tagged the mod with. Call <see cref="CheckAttributesAreValid"/> first; an
-    /// invalid set throws.
-    /// </summary>
-    public required IReadOnlyList<ModAttribute> Attributes
-    {
-        get => _attributes;
-        init => ReplaceAttributes(value);
-    }
+    /// <summary>What the adapter tagged the mod with, for search and display. Set through <see cref="SetMetadata"/>.</summary>
+    public IReadOnlyList<ModAttribute> Attributes => _attributes;
 
     /// <summary>
-    /// Which version of the adapter's attribute logic produced <see cref="Attributes"/>. 0 is a set
-    /// no adapter has reported, which an empty set alone cannot say.
+    /// The other mods this one declares it needs, by mod id. They need not be in the repo. Set
+    /// through <see cref="SetMetadata"/>.
     /// </summary>
-    public int AttributesRevision
-    {
-        get => _attributesRevision;
-        init => _attributesRevision = RequireRevision(value);
-    }
+    public IReadOnlyList<ModDependency> Dependencies => _dependencies;
+
+    /// <summary>
+    /// Which version of the adapter's reading logic produced <see cref="Attributes"/> and
+    /// <see cref="Dependencies"/>. 0 is metadata no adapter has reported, which an empty set alone
+    /// cannot say.
+    /// </summary>
+    public int MetadataRevision { get; private set; }
 
     public IReadOnlyList<ModImageReference> Images => _images;
 
@@ -136,39 +133,55 @@ public class ModVersion
     }
 
     /// <summary>
-    /// Replaces the whole set, so a repeat gives the same result. A set from an older
-    /// <paramref name="revision"/> than the stored one is ignored. Call <see cref="CheckAttributesAreValid"/> first.
+    /// Whether a set of dependencies fits what a version of <paramref name="modId"/> holds: at most
+    /// <see cref="MaximumDependencies"/>, no repeats, and not the mod itself.
     /// </summary>
-    public void SetAttributes(IReadOnlyCollection<ModAttribute> attributes, int revision, DateTimeOffset timestamp)
+    public static bool CheckDependenciesAreValid(ModId modId, IReadOnlyCollection<ModId> dependencies)
     {
-        if (RequireRevision(revision) < _attributesRevision)
+        return dependencies.Count <= MaximumDependencies
+            && dependencies.Distinct().Count() == dependencies.Count
+            && !dependencies.Contains(modId);
+    }
+
+    /// <summary>
+    /// Replaces the attributes and dependencies together, so a repeat gives the same result. Metadata
+    /// from an older <paramref name="revision"/> than the stored one is ignored. Call
+    /// <see cref="CheckAttributesAreValid"/> and <see cref="CheckDependenciesAreValid"/> first.
+    /// </summary>
+    public void SetMetadata(
+        IReadOnlyCollection<ModAttribute> attributes,
+        IReadOnlyCollection<ModId> dependencies,
+        int revision,
+        DateTimeOffset timestamp)
+    {
+        if (revision < 0)
         {
-            return;
+            throw new DomainValidationException($"'{revision}' is not a valid metadata revision");
         }
 
-        ReplaceAttributes(attributes);
-        _attributesRevision = revision;
-
-        Updated = timestamp;
-    }
-
-
-    private static int RequireRevision(int revision)
-    {
-        return revision >= 0
-            ? revision
-            : throw new DomainValidationException($"'{revision}' is not a valid attributes revision");
-    }
-
-    private void ReplaceAttributes(IReadOnlyCollection<ModAttribute> attributes)
-    {
         if (!CheckAttributesAreValid(attributes))
         {
             throw new DomainValidationException($"Cannot set attributes on version '{Id.Value}' of mod '{ModId.Value}'. The set has more than {MaximumAttributes} attributes, or a key or value that is blank or too long");
         }
 
+        if (!CheckDependenciesAreValid(ModId, dependencies))
+        {
+            throw new DomainValidationException($"Cannot set dependencies on version '{Id.Value}' of mod '{ModId.Value}'. The set has more than {MaximumDependencies} dependencies, a repeat, or the mod itself");
+        }
+
+        if (revision < MetadataRevision)
+        {
+            return;
+        }
+
         _attributes.Clear();
         _attributes.AddRange(attributes);
+
+        _dependencies.Clear();
+        _dependencies.AddRange(dependencies.Select(x => new ModDependency(x)));
+
+        MetadataRevision = revision;
+        Updated = timestamp;
     }
 }
 

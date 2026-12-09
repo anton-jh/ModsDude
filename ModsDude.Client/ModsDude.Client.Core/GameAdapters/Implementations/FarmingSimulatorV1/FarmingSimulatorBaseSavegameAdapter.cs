@@ -156,14 +156,12 @@ public class FarmingSimulatorLocalSavegameAdapter(
         => Task.Run(() => ReadMods(GetSlotPath(target, slot), Log, cancellationToken), cancellationToken);
 
     /// <summary>
-    /// The career file's <c>mod</c> entries: every mod the game had active when it last saved. Paid
-    /// DLCs are listed the same way and left out, since they install with the game rather than into
-    /// a mod folder.
+    /// The career file's <c>mod</c> entries: every mod the game had active when it last saved, with the
+    /// version and title it showed. Paid DLCs are listed the same way and left out, since they install
+    /// with the game rather than into a mod folder.
     /// </summary>
     internal static IReadOnlyList<SavegameModReference> ReadMods(string slotPath, ILogger log, CancellationToken cancellationToken)
     {
-        const string dlcPrefix = "pdlc_";
-
         cancellationToken.ThrowIfCancellationRequested();
 
         var careerFile = Path.Combine(slotPath, _careerSavegameFile);
@@ -176,7 +174,7 @@ public class FarmingSimulatorLocalSavegameAdapter(
         {
             var name = entry.Attribute("modName")?.Value;
 
-            if (name is not null && name.StartsWith(dlcPrefix, StringComparison.OrdinalIgnoreCase))
+            if (name is not null && FarmingSimulatorPaidDlc.IsPaidDlc(name))
             {
                 continue;
             }
@@ -190,10 +188,12 @@ public class FarmingSimulatorLocalSavegameAdapter(
 
             var modId = ModKey.From(name!);
             var version = entry.Attribute("version")?.Value;
+            var title = entry.Attribute("title")?.Value.Trim();
 
             mods.TryAdd(modId.Value, new SavegameModReference(
                 modId,
-                ModVersionKey.IsValid(version) ? ModVersionKey.From(version!) : null));
+                ModVersionKey.IsValid(version) ? ModVersionKey.From(version!) : null,
+                string.IsNullOrEmpty(title) ? null : title));
         }
 
         return [.. mods.Values];

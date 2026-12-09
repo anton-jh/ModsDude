@@ -253,22 +253,26 @@ public class FarmingSimulatorModAttributesTests : IDisposable
     }
 
     [Fact]
-    public async Task Reading_attributes_alone_ignores_the_file_name_and_matches_the_scan()
+    public async Task Reading_metadata_alone_ignores_the_file_name_and_matches_the_scan()
     {
-        WriteMod("FS25_Pack", storeItems: [("a.xml", Vehicle("tractorsM", "FENDT"))]);
+        WriteMod("FS25_Pack", storeItems: [("a.xml", Vehicle("tractorsM", "FENDT"))],
+            descBody: "<dependencies><dependency>FS25_Base</dependency></dependencies>");
 
         var adapter = new FarmingSimulatorBaseModAdapter(FarmingSimulatorGameVersion.Fs25);
         var scanned = await ScanOne();
         var hashNamed = Path.Combine(_folder, new string('a', 64));
         File.Move(Path.Combine(_folder, "FS25_Pack.zip"), hashNamed);
 
-        var read = await adapter.ReadAttributesAsync(hashNamed, CancellationToken.None);
+        var read = await adapter.ReadMetadataAsync(hashNamed, CancellationToken.None);
 
-        Assert.Equal(scanned.Attributes, read);
+        Assert.NotNull(read);
+        Assert.Equal(scanned.Attributes, read.Attributes);
+        Assert.Equal(scanned.Dependencies, read.Dependencies);
+        Assert.Equal([ModKey.From("fs25_base")], read.Dependencies);
     }
 
     [Fact]
-    public async Task Reading_attributes_of_a_zip_without_a_modDesc_gives_null()
+    public async Task Reading_metadata_of_a_zip_without_a_modDesc_gives_null()
     {
         var path = Path.Combine(_folder, "not-a-mod");
 
@@ -277,16 +281,16 @@ public class FarmingSimulatorModAttributesTests : IDisposable
             archive.CreateEntry("readme.txt");
         }
 
-        Assert.Null(await new FarmingSimulatorBaseModAdapter(FarmingSimulatorGameVersion.Fs25).ReadAttributesAsync(path, CancellationToken.None));
+        Assert.Null(await new FarmingSimulatorBaseModAdapter(FarmingSimulatorGameVersion.Fs25).ReadMetadataAsync(path, CancellationToken.None));
     }
 
     [Fact]
-    public async Task Reading_attributes_of_a_file_that_is_not_a_zip_throws()
+    public async Task Reading_metadata_of_a_file_that_is_not_a_zip_throws()
     {
         var path = Path.Combine(_folder, "corrupt");
         File.WriteAllText(path, "not a zip");
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => new FarmingSimulatorBaseModAdapter(FarmingSimulatorGameVersion.Fs25).ReadAttributesAsync(path, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() => new FarmingSimulatorBaseModAdapter(FarmingSimulatorGameVersion.Fs25).ReadMetadataAsync(path, CancellationToken.None));
     }
 
     /// <summary>A version keeps only the first few dozen attributes, and a map lists more brands than that.</summary>

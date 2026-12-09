@@ -14,10 +14,14 @@ internal class ModVersionEntityTypeConfiguration : IEntityTypeConfiguration<ModV
 
         builder.HasOne<Repo>().WithMany().HasForeignKey(x => x.RepoId).OnDelete(DeleteBehavior.Restrict);
 
-        // Through the backing field, because the entity checks a set before it takes it and a row read
-        // back is not a set being taken.
         builder.OwnsMany(x => x.Attributes);
-        builder.Navigation(x => x.Attributes).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        // Keyed by the dependency itself, so the database refuses a repeat as the entity does.
+        builder.OwnsMany(x => x.Dependencies, dependency =>
+        {
+            dependency.WithOwner().HasForeignKey("ModVersionRepoId", "ModVersionModId", "ModVersionId");
+            dependency.HasKey("ModVersionRepoId", "ModVersionModId", "ModVersionId", nameof(ModDependency.ModId));
+        });
 
         builder.OwnsMany(x => x.Images, image =>
         {

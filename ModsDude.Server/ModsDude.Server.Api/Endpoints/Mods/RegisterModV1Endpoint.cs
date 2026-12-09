@@ -65,9 +65,9 @@ public class RegisterModV1Endpoint : IEndpoint
             return TypedResults.BadRequest(Problems.InvalidContentHash(request.ContentHash));
         }
 
-        if (request.AttributesRevision < 0 || ModAttributeDto.ToModels(request.Attributes) is not { } attributes)
+        if (request.Metadata.Check(modId, versionId) is { } invalidMetadata)
         {
-            return TypedResults.BadRequest(Problems.InvalidModAttributes(modId, versionId));
+            return TypedResults.BadRequest(invalidMetadata);
         }
 
         var userId = claimsPrincipal.GetUserId();
@@ -131,11 +131,11 @@ public class RegisterModV1Endpoint : IEndpoint
             ContentHash = request.ContentHash,
             SizeBytes = stored.Length,
             Locked = request.Locked,
-            Attributes = attributes,
-            AttributesRevision = request.AttributesRevision,
             Created = timestamp,
             Updated = timestamp
         };
+
+        modVersion.SetMetadata(request.Metadata.ToAttributes(), request.Metadata.ToDependencies(), request.Metadata.Revision, timestamp);
 
         dbContext.ModVersions.Add(modVersion);
 
@@ -195,7 +195,6 @@ public class RegisterModV1Endpoint : IEndpoint
         string ContentHash,
         bool Locked,
         ModVersionPlacement Placement,
-        IEnumerable<ModAttributeDto> Attributes,
-        int AttributesRevision,
+        ModMetadataDto Metadata,
         Guid? UploadId);
 }

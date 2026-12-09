@@ -15,7 +15,7 @@ public sealed class SavegameModCheckStepViewModel : WizardStepViewModel
     private readonly Func<ModKey, string> _nameOf;
 
 
-    /// <param name="nameOf">What to call a mod: its name where the repo has it, its id otherwise.</param>
+    /// <param name="nameOf">What to call a mod: its name where the repo has it, else the title the save recorded, else its id.</param>
     /// <param name="canReview">Whether the user may edit the profile, and so be offered its editor.</param>
     public SavegameModCheckStepViewModel(
         string profileName,

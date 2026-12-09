@@ -425,7 +425,6 @@ public class ModVersionSequencerTests
         ContentHash = versionId,
         SizeBytes = 1024,
         Locked = false,
-        Attributes = [],
         Created = default,
         Updated = default
     };

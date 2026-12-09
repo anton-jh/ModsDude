@@ -117,18 +117,19 @@ public interface IBaseModAdapter
     IReadOnlyList<ModAttributeDefinition> Attributes => [];
 
     /// <summary>
-    /// The version of this adapter's attribute logic. <b>Bump it whenever what the adapter reads as
-    /// attributes changes</b>: every registered version tagged by a lower revision is read again by
-    /// the backfill on a client that holds its file.
+    /// The version of this adapter's metadata logic: attributes and dependencies. <b>Bump it whenever
+    /// what the adapter reads as either changes</b>: every registered version tagged by a lower
+    /// revision is read again by the backfill on a client that holds its file.
     /// </summary>
-    int AttributesRevision { get; }
+    int MetadataRevision { get; }
 
     /// <summary>
-    /// The attributes of the mod in <paramref name="path"/>, most important first, whatever the file is
-    /// called. The backfill reads content-store files, which are named by hash.
+    /// The attributes, most important first, and the dependencies of the mod in <paramref name="path"/>,
+    /// whatever the file is called. The backfill reads content-store files, which are named by hash.
+    /// An adapter whose game declares no dependencies returns none.
     /// </summary>
     /// <returns>Null where the file is not a mod. Throws where it could not be read.</returns>
-    Task<IReadOnlyList<ModAttribute>?> ReadAttributesAsync(string path, CancellationToken cancellationToken);
+    Task<ModMetadata?> ReadMetadataAsync(string path, CancellationToken cancellationToken);
 
     SavegameCompatibilityPolicy SavegameCompatibility { get; }
 

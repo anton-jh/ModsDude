@@ -1236,7 +1236,7 @@ public sealed class ModImportService(
             Report(version, ModImportPhase.Registering);
 
             // What the uploaded file itself says, not what the catalog row was merged from: two copies
-            // of one version can disagree about their name, lock and attributes as well as their bytes.
+            // of one version can disagree about their name, lock and metadata as well as their bytes.
             var chosen = Chosen(version);
             var mod = chosen.Mod;
 
@@ -1262,10 +1262,14 @@ public sealed class ModImportService(
                             After = placement.After?.Value,
                             Before = placement.Before?.Value
                         },
-                        Attributes = [.. mod.Attributes.Select(x => new ModAttributeDto() { Key = x.Key, Value = x.Value })],
-                        // Without an adapter nothing says which logic tagged the file, so the
-                        // backfill reads it again.
-                        AttributesRevision = request.ModAdapter?.AttributesRevision ?? 0,
+                        Metadata = new ModMetadataDto()
+                        {
+                            Attributes = [.. mod.Attributes.Select(x => new ModAttributeDto() { Key = x.Key, Value = x.Value })],
+                            Dependencies = [.. mod.Dependencies.Select(x => x.Value)],
+                            // Without an adapter nothing says which logic read the file, so the
+                            // backfill reads it again.
+                            Revision = request.ModAdapter?.MetadataRevision ?? 0
+                        },
                         UploadId = uploadId
                     },
                     cancellationToken);

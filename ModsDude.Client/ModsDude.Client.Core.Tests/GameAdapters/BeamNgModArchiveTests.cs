@@ -188,7 +188,7 @@ public class BeamNgModArchiveTests : IDisposable
     }
 
     [Fact]
-    public async Task Reading_attributes_alone_ignores_the_file_name()
+    public async Task Reading_metadata_alone_ignores_the_file_name_and_has_no_dependencies()
     {
         var hashNamed = new string('b', 64);
         WriteZip(hashNamed, new()
@@ -197,25 +197,27 @@ public class BeamNgModArchiveTests : IDisposable
             ["ui/modules/b.js"] = ""
         });
 
-        var read = await new BeamNgBaseModAdapter().ReadAttributesAsync(_folder.Combine(hashNamed), CancellationToken.None);
+        var read = await new BeamNgBaseModAdapter().ReadMetadataAsync(_folder.Combine(hashNamed), CancellationToken.None);
 
-        Assert.Equal([new ModAttribute("type", "vehicle"), new ModAttribute("type", "ui")], read);
+        Assert.NotNull(read);
+        Assert.Equal([new ModAttribute("type", "vehicle"), new ModAttribute("type", "ui")], read.Attributes);
+        Assert.Empty(read.Dependencies);
     }
 
     [Fact]
-    public async Task Reading_attributes_of_a_zip_holding_no_game_content_gives_null()
+    public async Task Reading_metadata_of_a_zip_holding_no_game_content_gives_null()
     {
         WriteZip("photos", new() { ["holiday/beach.jpg"] = "sand" });
 
-        Assert.Null(await new BeamNgBaseModAdapter().ReadAttributesAsync(_folder.Combine("photos"), CancellationToken.None));
+        Assert.Null(await new BeamNgBaseModAdapter().ReadMetadataAsync(_folder.Combine("photos"), CancellationToken.None));
     }
 
     [Fact]
-    public async Task Reading_attributes_of_a_file_that_is_not_a_zip_throws()
+    public async Task Reading_metadata_of_a_file_that_is_not_a_zip_throws()
     {
         File.WriteAllText(_folder.Combine("corrupt"), "not a zip");
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => new BeamNgBaseModAdapter().ReadAttributesAsync(_folder.Combine("corrupt"), CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() => new BeamNgBaseModAdapter().ReadMetadataAsync(_folder.Combine("corrupt"), CancellationToken.None));
     }
 
     [Fact]

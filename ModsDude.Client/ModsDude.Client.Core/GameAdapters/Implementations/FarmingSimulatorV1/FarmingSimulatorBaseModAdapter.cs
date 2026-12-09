@@ -33,7 +33,7 @@ public class FarmingSimulatorBaseModAdapter(
     /// <inheritdoc/>
     public IReadOnlyList<ModAttributeDefinition> Attributes => FarmingSimulatorModAttributes.For(gameVersion);
 
-    public int AttributesRevision => 1;
+    public int MetadataRevision => 2;
 
     /// <summary>
     /// A removal weighs most: the game drops whatever the save held from that mod - vehicles,
@@ -96,16 +96,18 @@ public class FarmingSimulatorBaseModAdapter(
     public Task<LocalMod?> ReadModFileAsync(string path, CancellationToken cancellationToken)
         => Task.Run(() => ModArchives.IsArchive(path) ? ReadModFromFile(path, gameVersion, cancellationToken) : null, cancellationToken);
 
-    public Task<IReadOnlyList<ModAttribute>?> ReadAttributesAsync(string path, CancellationToken cancellationToken)
-        => Task.Run(() => ReadAttributes(path, gameVersion, cancellationToken), cancellationToken);
+    public Task<ModMetadata?> ReadMetadataAsync(string path, CancellationToken cancellationToken)
+        => Task.Run(() => ReadMetadata(path, gameVersion, cancellationToken), cancellationToken);
 
-    private static IReadOnlyList<ModAttribute>? ReadAttributes(string path, FarmingSimulatorGameVersion gameVersion, CancellationToken cancellationToken)
+    private static ModMetadata? ReadMetadata(string path, FarmingSimulatorGameVersion gameVersion, CancellationToken cancellationToken)
     {
         using var zip = ModArchives.Open(path);
 
         var desc = GetModDesc(zip, cancellationToken);
 
-        return desc.HasValue ? FarmingSimulatorModAttributes.Read(zip, desc.Value, gameVersion, cancellationToken) : null;
+        return desc.HasValue
+            ? new ModMetadata(FarmingSimulatorModAttributes.Read(zip, desc.Value, gameVersion, cancellationToken), ReadDependencies(desc.Value))
+            : null;
     }
 
     private static LocalMod? ReadModFromFile(string path, FarmingSimulatorGameVersion gameVersion, CancellationToken cancellationToken)
@@ -156,7 +158,8 @@ public class FarmingSimulatorBaseModAdapter(
                 Locked = DeclaresMaps(desc),
                 Icon = GetIcon(zip, path, desc),
                 Images = GetImages(zip, path, desc),
-                Attributes = FarmingSimulatorModAttributes.Read(zip, desc, gameVersion, cancellationToken)
+                Attributes = FarmingSimulatorModAttributes.Read(zip, desc, gameVersion, cancellationToken),
+                Dependencies = ReadDependencies(desc)
             };
 
         return maybeLocalMod.HasValue ? maybeLocalMod.Value : null;
@@ -184,6 +187,18 @@ public class FarmingSimulatorBaseModAdapter(
     private static bool DeclaresMaps(XElement desc)
     {
         return desc.Element("maps")?.Elements("map").Any() ?? false;
+    }
+
+    /// <summary>
+    /// The mods named in <c>dependencies/dependency</c>, by file name stem as the game refers to them.
+    /// Paid DLCs and names that cannot be a mod id are left out.
+    /// </summary>
+    private static IReadOnlyList<ModKey> ReadDependencies(XElement desc)
+    {
+        return [.. (desc.Element("dependencies")?.Elements("dependency") ?? [])
+            .Select(x => x.Value.Trim())
+            .Where(x => !FarmingSimulatorPaidDlc.IsPaidDlc(x) && ModKey.IsValid(x))
+            .Select(ModKey.From)];
     }
 
     private static Maybe<string> GetEnglishOrFallback(XElement element, string fallback)

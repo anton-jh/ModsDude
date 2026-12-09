@@ -9,8 +9,8 @@ only holds what doesn't exist yet.
 The savegame flows already handle adapters without mods: no profile, no compatibility mode, no mod
 targets.
 
-**Load order and dependencies between mods.** Not modelled at all yet. It will need its own design:
-where the data comes from (adapter or user), how it shows in the editor, and how it affects apply.
+**Load order.** Not modelled at all yet. It will need its own design: where the data comes from (adapter
+or user), how it shows in the editor, and how it affects apply.
 
 ## Open ideas
 

@@ -99,7 +99,7 @@ public class SavegameModComparisonTests
         => SavegameModComparison.Compare(listed, pins, lockedMods.Select(Mod).ToHashSet());
 
     private static SavegameModReference Listed(string modId, string? version)
-        => new(Mod(modId), version is null ? null : V(version));
+        => new(Mod(modId), version is null ? null : V(version), null);
 
     private static ProfileModPin Pin(string modId, string version, bool locked = false)
         => new(Mod(modId), V(version), new ProfileModLock(false, locked));

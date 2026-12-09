@@ -40,7 +40,7 @@ public partial class MainPageViewModel
     private readonly ICurrentUserStore _currentUser;
     private readonly IProfileSyncStatusService _syncStatus;
     private readonly IConnectionRetry _connection;
-    private readonly IModAttributeBackfillRunner _attributeBackfill;
+    private readonly IModMetadataBackfillRunner _metadataBackfill;
     private readonly CancellationTokenSource _disposed = new();
 
     private bool _selectionRestored;
@@ -61,12 +61,12 @@ public partial class MainPageViewModel
         IFactory<ArchivePageViewModel> archivePageViewModelFactory,
         IProfileSyncStatusService syncStatus,
         IConnectionRetry connection,
-        IModAttributeBackfillRunner attributeBackfill)
+        IModMetadataBackfillRunner metadataBackfill)
     {
         _currentUser = currentUser;
         _syncStatus = syncStatus;
         _connection = connection;
-        _attributeBackfill = attributeBackfill;
+        _metadataBackfill = metadataBackfill;
 
         _homeMenuItem = new MenuItemViewModel("Home", homePageViewModelFactory.Create)
             .WithIcon(MenuIcons.Home);
@@ -239,7 +239,7 @@ public partial class MainPageViewModel
         await _connection.RunAsync(ConnectionTarget.Server, attempt, _disposed.Token);
 
         // Once per signed-in shell: the repo list is what it plans from.
-        _attributeBackfill.Request();
+        _metadataBackfill.Request();
     }
 
     /// <summary>

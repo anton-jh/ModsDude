@@ -300,14 +300,14 @@ internal sealed class FakeModsDudeServer : IFilesClient, IModsClient
     public Task DeleteModVersionV1Async(Guid repoId, string modId, string versionId, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
 
-    public Task<ModDto> SetModVersionAttributesV1Async(Guid repoId, string modId, string versionId, SetModVersionAttributesRequest request, CancellationToken cancellationToken = default)
+    public Task<ModDto> SetModVersionMetadataV1Async(Guid repoId, string modId, string versionId, ModMetadataDto request, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
     public Task<ModDto> SetModVersionImagesV1Async(Guid repoId, string modId, string versionId, SetModVersionImagesRequest request, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
 
-    public Task<ModDependentsDto> GetModDependentsV1Async(Guid repoId, string modId, CancellationToken cancellationToken = default)
+    public Task<ModPinsDto> GetModPinsV1Async(Guid repoId, string modId, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
-    public Task<ModDependentsDto> GetModVersionDependentsV1Async(Guid repoId, string modId, string versionId, CancellationToken cancellationToken = default)
+    public Task<ModPinsDto> GetModVersionPinsV1Async(Guid repoId, string modId, string versionId, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
     /// <summary>No version is pinned by any profile.</summary>
     public async Task<GetModUsageResponse> GetModUsageV1Async(Guid repoId, string? cursor = null, int? limit = null, CancellationToken cancellationToken = default)

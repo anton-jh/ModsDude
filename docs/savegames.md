@@ -149,7 +149,9 @@ Where the adapter lists savegame mods:
 
 - **Mods differ**: after a profile is picked, `SavegameModComparison` compares the save's mods with the
   revision it would be published on, by mod ID. The step only shows when something differs, as counts:
-  not in profile, not in savegame, other version. Locked mods that differ are named as a warning. Members
+  not in profile, not in savegame, other version; each count's tooltip names its mods. Locked mods that
+  differ are named as a warning. A mod goes by the repo's name for it, else the title the save recorded,
+  else its mod ID. Members
   can choose **Review in the editor**, which publishes nothing and opens that profile's editor focused on
   the save (see [Mods](mods.md#savegame-sources)).
 - **New profile from this savegame**: offered to members in the profile list. It publishes nothing: it asks

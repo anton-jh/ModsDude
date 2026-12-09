@@ -22,7 +22,7 @@ namespace ModsDude.Client.Wpf.Mods;
 /// up history.
 /// </para>
 /// </remarks>
-public partial class ModDependentsModalViewModel : ModalViewModel
+public partial class ModPinsModalViewModel : ModalViewModel
 {
     /// <param name="what">
     /// What was refused, named the way the user named it - "version 1.2.0 of Big Bud" rather than a
@@ -33,15 +33,15 @@ public partial class ModDependentsModalViewModel : ModalViewModel
     /// holding unsaved changes is entitled to say no - which is why the modal stays open until it
     /// knows the navigation happened.
     /// </param>
-    public ModDependentsModalViewModel(
+    public ModPinsModalViewModel(
         string what,
-        ModDependentsDto dependents,
+        ModPinsDto pins,
         Func<Guid, int, Task<bool>> goToRevision)
     {
         What = what;
-        Truncated = dependents.Truncated;
+        Truncated = pins.Truncated;
 
-        Profiles = [.. dependents.Profiles.Select(x => new ProfileDependentViewModel(x, OnGoTo))];
+        Profiles = [.. pins.Profiles.Select(x => new ProfilePinsViewModel(x, OnGoTo))];
 
         _goToRevision = goToRevision;
     }
@@ -52,7 +52,7 @@ public partial class ModDependentsModalViewModel : ModalViewModel
 
     public string What { get; }
 
-    public ObservableCollection<ProfileDependentViewModel> Profiles { get; }
+    public ObservableCollection<ProfilePinsViewModel> Profiles { get; }
 
     public string Title => "Still in use";
 
@@ -98,9 +98,9 @@ public partial class ModDependentsModalViewModel : ModalViewModel
 
 
 /// <summary>One profile's hold on the mod, and every revision of it that pins one.</summary>
-public partial class ProfileDependentViewModel
+public partial class ProfilePinsViewModel
 {
-    public ProfileDependentViewModel(ProfileDependentDto dto, Action<Guid, int> goTo)
+    public ProfilePinsViewModel(ProfilePinsDto dto, Action<Guid, int> goTo)
     {
         ProfileId = dto.ProfileId;
         Name = dto.ProfileName;
