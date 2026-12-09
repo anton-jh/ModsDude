@@ -261,7 +261,7 @@ public static class ProfileRevisionExtensions
     /// One version, or null for the whole mod - the two things that can be deleted, and the same
     /// query either way.
     /// </param>
-    public static async Task<List<ProfileRevisionDependency>> GetDependentRevisionsAsync(
+    public static async Task<List<ProfileRevisionDependency>> GetPinningRevisionsAsync(
         this DbSet<ProfileRevision> dbSet,
         RepoId repoId, ModId modId, ModVersionId? modVersionId,
         int take,

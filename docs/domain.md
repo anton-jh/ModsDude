@@ -80,12 +80,13 @@ There is no `Mod` row. A `ModVersion`, keyed `(RepoId, ModId, VersionId)`, is on
 - `FileName`: the bare name the file gets in a game's mod folder.
 - `Locked`: whether the adapter considers the mod version-sensitive (see [Mods](mods.md#locking)).
 - Attributes and image references: display data only.
-- `AttributesRevision`: which revision of the adapter's attribute logic produced the attributes. 0 means
-  no adapter has reported them, which an empty set alone can't say.
+- Dependencies: the ids of the mods it needs, as the adapter read them. They only drive warnings.
+- `MetadataRevision`: which revision of the adapter's metadata logic produced the attributes and
+  dependencies. 0 means no adapter has reported them, which empty sets alone can't say.
 
-A version holds at most 32 attributes, each with a key of 1 to 32 characters and a value of at most 32.
-`SetAttributes` replaces the whole set and ignores a set from a lower revision than the stored one, so a
-repeat or a late arrival changes nothing.
+A version holds at most 32 attributes, each with a key of 1 to 32 characters and a value of at most 32,
+and at most 128 dependencies, distinct and never its own mod. `SetMetadata` replaces both sets and ignores
+metadata from a lower revision than the stored one, so a repeat or a late arrival changes nothing.
 
 The client says where a new version goes ("after A, before B"), and `ModVersionSequencer` places it.
 Moving a version vacates its slot, then renumbers, because the unique index would otherwise collide
@@ -246,9 +247,9 @@ would mean diffing two-thousand-mod snapshots for every history row.
 **No navigation from a profile or savegame to its history.** Histories run to hundreds of thousands of
 rows, and every load of the parent would drag them in. Histories are queried through their own sets.
 
-**Owned collections load with their owner.** `ProfileRevision.Pins` and a `ModVersion`'s attributes and
-images are owned, so loading the owner loads all of them. A query that needs only the owner projects to
-the columns it reads instead of loading entities.
+**Owned collections load with their owner.** `ProfileRevision.Pins` and a `ModVersion`'s attributes,
+dependencies and images are owned, so loading the owner loads all of them. A query that needs only the
+owner projects to the columns it reads instead of loading entities.
 
 **Anything history names can't be deleted.** Pinned versions and played profiles are protected by
 `Restrict` foreign keys, so every revision and snapshot stays reproducible. Retention frees them once

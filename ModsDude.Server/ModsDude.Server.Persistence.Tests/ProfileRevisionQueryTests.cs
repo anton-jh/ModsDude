@@ -338,7 +338,7 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
     /// it, which is exactly the case naming only the profile would hide.
     /// </summary>
     [Fact]
-    public async Task Dependent_revisions_name_every_revision_that_ever_pinned_a_version()
+    public async Task Pinning_revisions_name_every_revision_that_ever_pinned_a_version()
     {
         var repoId = await GivenARepoWithAMod("1.0.0", "2.0.0");
         var profileId = await GivenAProfilePinning(repoId, "1.0.0");
@@ -348,7 +348,7 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var rows = await dbContext.ProfileRevisions.GetDependentRevisionsAsync(
+        var rows = await dbContext.ProfileRevisions.GetPinningRevisionsAsync(
             repoId, _modId, new ModVersionId("1.0.0"), 100, CancellationToken.None);
 
         Assert.Equal([1, 3], rows.Select(x => x.Revision.Value).Order());
@@ -357,7 +357,7 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
 
     /// <summary>Deleting a mod is a different question from deleting one of its versions.</summary>
     [Fact]
-    public async Task Dependent_revisions_for_a_whole_mod_cover_every_version_of_it()
+    public async Task Pinning_revisions_for_a_whole_mod_cover_every_version_of_it()
     {
         var repoId = await GivenARepoWithAMod("1.0.0", "2.0.0");
         var profileId = await GivenAProfilePinning(repoId, "1.0.0");
@@ -366,14 +366,14 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var rows = await dbContext.ProfileRevisions.GetDependentRevisionsAsync(
+        var rows = await dbContext.ProfileRevisions.GetPinningRevisionsAsync(
             repoId, _modId, null, 100, CancellationToken.None);
 
         Assert.Equal([1, 2], rows.Select(x => x.Revision.Value).Order());
     }
 
     [Fact]
-    public async Task Dependent_revisions_stop_at_the_limit_they_are_given()
+    public async Task Pinning_revisions_stop_at_the_limit_they_are_given()
     {
         var repoId = await GivenARepoWithAMod("1.0.0", "2.0.0");
         var profileId = await GivenAProfilePinning(repoId, "1.0.0");
@@ -383,7 +383,7 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
 
         using var dbContext = fixture.CreateDbContext();
 
-        var rows = await dbContext.ProfileRevisions.GetDependentRevisionsAsync(
+        var rows = await dbContext.ProfileRevisions.GetPinningRevisionsAsync(
             repoId, _modId, new ModVersionId("1.0.0"), 2, CancellationToken.None);
 
         Assert.Equal(2, rows.Count);
@@ -409,10 +409,10 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
 
         using (var dbContext = fixture.CreateDbContext())
         {
-            var dependents = await dbContext.ProfileRevisions.GetDependentRevisionsAsync(
+            var pinning = await dbContext.ProfileRevisions.GetPinningRevisionsAsync(
                 repoId, _modId, new ModVersionId("1.0.0"), 100, CancellationToken.None);
 
-            Assert.Empty(dependents);
+            Assert.Empty(pinning);
 
             // And the version it was holding is now deletable, which is the whole reason to prune.
             Assert.False(await dbContext.ProfileRevisions.IsVersionPinnedAsync(
@@ -587,7 +587,6 @@ public class ProfileRevisionQueryTests(DatabaseFixture fixture)
         ContentHash = TestHashes.Of(versionId),
         SizeBytes = 1024,
         Locked = false,
-        Attributes = [],
         Created = _timestamp,
         Updated = _timestamp
     };

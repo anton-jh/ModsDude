@@ -103,6 +103,7 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
     private bool _skipApplyOnce;
     private ProfileSaveRun? _markedRun;
     private IToast? _activationToast;
+    private IToast? _dependencyRemovalToast;
     private bool _suspended;
 
 
@@ -705,10 +706,78 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
     {
         var rows = picked.OfType<PinnedModRowViewModel>().Where(x => x.IsTakenOut is false).ToList();
 
-        Commit(
-            Draft.Remove(rows.Select(x => x.ModId)),
-            rows.Count == 1 ? $"Removed {rows[0].Name}" : $"Removed {ProfileModsEditorSummary.Mods(rows.Count)}");
+        if (CanEdit is false || rows.Count == 0)
+        {
+            return;
+        }
+
+        var removed = rows.Select(x => x.State.Pin!).ToList();
+        var description = rows.Count == 1 ? $"Removed {rows[0].Name}" : $"Removed {ProfileModsEditorSummary.Mods(rows.Count)}";
+
+        Commit(Draft.Remove(removed.Select(x => x.ModId)), description);
+        OfferDependencyRemoval(removed, description);
     }
+
+    /// <summary>After a removal, the toast offering to remove what only the removed mods needed.</summary>
+    private void OfferDependencyRemoval(IReadOnlyList<ProfileModPin> removed, string description)
+    {
+        RetireDependencyRemovalOffer();
+
+        var plan = PlanDependencyRemoval(removed);
+
+        if (plan.IsEmpty)
+        {
+            return;
+        }
+
+        _dependencyRemovalToast = _toasts.Show(
+            description,
+            ToastSeverity.Info,
+            new ToastAction(DescribeDependencyRemoval(plan.RemovableCount), () => RemoveDependenciesOfCommand.Execute(removed)));
+    }
+
+    private void RetireDependencyRemovalOffer()
+    {
+        _dependencyRemovalToast?.Dismiss();
+        _dependencyRemovalToast = null;
+    }
+
+    /// <summary>The struck-through row's way in: what only the saved version of that mod needed.</summary>
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private Task RemoveDependencies(PinnedModRowViewModel? row)
+        => row is { IsTakenOut: true, State.Saved: ProfileModPin saved } ? RemoveDependenciesOf([saved]) : Task.CompletedTask;
+
+    /// <summary>
+    /// What only <paramref name="removed"/> needed, planned again against the draft as it is now, each
+    /// with a box. What is confirmed is removed as one step.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private async Task RemoveDependenciesOf(IReadOnlyList<ProfileModPin>? removed)
+    {
+        var plan = PlanDependencyRemoval(removed ?? []);
+
+        if (plan.IsEmpty)
+        {
+            return;
+        }
+
+        var modal = new RemoveDependenciesModalViewModel(plan, NameOf);
+
+        await _modalService.Show(modal);
+
+        if (modal.Result.Count > 0)
+        {
+            Commit(
+                Draft.Remove(modal.Result),
+                modal.Result.Count == 1 ? $"Removed {NameOf(modal.Result[0])}" : $"Removed {modal.Result.Count} dependencies");
+        }
+    }
+
+    private DependencyRemovalPlan PlanDependencyRemoval(IReadOnlyList<ProfileModPin> removed)
+        => DependencyRemovalPlanner.Plan(Draft, removed, x => _catalogView.Resolve(new ModVersionIdentity(x.ModId, x.VersionId)));
+
+    private static string DescribeDependencyRemoval(int count)
+        => count == 1 ? "Remove 1 dependency" : $"Remove {count} dependencies";
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private void Revert(PinnedModRowViewModel? row)
@@ -886,7 +955,7 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
     }
 
     private string NameOf(ModKey modId)
-        => _pinnedRows.GetValueOrDefault(modId)?.Name ?? _availableRows.GetValueOrDefault(modId)?.Name ?? modId.Value;
+        => _pinnedRows.GetValueOrDefault(modId)?.Name ?? _availableRows.GetValueOrDefault(modId)?.Name ?? _catalogView.NameOf(modId);
 
     /// <summary>The locked mods with a newer version, each with a box to move it anyway.</summary>
     [RelayCommand(CanExecute = nameof(CanEdit))]
@@ -1634,6 +1703,7 @@ public partial class ProfileModsEditorPageViewModel : PageViewModel, IRetainable
 
         // The save belongs to the profile, not to this page, so it is not stopped here.
         RetireActivationOffer();
+        RetireDependencyRemovalOffer();
 
         foreach (var game in _watchedGames)
         {

@@ -493,7 +493,15 @@
 
                                                     <ContentPresenter Grid.Column="0" Content="{Binding Item}" />
 
-                                                    <TextBlock Grid.Column="1"
+                                                    <Border Grid.Column="1"
+                                                            Margin="8 0 0 0"
+                                                            Style="{StaticResource CautionStatusChip}"
+                                                            ToolTip="{Binding MissingDependenciesTooltip}"
+                                                            Visibility="{Binding HasMissingDependencies, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                        <TextBlock Style="{DynamicResource CaptionTextBlockStyle}" Text="Missing dependencies" />
+                                                    </Border>
+
+                                                    <TextBlock Grid.Column="2"
                                                                Margin="8 0"
                                                                VerticalAlignment="Center"
                                                                Text="{Binding SortCaption}"
@@ -501,7 +509,7 @@
                                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                Visibility="{Binding HasSortCaption, Converter={StaticResource BoolToVisibilityConverter}}" />
 
-                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
+                                                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"
                                                                 IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Page}}">
 
                                                         <Button Margin="0 0 4 0"
@@ -676,6 +684,11 @@
                                                  ToolTip="Not offered by any enabled source"
                                                  IsEnabled="{Binding Sources.HasEnabledSources}"
                                                  IsChecked="{Binding PinnedFilter, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter=NotInSources}" />
+                                    <RadioButton Style="{StaticResource FilterChip}"
+                                                 Content="Missing dependencies"
+                                                 shared:FilterChip.Count="{Binding Summary.MissingDependenciesCount}"
+                                                 ToolTip="Mods that need a mod this profile does not have"
+                                                 IsChecked="{Binding PinnedFilter, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter=MissingDependencies}" />
                                 </WrapPanel>
 
                                 <ContentControl Grid.Column="1" Margin="12 0 0 0" VerticalAlignment="Top" Content="{Binding PinnedSorting}" />
@@ -760,7 +773,7 @@
 
                                         <ListBox.ItemTemplate>
                                             <DataTemplate DataType="{x:Type editor:PinnedModRowViewModel}">
-                                                <Grid ColumnDefinitions="* auto auto">
+                                                <Grid ColumnDefinitions="* auto auto auto">
                                                     <Grid.Style>
                                                         <Style TargetType="Grid">
                                                             <Style.Triggers>
@@ -773,7 +786,15 @@
 
                                                     <ContentPresenter Grid.Column="0" Content="{Binding Item}" />
 
-                                                    <TextBlock Grid.Column="1"
+                                                    <Border Grid.Column="1"
+                                                            Margin="8 0 0 0"
+                                                            Style="{StaticResource CautionStatusChip}"
+                                                            ToolTip="{Binding MissingDependenciesTooltip}"
+                                                            Visibility="{Binding HasMissingDependencies, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                        <TextBlock Style="{DynamicResource CaptionTextBlockStyle}" Text="Missing dependencies" />
+                                                    </Border>
+
+                                                    <TextBlock Grid.Column="2"
                                                                Margin="8 0"
                                                                VerticalAlignment="Center"
                                                                Text="{Binding SortCaption}"
@@ -781,7 +802,7 @@
                                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                Visibility="{Binding HasSortCaption, Converter={StaticResource BoolToVisibilityConverter}}" />
 
-                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
+                                                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"
                                                                 IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Page}}">
 
                                                         <Button Style="{DynamicResource SubtleIconButton}"
@@ -813,6 +834,13 @@
                                                                 </Style>
                                                             </ToggleButton.Style>
                                                         </ToggleButton>
+
+                                                        <Button Style="{DynamicResource SubtleIconButton}"
+                                                                Content="&#xE74D;"
+                                                                ToolTip="{Binding RemoveDependenciesTooltip}"
+                                                                Visibility="{Binding HasRemovableDependencies, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                                Command="{Binding DataContext.RemoveDependenciesCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                                CommandParameter="{Binding}" />
 
                                                         <Button Style="{DynamicResource SubtleIconButton}"
                                                                 Content="&#xE7A7;"

@@ -11,24 +11,24 @@ using System.Text;
 
 namespace ModsDude.Client.Core.Tests.Mods;
 
-public class ModAttributeBackfillTests : IDisposable
+public class ModMetadataBackfillTests : IDisposable
 {
     private static readonly Guid _repoA = Guid.Parse("00000000-0000-0000-0000-00000000000a");
     private static readonly Guid _repoB = Guid.Parse("00000000-0000-0000-0000-00000000000b");
 
-    private readonly TempDirectory _temp = new("attribute-backfill");
+    private readonly TempDirectory _temp = new("metadata-backfill");
     private readonly ContentStore _store;
     private readonly FakeModStore _mods = new();
-    private readonly FakeAttributesClient _server = new();
-    private readonly FakeAttributesAdapter _adapter = new();
-    private readonly RecordingLogger<ModAttributeBackfill> _log = new();
-    private readonly ModAttributeBackfill _backfill;
+    private readonly FakeMetadataClient _server = new();
+    private readonly FakeMetadataAdapter _adapter = new();
+    private readonly RecordingLogger<ModMetadataBackfill> _log = new();
+    private readonly ModMetadataBackfill _backfill;
 
 
-    public ModAttributeBackfillTests()
+    public ModMetadataBackfillTests()
     {
         _store = new ContentStore(Path.GetPathRoot(_temp.Path)!, _temp.CreateSubdirectory("store"), long.MaxValue);
-        _backfill = new ModAttributeBackfill(_mods, new FakeStoreProvider(_store), _server, _log);
+        _backfill = new ModMetadataBackfill(_mods, new FakeStoreProvider(_store), _server, _log);
     }
 
     public void Dispose()
@@ -59,7 +59,7 @@ public class ModAttributeBackfillTests : IDisposable
             Repo(_repoB),
             Repo(guestRepo, RepoMembershipLevel.Guest),
             Repo(_repoA),
-            new ModAttributeBackfillRepo(noModsRepo, "No mods", RepoMembershipLevel.Member, null)
+            new ModMetadataBackfillRepo(noModsRepo, "No mods", RepoMembershipLevel.Member, null)
         ], CancellationToken.None);
 
         Assert.Equal([(_repoA, "a_mod"), (_repoB, "b_mod")], items.Select(x => (x.Repo.Id, x.Version.ModId)));
@@ -75,21 +75,24 @@ public class ModAttributeBackfillTests : IDisposable
     }
 
     [Fact]
-    public async Task Sends_the_fitted_attributes_at_the_adapters_revision_and_refreshes_the_repo()
+    public async Task Sends_the_fitted_metadata_at_the_adapters_revision_and_refreshes_the_repo()
     {
         var hash = await StoreAsync("vehicle");
-        _adapter.Attributes[hash] = [new("kind", "vehicle"), new("brand", new string('b', 40))];
+        _adapter.Metadata[hash] = new ModMetadata(
+            [new("kind", "vehicle"), new("brand", new string('b', 40))],
+            [ModKey.From("z_mod"), ModKey.From("a_mod"), ModKey.From("b_mod"), ModKey.From("b_mod")]);
         _mods.Add(_repoA, Version("a_mod", hash, revision: 0));
 
-        var progress = new List<ModAttributeBackfillProgress>();
+        var progress = new List<ModMetadataBackfillProgress>();
         var items = await _backfill.PlanAsync([Repo(_repoA)], CancellationToken.None);
-        await _backfill.RunAsync(items, new SyncProgress<ModAttributeBackfillProgress>(progress.Add), CancellationToken.None);
+        await _backfill.RunAsync(items, new SyncProgress<ModMetadataBackfillProgress>(progress.Add), CancellationToken.None);
 
         var write = Assert.Single(_server.Writes);
         Assert.Equal((_repoA, "a_mod", "1.0"), (write.RepoId, write.ModId, write.VersionId));
-        Assert.Equal(1, write.Request.AttributesRevision);
+        Assert.Equal(1, write.Request.Revision);
         Assert.Equal([("kind", "vehicle"), ("brand", new string('b', 32))], write.Request.Attributes.Select(x => (x.Key, x.Value)));
-        Assert.Equal([new ModAttributeBackfillProgress(1, 1, "Repo")], progress);
+        Assert.Equal(["b_mod", "z_mod"], write.Request.Dependencies);
+        Assert.Equal([new ModMetadataBackfillProgress(1, 1, "Repo")], progress);
         Assert.Equal([_repoA], _mods.Refreshed);
     }
 
@@ -101,9 +104,9 @@ public class ModAttributeBackfillTests : IDisposable
         var notAMod = await StoreAsync("not a mod");
         var fine = await StoreAsync("fine");
 
-        _adapter.Attributes[refused] = [new("kind", "map")];
+        _adapter.Metadata[refused] = new ModMetadata([new("kind", "map")], []);
         _adapter.Failures[unreadable] = new InvalidDataException("damaged");
-        _adapter.Attributes[fine] = [new("kind", "vehicle")];
+        _adapter.Metadata[fine] = new ModMetadata([new("kind", "vehicle")], []);
         _server.Refuse("refused_mod");
 
         _mods.Add(_repoA, Version("refused_mod", refused, revision: 0));
@@ -112,7 +115,7 @@ public class ModAttributeBackfillTests : IDisposable
         _mods.Add(_repoB, Version("fine_mod", fine, revision: 0));
 
         var items = await _backfill.PlanAsync([Repo(_repoA), Repo(_repoB)], CancellationToken.None);
-        await _backfill.RunAsync(items, new SyncProgress<ModAttributeBackfillProgress>(_ => { }), CancellationToken.None);
+        await _backfill.RunAsync(items, new SyncProgress<ModMetadataBackfillProgress>(_ => { }), CancellationToken.None);
 
         Assert.Equal(["fine_mod"], _server.Writes.Select(x => x.ModId));
         Assert.Equal([_repoB], _mods.Refreshed);
@@ -123,13 +126,13 @@ public class ModAttributeBackfillTests : IDisposable
     public async Task A_server_that_cannot_be_reached_ends_the_run()
     {
         var hash = await StoreAsync("a");
-        _adapter.Attributes[hash] = [new("kind", "map")];
+        _adapter.Metadata[hash] = new ModMetadata([new("kind", "map")], []);
         _mods.Add(_repoA, Version("a_mod", hash, revision: 0));
         _server.Failure = new HttpRequestException("offline");
 
         var items = await _backfill.PlanAsync([Repo(_repoA)], CancellationToken.None);
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => _backfill.RunAsync(items, new SyncProgress<ModAttributeBackfillProgress>(_ => { }), CancellationToken.None));
+        await Assert.ThrowsAsync<HttpRequestException>(() => _backfill.RunAsync(items, new SyncProgress<ModMetadataBackfillProgress>(_ => { }), CancellationToken.None));
         Assert.Empty(_mods.Refreshed);
     }
 
@@ -138,8 +141,8 @@ public class ModAttributeBackfillTests : IDisposable
     {
         var first = await StoreAsync("first");
         var second = await StoreAsync("second");
-        _adapter.Attributes[first] = [new("kind", "map")];
-        _adapter.Attributes[second] = [new("kind", "map")];
+        _adapter.Metadata[first] = new ModMetadata([new("kind", "map")], []);
+        _adapter.Metadata[second] = new ModMetadata([new("kind", "map")], []);
         _mods.Add(_repoA, Version("a_mod", first, revision: 0));
         _mods.Add(_repoA, Version("b_mod", second, revision: 0));
 
@@ -148,16 +151,16 @@ public class ModAttributeBackfillTests : IDisposable
         using var cancel = new CancellationTokenSource();
         _server.OnWrite = cancel.Cancel;
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _backfill.RunAsync(items, new SyncProgress<ModAttributeBackfillProgress>(_ => { }), cancel.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _backfill.RunAsync(items, new SyncProgress<ModMetadataBackfillProgress>(_ => { }), cancel.Token));
         Assert.Empty(_mods.Refreshed);
     }
 
 
-    private ModAttributeBackfillRepo Repo(Guid id, RepoMembershipLevel level = RepoMembershipLevel.Member)
+    private ModMetadataBackfillRepo Repo(Guid id, RepoMembershipLevel level = RepoMembershipLevel.Member)
         => new(id, "Repo", level, _adapter);
 
     private static ModDto Version(string modId, string hash, int revision)
-        => new() { ModId = modId, VersionId = "1.0", DisplayName = modId, ContentHash = hash, AttributesRevision = revision };
+        => new() { ModId = modId, VersionId = "1.0", DisplayName = modId, ContentHash = hash, MetadataRevision = revision };
 
     private async Task<string> StoreAsync(string content)
     {
@@ -186,23 +189,23 @@ public class ModAttributeBackfillTests : IDisposable
         }
     }
 
-    /// <summary>Reads attributes by the file's name, which in a content store is its hash.</summary>
-    private sealed class FakeAttributesAdapter : IBaseModAdapter
+    /// <summary>Reads metadata by the file's name, which in a content store is its hash.</summary>
+    private sealed class FakeMetadataAdapter : IBaseModAdapter
     {
-        public ConcurrentDictionary<string, IReadOnlyList<ModAttribute>> Attributes { get; } = [];
+        public ConcurrentDictionary<string, ModMetadata> Metadata { get; } = [];
         public ConcurrentDictionary<string, Exception> Failures { get; } = [];
 
-        public int AttributesRevision => 1;
+        public int MetadataRevision => 1;
 
         public SavegameCompatibilityPolicy SavegameCompatibility { get; } = new(1, 1, 5, 50);
 
-        public Task<IReadOnlyList<ModAttribute>?> ReadAttributesAsync(string path, CancellationToken cancellationToken)
+        public Task<ModMetadata?> ReadMetadataAsync(string path, CancellationToken cancellationToken)
         {
             var hash = Path.GetFileName(path);
 
             return Failures.TryGetValue(hash, out var failure)
-                ? Task.FromException<IReadOnlyList<ModAttribute>?>(failure)
-                : Task.FromResult(Attributes.GetValueOrDefault(hash));
+                ? Task.FromException<ModMetadata?>(failure)
+                : Task.FromResult(Metadata.GetValueOrDefault(hash));
         }
 
         public Task<IEnumerable<LocalMod>> GetModsFromFolder(string path, CancellationToken cancellationToken) => throw new NotSupportedException();
@@ -242,11 +245,11 @@ public class ModAttributeBackfillTests : IDisposable
         public void ClearUserState() => _versions.Clear();
     }
 
-    private sealed class FakeAttributesClient : IModsClient
+    private sealed class FakeMetadataClient : IModsClient
     {
         private readonly HashSet<string> _refused = [];
 
-        public ConcurrentQueue<(Guid RepoId, string ModId, string VersionId, SetModVersionAttributesRequest Request)> Writes { get; } = [];
+        public ConcurrentQueue<(Guid RepoId, string ModId, string VersionId, ModMetadataDto Request)> Writes { get; } = [];
 
         public Exception? Failure { get; set; }
 
@@ -254,7 +257,7 @@ public class ModAttributeBackfillTests : IDisposable
 
         public void Refuse(string modId) => _refused.Add(modId);
 
-        public Task<ModDto> SetModVersionAttributesV1Async(Guid repoId, string modId, string versionId, SetModVersionAttributesRequest request, CancellationToken cancellationToken = default)
+        public Task<ModDto> SetModVersionMetadataV1Async(Guid repoId, string modId, string versionId, ModMetadataDto request, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -272,17 +275,17 @@ public class ModAttributeBackfillTests : IDisposable
             Writes.Enqueue((repoId, modId, versionId, request));
             OnWrite?.Invoke();
 
-            return Task.FromResult(new ModDto { ModId = modId, VersionId = versionId, AttributesRevision = request.AttributesRevision });
+            return Task.FromResult(new ModDto { ModId = modId, VersionId = versionId, MetadataRevision = request.Revision });
         }
 
         public Task<GetModsResponse> GetModsV1Async(Guid repoId, long? after = null, int? limit = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<ModDto> RegisterModV1Async(Guid repoId, RegisterModRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<GetModUsageResponse> GetModUsageV1Async(Guid repoId, string? cursor = null, int? limit = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task DeleteModV1Async(Guid repoId, string modId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<ModDependentsDto> GetModDependentsV1Async(Guid repoId, string modId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<ModPinsDto> GetModPinsV1Async(Guid repoId, string modId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<GetModVersionsResponse> GetModVersionsV1Async(Guid repoId, string modId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task DeleteModVersionV1Async(Guid repoId, string modId, string versionId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<ModDependentsDto> GetModVersionDependentsV1Async(Guid repoId, string modId, string versionId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<ModPinsDto> GetModVersionPinsV1Async(Guid repoId, string modId, string versionId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<ModDto> SetModVersionImagesV1Async(Guid repoId, string modId, string versionId, SetModVersionImagesRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<MoveModVersionResponse> MoveModVersionV1Async(Guid repoId, string modId, string versionId, MoveModVersionRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }

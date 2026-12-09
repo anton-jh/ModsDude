@@ -46,6 +46,7 @@ public sealed class ProfileModsEditorSummary
             : $"{Mods(state.PendingCount)} to import on save";
 
         UpdatesFilterCount = state.UpdatesFilterCount;
+        MissingDependenciesCount = state.MissingDependenciesCount;
         UpdateCountText = updates.Count == 0
             ? "No updates"
             : string.Join(" · ", new[]
@@ -92,6 +93,7 @@ public sealed class ProfileModsEditorSummary
     public string PendingText { get; }
 
     public int UpdatesFilterCount { get; }
+    public int MissingDependenciesCount { get; }
     public string UpdateCountText { get; }
     public string ApplyUpdatesText { get; }
     public bool HasRepoOnlyUpdates { get; }

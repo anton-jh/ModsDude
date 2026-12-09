@@ -213,7 +213,6 @@ public class RepoDeletionTests(DatabaseFixture fixture)
         ContentHash = TestHashes.Of(versionId),
         SizeBytes = 1024,
         Locked = false,
-        Attributes = [],
         Created = _timestamp,
         Updated = _timestamp
     };

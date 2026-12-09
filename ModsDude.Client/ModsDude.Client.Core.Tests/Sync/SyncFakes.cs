@@ -192,9 +192,9 @@ internal sealed class FakeSyncServer : IProfileModPinsClient, IModsClient, IFile
         => throw new NotSupportedException();
     public Task<ModDto> RegisterModV1Async(Guid repoId, RegisterModRequest request, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
-    public Task<ModDependentsDto> GetModDependentsV1Async(Guid repoId, string modId, CancellationToken cancellationToken = default)
+    public Task<ModPinsDto> GetModPinsV1Async(Guid repoId, string modId, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
-    public Task<ModDependentsDto> GetModVersionDependentsV1Async(Guid repoId, string modId, string versionId, CancellationToken cancellationToken = default)
+    public Task<ModPinsDto> GetModVersionPinsV1Async(Guid repoId, string modId, string versionId, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
     public Task<GetModUsageResponse> GetModUsageV1Async(Guid repoId, string? cursor = null, int? limit = null, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
@@ -202,7 +202,7 @@ internal sealed class FakeSyncServer : IProfileModPinsClient, IModsClient, IFile
         => throw new NotSupportedException();
     public Task<MoveModVersionResponse> MoveModVersionV1Async(Guid repoId, string modId, string versionId, MoveModVersionRequest request, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
-    public Task<ModDto> SetModVersionAttributesV1Async(Guid repoId, string modId, string versionId, SetModVersionAttributesRequest request, CancellationToken cancellationToken = default)
+    public Task<ModDto> SetModVersionMetadataV1Async(Guid repoId, string modId, string versionId, ModMetadataDto request, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
     public Task<ModDto> SetModVersionImagesV1Async(Guid repoId, string modId, string versionId, SetModVersionImagesRequest request, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
@@ -257,10 +257,10 @@ internal sealed class FakeModFolderAdapter(string modFolder, bool supportsHardli
 
     public SavegameCompatibilityPolicy SavegameCompatibility { get; } = new(1, 1, 5, 50);
 
-    public int AttributesRevision => 1;
+    public int MetadataRevision => 1;
 
-    public Task<IReadOnlyList<ModAttribute>?> ReadAttributesAsync(string path, CancellationToken cancellationToken)
-        => Task.FromResult<IReadOnlyList<ModAttribute>?>([]);
+    public Task<ModMetadata?> ReadMetadataAsync(string path, CancellationToken cancellationToken)
+        => Task.FromResult<ModMetadata?>(new ModMetadata([], []));
 
 
     /// <summary>Every file the adapter has opened, by name - which is what a scan costs.</summary>

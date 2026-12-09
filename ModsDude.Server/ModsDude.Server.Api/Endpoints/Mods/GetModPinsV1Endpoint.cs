@@ -7,23 +7,23 @@ using ModsDude.Server.Persistence.DbContexts;
 
 namespace ModsDude.Server.Api.Endpoints.Mods;
 
-/// <inheritdoc cref="ModDependentsReads"/>
+/// <inheritdoc cref="ModPinsReads"/>
 /// <summary>
 /// Every revision that pins any version of a mod - what a refused "delete the whole mod" needs.
 /// </summary>
-public class GetModDependentsV1Endpoint : IEndpoint
+public class GetModPinsV1Endpoint : IEndpoint
 {
     public RouteHandlerBuilder Map(IEndpointRouteBuilder builder)
     {
-        return builder.MapGet("repos/{repoId:guid}/mods/{modId}/dependents", Get)
+        return builder.MapGet("repos/{repoId:guid}/mods/{modId}/pins", Get)
             .WithTags("Mods")
             .RequireRepoLevel(RepoMembershipLevel.Guest);
     }
 
 
-    private static Task<Ok<ModDependentsDto>> Get(
+    private static Task<Ok<ModPinsDto>> Get(
         Guid repoId, string modId,
         ApplicationDbContext dbContext,
         CancellationToken cancellationToken)
-        => ModDependentsReads.GetAsync(repoId, modId, null, dbContext, cancellationToken);
+        => ModPinsReads.GetAsync(repoId, modId, null, dbContext, cancellationToken);
 }

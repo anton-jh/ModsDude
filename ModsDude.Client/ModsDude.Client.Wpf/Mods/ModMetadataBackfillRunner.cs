@@ -11,16 +11,16 @@ namespace ModsDude.Client.Wpf.Mods;
 
 /// <summary>
 /// One run at a time, bound to the session, and shown in the progress strip only when there is
-/// something to tag. Cancel in the strip stops the run in progress; a later request starts again.
+/// something to read. Cancel in the strip stops the run in progress; a later request starts again.
 /// </summary>
-public sealed class ModAttributeBackfillRunner(
-    IModAttributeBackfill backfill,
+public sealed class ModMetadataBackfillRunner(
+    IModMetadataBackfill backfill,
     IRepoStore repoStore,
     IStoreDispatcher dispatcher,
     IBackgroundTaskReporter backgroundTasks,
     ISessionWork session,
-    ILogger<ModAttributeBackfillRunner> logger)
-    : IModAttributeBackfillRunner
+    ILogger<ModMetadataBackfillRunner> logger)
+    : IModMetadataBackfillRunner
 {
     private readonly Lock _lock = new();
     private readonly CancellationTokenSource _stopping = new();
@@ -99,12 +99,12 @@ public sealed class ModAttributeBackfillRunner(
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
             {
-                logger.LogDebug("The attribute backfill was stopped.");
+                logger.LogDebug("The metadata backfill was stopped.");
             }
             catch (Exception exception)
             {
                 // Whatever was not tagged stays at its old revision, and the next request plans it again.
-                logger.LogWarning(exception, "Could not finish updating missing mod attributes.");
+                logger.LogWarning(exception, "Could not finish updating missing mod metadata.");
             }
         }
         while (TakeOwedRun());
@@ -120,21 +120,21 @@ public sealed class ModAttributeBackfillRunner(
             return;
         }
 
-        logger.LogInformation("Updating the attributes of {Count} mod versions.", items.Count);
+        logger.LogInformation("Updating the metadata of {Count} mod versions.", items.Count);
 
-        using var task = backgroundTasks.Begin("Updating missing mod attributes", cancel: stop.Cancel);
+        using var task = backgroundTasks.Begin("Updating missing mod details", cancel: stop.Cancel);
 
-        var progress = new InlineProgress<ModAttributeBackfillProgress>(x => task.Report(x.RepoName, x.Completed, x.Total));
+        var progress = new InlineProgress<ModMetadataBackfillProgress>(x => task.Report(x.RepoName, x.Completed, x.Total));
 
         await backfill.RunAsync(items, progress, stop.Token);
     }
 
     /// <summary>On the UI thread, which owns the repo list.</summary>
-    private async Task<IReadOnlyList<ModAttributeBackfillRepo>> SnapshotReposAsync()
+    private async Task<IReadOnlyList<ModMetadataBackfillRepo>> SnapshotReposAsync()
     {
-        IReadOnlyList<ModAttributeBackfillRepo> repos = [];
+        IReadOnlyList<ModMetadataBackfillRepo> repos = [];
 
-        await dispatcher.InvokeAsync(() => repos = [.. repoStore.Repos.Select(x => new ModAttributeBackfillRepo(
+        await dispatcher.InvokeAsync(() => repos = [.. repoStore.Repos.Select(x => new ModMetadataBackfillRepo(
             x.Id,
             x.Name,
             x.MembershipLevel,

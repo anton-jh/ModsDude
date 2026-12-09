@@ -71,7 +71,7 @@ public partial class App : Application
     private IPlaySessionWatcher? _playSessionWatcher;
     private IGameConnectionToasts? _gameConnectionToasts;
     private IContentStoreTidier? _storeTidier;
-    private IModAttributeBackfillRunner? _attributeBackfill;
+    private IModMetadataBackfillRunner? _metadataBackfill;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -211,7 +211,7 @@ public partial class App : Application
         _storeTidier.Request();
 
         // Requested by the shell once the repos are in; held here so the app's end stops it.
-        _attributeBackfill = _serviceProvider.GetRequiredService<IModAttributeBackfillRunner>();
+        _metadataBackfill = _serviceProvider.GetRequiredService<IModMetadataBackfillRunner>();
 
         // Whatever a run that crashed or was killed left behind. Nothing is downloading yet.
         _serviceProvider.GetRequiredService<Core.RemoteSources.IRemoteModDownloader>().Sweep();
@@ -393,7 +393,7 @@ public partial class App : Application
         Interlocked.Exchange(ref _playSessionWatcher, null)?.Dispose();
         Interlocked.Exchange(ref _gameConnectionToasts, null)?.Dispose();
         Interlocked.Exchange(ref _storeTidier, null)?.Dispose();
-        Interlocked.Exchange(ref _attributeBackfill, null)?.Dispose();
+        Interlocked.Exchange(ref _metadataBackfill, null)?.Dispose();
         Interlocked.Exchange(ref _tray, null)?.Dispose();
         Interlocked.Exchange(ref _singleInstance, null)?.Dispose();
     }
@@ -657,8 +657,8 @@ public partial class App : Application
         services.AddSingleton<IRepoStore, RepoStore>();
         services.AddSingleton<IProfileStore, ProfileStore>();
         services.AddSingleton<IModStore, ModStore>();
-        services.AddSingleton<IModAttributeBackfill, ModAttributeBackfill>();
-        services.AddSingleton<IModAttributeBackfillRunner, ModAttributeBackfillRunner>();
+        services.AddSingleton<IModMetadataBackfill, ModMetadataBackfill>();
+        services.AddSingleton<IModMetadataBackfillRunner, ModMetadataBackfillRunner>();
         services.AddSingleton<IProfileService, ProfileService>();
         services.AddSingleton<IMembershipService, MembershipService>();
         services.AddSingleton<IInviteService, InviteService>();

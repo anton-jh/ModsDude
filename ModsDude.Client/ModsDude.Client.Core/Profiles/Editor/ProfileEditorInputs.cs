@@ -91,5 +91,8 @@ public enum PinnedModFilter
     Locked,
 
     /// <summary>Pinned, and no enabled source offers or lists any version of it.</summary>
-    NotInSources
+    NotInSources,
+
+    /// <summary>Pinned, and declares a dependency the draft does not pin.</summary>
+    MissingDependencies
 }

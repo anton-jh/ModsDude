@@ -575,6 +575,7 @@ public sealed class ModCatalog : IDisposable
         {
             Author = local?.Author,
             Attributes = CatalogModVersion.ReadAttributes(dto),
+            Dependencies = CatalogModVersion.ReadDependencies(dto),
             Icon = local?.Icon,
             Images = local?.Images ?? [],
             ServerImages = [.. dto.Images.Select(ModImageReference.FromDto)],

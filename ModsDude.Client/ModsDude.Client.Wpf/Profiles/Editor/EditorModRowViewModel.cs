@@ -244,6 +244,13 @@ public sealed partial class PinnedModRowViewModel : EditorModRowViewModel
     public bool HasUpdate => State.Update is not null;
     public bool IsLocked => State.Lock.IsLocked;
     public bool LockedByAdapter => State.Lock.ByAdapter;
+    public bool HasMissingDependencies => State.HasMissingDependencies;
+    public string? MissingDependenciesTooltip => State.MissingDependenciesTooltip;
+    public bool HasRemovableDependencies => State.RemovableDependencies > 0;
+
+    public string RemoveDependenciesTooltip => State.RemovableDependencies == 1
+        ? "Remove its 1 dependency too"
+        : $"Remove its {State.RemovableDependencies} dependencies too";
 
     /// <summary>The profile's own lock. The toggle can never release the adapter's.</summary>
     public bool LockedByProfile
@@ -312,6 +319,10 @@ public sealed partial class PinnedModRowViewModel : EditorModRowViewModel
         OnPropertyChanged(nameof(LockedByProfile));
         OnPropertyChanged(nameof(UpdateTooltip));
         OnPropertyChanged(nameof(LockTooltip));
+        OnPropertyChanged(nameof(HasMissingDependencies));
+        OnPropertyChanged(nameof(MissingDependenciesTooltip));
+        OnPropertyChanged(nameof(HasRemovableDependencies));
+        OnPropertyChanged(nameof(RemoveDependenciesTooltip));
     }
 
     /// <summary>Puts the lock toggle back on what the draft holds, after a toggle that was turned down.</summary>

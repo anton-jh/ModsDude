@@ -6,7 +6,7 @@ namespace ModsDude.Server.Api.Dtos;
 /// <remarks>
 /// <para>
 /// Read after a delete is refused, not before it is offered. The refusal is the server's answer and
-/// the database's; this only exists to turn "something depends on it" into a list somebody can act
+/// the database's; this only exists to turn "something pins it" into a list somebody can act
 /// on, which is the difference between a dead end and a next step.
 /// </para>
 /// <para>
@@ -19,8 +19,8 @@ namespace ModsDude.Server.Api.Dtos;
 /// Whether the repo holds more than this lists. The cap is generous enough to be the whole answer in
 /// every ordinary case, and saying so is better than a list that quietly stops.
 /// </param>
-public record ModDependentsDto(
-    IEnumerable<ProfileDependentDto> Profiles,
+public record ModPinsDto(
+    IEnumerable<ProfilePinsDto> Profiles,
     bool Truncated);
 
 /// <param name="Revisions">
@@ -32,7 +32,7 @@ public record ModDependentsDto(
 /// mod has to be taken out of the profile and saved first - so it is the fact that decides whether
 /// this is a tidy-up or a change to what people are running.
 /// </param>
-public record ProfileDependentDto(
+public record ProfilePinsDto(
     Guid ProfileId,
     string ProfileName,
     IEnumerable<int> Revisions,

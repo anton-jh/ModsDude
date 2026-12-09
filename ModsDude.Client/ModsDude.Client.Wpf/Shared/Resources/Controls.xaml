@@ -11,6 +11,7 @@
     <converters:IconKindToStringConverter x:Key="IconKindToStringConverter" />
     <converters:GlyphCenteringConverter x:Key="GlyphCenteringConverter" />
     <converters:PillRadiusConverter x:Key="PillRadiusConverter" />
+    <converters:NestingIndentConverter x:Key="NestingIndentConverter" />
 
     <!-- An icon glyph drawn centred in a frame: nudged so its ink is centred, not just its box. See
          GlyphCenteringConverter. -->

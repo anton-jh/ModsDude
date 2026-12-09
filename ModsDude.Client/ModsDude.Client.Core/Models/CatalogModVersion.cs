@@ -48,6 +48,7 @@ public record CatalogModVersion(
         {
             ServerImages = [.. dto.Images.Select(ModImageReference.FromDto)],
             Attributes = ReadAttributes(dto),
+            Dependencies = ReadDependencies(dto),
             ContentHash = dto.ContentHash,
             SizeBytes = dto.SizeBytes,
             SequenceNumber = dto.SequenceNumber,
@@ -72,6 +73,7 @@ public record CatalogModVersion(
         {
             Author = mod.Author,
             Attributes = mod.Attributes,
+            Dependencies = mod.Dependencies,
             Icon = mod.Icon,
             Images = mod.Images,
             FoundIn = occurrences
@@ -103,6 +105,10 @@ public record CatalogModVersion(
     public static IReadOnlyList<ModAttribute> ReadAttributes(ModDto dto)
         => [.. dto.Attributes.Select(x => new ModAttribute(x.Key, x.Value))];
 
+    /// <summary>What the registering client's adapter read as a registered version's dependencies.</summary>
+    public static IReadOnlyList<ModKey> ReadDependencies(ModDto dto)
+        => ModDependencyLimits.Fit(ModKey.From(dto.ModId), dto.Dependencies.Where(ModKey.IsValid).Select(ModKey.From));
+
 
     public ModVersionIdentity Identity => new(ModId, VersionId);
 
@@ -114,6 +120,13 @@ public record CatalogModVersion(
     /// members searching one registered version find it by the same tags.
     /// </summary>
     public IReadOnlyList<ModAttribute> Attributes { get; init; } = [];
+
+    /// <summary>
+    /// The other mods this version declares it needs. The repo's record where the version is
+    /// registered, and the archive's where it is not, like <see cref="Attributes"/>. Empty for a
+    /// version whose metadata no adapter has read yet.
+    /// </summary>
+    public IReadOnlyList<ModKey> Dependencies { get; init; } = [];
 
     /// <summary>
     /// The archive's own icon, for a version that has a file here. Not what a registered version

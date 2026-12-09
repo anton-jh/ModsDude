@@ -162,8 +162,6 @@ public class FarmingSimulatorLocalSavegameAdapter(
     /// </summary>
     internal static IReadOnlyList<SavegameModReference> ReadMods(string slotPath, ILogger log, CancellationToken cancellationToken)
     {
-        const string dlcPrefix = "pdlc_";
-
         cancellationToken.ThrowIfCancellationRequested();
 
         var careerFile = Path.Combine(slotPath, _careerSavegameFile);
@@ -176,7 +174,7 @@ public class FarmingSimulatorLocalSavegameAdapter(
         {
             var name = entry.Attribute("modName")?.Value;
 
-            if (name is not null && name.StartsWith(dlcPrefix, StringComparison.OrdinalIgnoreCase))
+            if (name is not null && FarmingSimulatorPaidDlc.IsPaidDlc(name))
             {
                 continue;
             }

@@ -169,7 +169,7 @@ public sealed class ProfileApplyService(
     ISessionWork session,
     IGoneRepos goneRepos,
     IGameActivityReporter activity,
-    IModAttributeBackfillRunner attributeBackfill,
+    IModMetadataBackfillRunner metadataBackfill,
     ILogger<ProfileApplyService> logger) : IProfileApplyService
 {
     /// <summary>
@@ -284,7 +284,7 @@ public sealed class ProfileApplyService(
         finally
         {
             // Whatever reached the store, however the fetch ended, may be a version still to tag.
-            attributeBackfill.Request();
+            metadataBackfill.Request();
         }
     }
 
@@ -825,7 +825,7 @@ public sealed class ProfileApplyService(
         {
             if (PlannedDownloads.For(plan).IsAny)
             {
-                attributeBackfill.Request();
+                metadataBackfill.Request();
             }
         }
     }

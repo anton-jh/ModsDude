@@ -8,25 +8,25 @@ using ModsDude.Server.Persistence.DbContexts;
 
 namespace ModsDude.Server.Api.Endpoints.Mods;
 
-/// <inheritdoc cref="ModDependentsReads"/>
+/// <inheritdoc cref="ModPinsReads"/>
 /// <summary>
 /// Every revision that pins one version - what a refused "delete this version" needs. Narrower than
-/// the mod-level answer on purpose: listing a sibling version's dependents after this one was
+/// the mod-level answer on purpose: listing a sibling version's pins after this one was
 /// refused would name revisions that have nothing to do with it.
 /// </summary>
-public class GetModVersionDependentsV1Endpoint : IEndpoint
+public class GetModVersionPinsV1Endpoint : IEndpoint
 {
     public RouteHandlerBuilder Map(IEndpointRouteBuilder builder)
     {
-        return builder.MapGet("repos/{repoId:guid}/mods/{modId}/versions/{versionId}/dependents", Get)
+        return builder.MapGet("repos/{repoId:guid}/mods/{modId}/versions/{versionId}/pins", Get)
             .WithTags("Mods")
             .RequireRepoLevel(RepoMembershipLevel.Guest);
     }
 
 
-    private static Task<Ok<ModDependentsDto>> Get(
+    private static Task<Ok<ModPinsDto>> Get(
         Guid repoId, string modId, string versionId,
         ApplicationDbContext dbContext,
         CancellationToken cancellationToken)
-        => ModDependentsReads.GetAsync(repoId, modId, new ModVersionId(versionId), dbContext, cancellationToken);
+        => ModPinsReads.GetAsync(repoId, modId, new ModVersionId(versionId), dbContext, cancellationToken);
 }

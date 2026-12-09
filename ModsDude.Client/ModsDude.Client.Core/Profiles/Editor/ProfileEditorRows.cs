@@ -79,6 +79,11 @@ public sealed record AvailableModRow(
 /// </param>
 /// <param name="NotInSources">No enabled source offers any version of the mod.</param>
 /// <param name="Added">When the mod entered the profile at this version. Null for what only the draft has done.</param>
+/// <param name="MissingDependencies">What the pinned version declares it needs that the draft does not pin. Empty when taken out.</param>
+/// <param name="MissingDependenciesTooltip">Names <paramref name="MissingDependencies"/>, or null where there are none.</param>
+/// <param name="RemovableDependencies">
+/// How many of what the saved version needs could be taken out with it, by <see cref="DependencyRemovalPlanner"/>. Zero unless taken out.
+/// </param>
 public sealed record PinnedModRow(
     ModKey ModId,
     CatalogModVersion Version,
@@ -92,10 +97,15 @@ public sealed record PinnedModRow(
     bool HasUnsettledVersion,
     bool NotInSources,
     DateTimeOffset? Added,
+    IReadOnlyList<ModKey> MissingDependencies,
+    string? MissingDependenciesTooltip,
+    int RemovableDependencies,
     string? SortCaption,
     string? SortTooltip)
 {
     public bool IsTakenOut => Pin is null;
+
+    public bool HasMissingDependencies => MissingDependencies.Count > 0;
 
     public bool IsPending => Pin is not null && Version.IsOnServer is false;
 

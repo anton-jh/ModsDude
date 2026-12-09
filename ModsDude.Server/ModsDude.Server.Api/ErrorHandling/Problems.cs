@@ -489,6 +489,20 @@ public static class Problems
         Detail = $"The attributes offered for version '{modVersionId.Value}' of mod '{modId.Value}' are more than {ModVersion.MaximumAttributes}, or have a key that is blank or longer than {ModAttribute.MaximumKeyLength} characters, or a value longer than {ModAttribute.MaximumValueLength}."
     };
 
+    public static CustomProblemDetails InvalidModDependencies(ModId modId, ModVersionId modVersionId) => new()
+    {
+        Type = ProblemType.InvalidModDependencies,
+        Title = "The dependencies do not fit a mod version",
+        Detail = $"The dependencies offered for version '{modVersionId.Value}' of mod '{modId.Value}' are more than {ModVersion.MaximumDependencies}, or contain an invalid mod id, a repeat, or the mod itself."
+    };
+
+    public static CustomProblemDetails InvalidModMetadataRevision(int revision) => new()
+    {
+        Type = ProblemType.InvalidModMetadataRevision,
+        Title = "Not a valid metadata revision",
+        Detail = $"'{revision}' is not a valid metadata revision. It must be 0 or more."
+    };
+
     /// <summary>
     /// The head snapshot is what a check-out hands people, so a savegame whose current snapshot is
     /// missing is a savegame nobody can play. Deleting the savegame itself is a different act.
@@ -794,6 +808,14 @@ public static class Problems
         [EnumMember(Value = _typeBaseUri + "invalid-mod-attributes")]
         [JsonStringEnumMemberName(_typeBaseUri + "invalid-mod-attributes")]
         InvalidModAttributes,
+
+        [EnumMember(Value = _typeBaseUri + "invalid-mod-dependencies")]
+        [JsonStringEnumMemberName(_typeBaseUri + "invalid-mod-dependencies")]
+        InvalidModDependencies,
+
+        [EnumMember(Value = _typeBaseUri + "invalid-mod-metadata-revision")]
+        [JsonStringEnumMemberName(_typeBaseUri + "invalid-mod-metadata-revision")]
+        InvalidModMetadataRevision,
 
         [EnumMember(Value = _typeBaseUri + "cannot-delete-head-savegame-snapshot")]
         [JsonStringEnumMemberName(_typeBaseUri + "cannot-delete-head-savegame-snapshot")]

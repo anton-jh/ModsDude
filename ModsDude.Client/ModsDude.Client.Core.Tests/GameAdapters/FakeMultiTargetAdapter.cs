@@ -120,10 +120,10 @@ internal class FakeMultiTargetBaseModAdapter : IBaseModAdapter
 {
     public SavegameCompatibilityPolicy SavegameCompatibility { get; } = new(1, 1, 5, 50);
 
-    public int AttributesRevision => 1;
+    public int MetadataRevision => 1;
 
-    public Task<IReadOnlyList<ModAttribute>?> ReadAttributesAsync(string path, CancellationToken cancellationToken)
-        => Task.FromResult<IReadOnlyList<ModAttribute>?>([]);
+    public Task<ModMetadata?> ReadMetadataAsync(string path, CancellationToken cancellationToken)
+        => Task.FromResult<ModMetadata?>(new ModMetadata([], []));
 
 
     /// <summary>

@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
-using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Persistence.DbContexts;
 using Npgsql;
 
@@ -76,11 +75,17 @@ public class AttributesRevisionMigrationTests : IAsyncLifetime
             await dbContext.GetService<IMigrator>().MigrateAsync(_target);
         }
 
+        // Read as columns rather than through the model, which describes the latest migration.
         using var reading = CreateDbContext();
-        var version = await reading.ModVersions.SingleAsync(x => x.RepoId == new RepoId(_repoId));
+        var revision = await reading.Database
+            .SqlQuery<int>($"""SELECT "AttributesRevision" AS "Value" FROM "ModVersions" WHERE "RepoId" = {_repoId}""")
+            .SingleAsync();
+        var attributes = await reading.Database
+            .SqlQuery<string>($"""SELECT "Key" || '=' || "Value" AS "Value" FROM "ModAttribute" WHERE "ModVersionRepoId" = {_repoId}""")
+            .ToListAsync();
 
-        Assert.Equal(0, version.AttributesRevision);
-        Assert.Equal([("type", "vehicle")], version.Attributes.Select(x => (x.Key, x.Value)));
+        Assert.Equal(0, revision);
+        Assert.Equal(["type=vehicle"], attributes);
     }
 
 

@@ -227,7 +227,6 @@ public class StorageStatisticsRecorderTests(DatabaseFixture fixture)
                 ContentHash = _hash,
                 SizeBytes = size,
                 Locked = false,
-                Attributes = [],
                 Created = _timestamp,
                 Updated = _timestamp
             });

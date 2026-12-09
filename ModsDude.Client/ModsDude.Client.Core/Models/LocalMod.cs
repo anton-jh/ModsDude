@@ -58,5 +58,15 @@ public record LocalMod(ModKey Id, ModVersionKey Version, string Name, string Des
         init => _attributes = ModAttributeLimits.Fit(value);
     }
 
+    /// <summary>
+    /// The other mods this archive declares it needs. Fitted to <see cref="ModDependencyLimits"/>.
+    /// </summary>
+    public IReadOnlyList<ModKey> Dependencies
+    {
+        get => _dependencies;
+        init => _dependencies = ModDependencyLimits.Fit(Id, value);
+    }
+
     private readonly IReadOnlyList<ModAttribute> _attributes = [];
+    private readonly IReadOnlyList<ModKey> _dependencies = [];
 }

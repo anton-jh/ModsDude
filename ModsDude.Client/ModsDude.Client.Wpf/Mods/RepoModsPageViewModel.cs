@@ -236,9 +236,9 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
         }
         catch (ApiException<CustomProblemDetails> exception) when (exception.Result.Type is ProblemType.ModInUse)
         {
-            await ShowDependentsAsync(
+            await ShowPinsAsync(
                 $"Version '{row.Version}' of '{row.Name}'",
-                ct => _modsClient.GetModVersionDependentsV1Async(_repo.Id, row.Id, row.Version, ct),
+                ct => _modsClient.GetModVersionPinsV1Async(_repo.Id, row.Id, row.Version, ct),
                 $"A profile uses version '{row.Version}' of '{row.Name}'. Remove it from that profile first.");
 
             return;
@@ -287,9 +287,9 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
         }
         catch (ApiException<CustomProblemDetails> exception) when (exception.Result.Type is ProblemType.ModInUse)
         {
-            await ShowDependentsAsync(
+            await ShowPinsAsync(
                 $"'{row.Name}'",
-                ct => _modsClient.GetModDependentsV1Async(_repo.Id, row.Id, ct),
+                ct => _modsClient.GetModPinsV1Async(_repo.Id, row.Id, ct),
                 $"A profile uses '{row.Name}'. Remove it from that profile first.");
 
             return;
@@ -471,7 +471,7 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
     }
 
     /// <summary>
-    /// Turns "a profile depends on it" into the profiles and revisions that actually do, each a link
+    /// Turns "a profile pins it" into the profiles and revisions that actually do, each a link
     /// into the history where it can be pruned.
     /// </summary>
     /// <remarks>
@@ -486,30 +486,30 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
     /// than being told nothing after a delete that visibly did not happen.
     /// </para>
     /// </remarks>
-    private async Task ShowDependentsAsync(
+    private async Task ShowPinsAsync(
         string what,
-        Func<CancellationToken, Task<ModDependentsDto>> fetch,
+        Func<CancellationToken, Task<ModPinsDto>> fetch,
         string fallback)
     {
-        ModDependentsDto? dependents = null;
+        ModPinsDto? pins = null;
 
         try
         {
-            dependents = await fetch(_cancellation.Token);
+            pins = await fetch(_cancellation.Token);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             _errorReporter.Record(exception, "reading what depends on a mod");
         }
 
-        if (dependents is null || dependents.Profiles.Any() is false)
+        if (pins is null || pins.Profiles.Any() is false)
         {
             await ShowRefusal("Still in use", fallback);
 
             return;
         }
 
-        await _modalService.Show(new ModDependentsModalViewModel(what, dependents, GoToRevisionAsync));
+        await _modalService.Show(new ModPinsModalViewModel(what, pins, GoToRevisionAsync));
     }
 
     private Task<bool> GoToRevisionAsync(Guid profileId, int revision)

@@ -795,21 +795,6 @@
         },
         "type": "object"
       },
-      "ModDependentsDto": {
-        "additionalProperties": false,
-        "properties": {
-          "profiles": {
-            "items": {
-              "$ref": "#/components/schemas/ProfileDependentDto"
-            },
-            "type": "array"
-          },
-          "truncated": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
       "ModDto": {
         "additionalProperties": false,
         "properties": {
@@ -818,10 +803,6 @@
               "$ref": "#/components/schemas/ModAttributeDto"
             },
             "type": "array"
-          },
-          "attributesRevision": {
-            "format": "int32",
-            "type": "integer"
           },
           "contentHash": {
             "type": "string"
@@ -843,6 +824,12 @@
             "nullable": true,
             "type": "string"
           },
+          "dependencies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "description": {
             "type": "string"
           },
@@ -860,6 +847,10 @@
           },
           "locked": {
             "type": "boolean"
+          },
+          "metadataRevision": {
+            "format": "int32",
+            "type": "integer"
           },
           "modId": {
             "type": "string"
@@ -957,6 +948,43 @@
           "Thumbnail",
           "Full"
         ]
+      },
+      "ModMetadataDto": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "items": {
+              "$ref": "#/components/schemas/ModAttributeDto"
+            },
+            "type": "array"
+          },
+          "dependencies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "revision": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ModPinsDto": {
+        "additionalProperties": false,
+        "properties": {
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/ProfilePinsDto"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
       },
       "ModUsageDto": {
         "additionalProperties": false,
@@ -1084,6 +1112,8 @@
           "https://server.modsdude.com/api/problems/invalid-file-size",
           "https://server.modsdude.com/api/problems/invalid-image-set",
           "https://server.modsdude.com/api/problems/invalid-mod-attributes",
+          "https://server.modsdude.com/api/problems/invalid-mod-dependencies",
+          "https://server.modsdude.com/api/problems/invalid-mod-metadata-revision",
           "https://server.modsdude.com/api/problems/cannot-delete-head-savegame-snapshot",
           "https://server.modsdude.com/api/problems/not-archived",
           "https://server.modsdude.com/api/problems/batch-too-large",
@@ -1156,6 +1186,8 @@
           "InvalidFileSize",
           "InvalidImageSet",
           "InvalidModAttributes",
+          "InvalidModDependencies",
+          "InvalidModMetadataRevision",
           "CannotDeleteHeadSavegameSnapshot",
           "NotArchived",
           "BatchTooLarge",
@@ -1199,29 +1231,6 @@
           "InvalidRequest",
           "Unexpected"
         ]
-      },
-      "ProfileDependentDto": {
-        "additionalProperties": false,
-        "properties": {
-          "includesHead": {
-            "type": "boolean"
-          },
-          "profileId": {
-            "format": "guid",
-            "type": "string"
-          },
-          "profileName": {
-            "type": "string"
-          },
-          "revisions": {
-            "items": {
-              "format": "int32",
-              "type": "integer"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
       },
       "ProfileDto": {
         "additionalProperties": false,
@@ -1319,6 +1328,29 @@
           },
           "versionId": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ProfilePinsDto": {
+        "additionalProperties": false,
+        "properties": {
+          "includesHead": {
+            "type": "boolean"
+          },
+          "profileId": {
+            "format": "guid",
+            "type": "string"
+          },
+          "profileName": {
+            "type": "string"
+          },
+          "revisions": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -1570,16 +1602,6 @@
       "RegisterModRequest": {
         "additionalProperties": false,
         "properties": {
-          "attributes": {
-            "items": {
-              "$ref": "#/components/schemas/ModAttributeDto"
-            },
-            "type": "array"
-          },
-          "attributesRevision": {
-            "format": "int32",
-            "type": "integer"
-          },
           "contentHash": {
             "type": "string"
           },
@@ -1594,6 +1616,9 @@
           },
           "locked": {
             "type": "boolean"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ModMetadataDto"
           },
           "modId": {
             "type": "string"
@@ -2149,22 +2174,6 @@
         "properties": {
           "displayName": {
             "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "SetModVersionAttributesRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "attributes": {
-            "items": {
-              "$ref": "#/components/schemas/ModAttributeDto"
-            },
-            "type": "array"
-          },
-          "attributesRevision": {
-            "format": "int32",
-            "type": "integer"
           }
         },
         "type": "object"
@@ -4982,9 +4991,9 @@
         ]
       }
     },
-    "/api/v1/repos/{repoId}/mods/{modId}/dependents": {
+    "/api/v1/repos/{repoId}/mods/{modId}/pins": {
       "get": {
-        "operationId": "GetModDependentsV1",
+        "operationId": "GetModPinsV1",
         "parameters": [
           {
             "in": "path",
@@ -5011,7 +5020,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModDependentsDto"
+                  "$ref": "#/components/schemas/ModPinsDto"
                 }
               }
             },
@@ -5262,218 +5271,6 @@
         ]
       }
     },
-    "/api/v1/repos/{repoId}/mods/{modId}/versions/{versionId}/attributes": {
-      "put": {
-        "operationId": "SetModVersionAttributesV1",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "repoId",
-            "required": true,
-            "schema": {
-              "format": "guid",
-              "type": "string"
-            },
-            "x-position": 1
-          },
-          {
-            "in": "path",
-            "name": "modId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "x-position": 2
-          },
-          {
-            "in": "path",
-            "name": "versionId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "x-position": 3
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetModVersionAttributesRequest"
-              }
-            }
-          },
-          "required": true,
-          "x-name": "request",
-          "x-position": 4
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ModDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          },
-          "412": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "ModsDude": []
-          }
-        ],
-        "tags": [
-          "Mods"
-        ]
-      }
-    },
-    "/api/v1/repos/{repoId}/mods/{modId}/versions/{versionId}/dependents": {
-      "get": {
-        "operationId": "GetModVersionDependentsV1",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "repoId",
-            "required": true,
-            "schema": {
-              "format": "guid",
-              "type": "string"
-            },
-            "x-position": 1
-          },
-          {
-            "in": "path",
-            "name": "modId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "x-position": 2
-          },
-          {
-            "in": "path",
-            "name": "versionId",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "x-position": 3
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ModDependentsDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          },
-          "412": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomProblemDetails"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "ModsDude": []
-          }
-        ],
-        "tags": [
-          "Mods"
-        ]
-      }
-    },
     "/api/v1/repos/{repoId}/mods/{modId}/versions/{versionId}/images": {
       "put": {
         "operationId": "SetModVersionImagesV1",
@@ -5535,6 +5332,218 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "ModsDude": []
+          }
+        ],
+        "tags": [
+          "Mods"
+        ]
+      }
+    },
+    "/api/v1/repos/{repoId}/mods/{modId}/versions/{versionId}/metadata": {
+      "put": {
+        "operationId": "SetModVersionMetadataV1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repoId",
+            "required": true,
+            "schema": {
+              "format": "guid",
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "in": "path",
+            "name": "modId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          },
+          {
+            "in": "path",
+            "name": "versionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 3
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModMetadataDto"
+              }
+            }
+          },
+          "required": true,
+          "x-name": "request",
+          "x-position": 4
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "ModsDude": []
+          }
+        ],
+        "tags": [
+          "Mods"
+        ]
+      }
+    },
+    "/api/v1/repos/{repoId}/mods/{modId}/versions/{versionId}/pins": {
+      "get": {
+        "operationId": "GetModVersionPinsV1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repoId",
+            "required": true,
+            "schema": {
+              "format": "guid",
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "in": "path",
+            "name": "modId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          },
+          {
+            "in": "path",
+            "name": "versionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 3
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModPinsDto"
                 }
               }
             },
