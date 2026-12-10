@@ -49,14 +49,14 @@ A repo has sections (Overview, Admin, Members, Mods, Savegames, Archive) and a l
 and Savegames are left out when the adapter doesn't support them. A profile is a mod list, so only a game
 with mods has profiles (`HasProfiles`, derived from `CanSupportMods`). Without them, the repo page has no
 profile list, the Overview no profile count or members' profiles, and the Archive no archived profiles.
-Connect game and the game page are sub-pages of Overview. Storage is a sub-page of Settings (see
-[Sync](sync.md#store-usage)). A profile has tabs: Overview, Mods (the editor, or a read-only list for guests)
-and History.
+Connect game and the game page are sub-pages of Overview. Settings has the same header and sidebar
+as a repo, with two pages: General and Storage (see [Sync](sync.md#store-usage)). A profile has tabs:
+Overview, Mods (the editor, or a read-only list for guests) and History.
 
 - `NavigationManager` builds pages lazily when they are selected. Sub-pages use `Parent` and `GoBack`.
 - A form page with unsaved changes takes a navigation lock (`INavigationLockService`). Leaving it asks
-  whether to discard the changes. Settings, repo Admin, Members, Connect game, the game page's folders,
-  Manage profile and Create repo work this way.
+  whether to discard the changes. Settings General and Storage, repo Admin, Members, Connect game, the
+  game page's folders, Manage profile and Create repo work this way.
 - Entries the user's level doesn't allow are **disabled with a tooltip, not hidden**
   (`MenuItemViewModel.Restrict`).
 - Home lists every game: the games the user's repos are about, plus any game connected on this machine
@@ -99,12 +99,12 @@ lighter than the one under it:
 | Layer | What is on it |
 |---|---|
 | Window | Title bar and rail |
-| Shell | A repo's header and sidebar, a sheet with a rounded top-left corner |
+| Shell | A repo's or Settings' header and sidebar, a sheet with a rounded top-left corner |
 | Content | The page, a pane with a rounded top-left corner and a shadow to the left |
 | Card | The groups on a page |
 
 Lists, search fields and fact lists are inset wells sunk into a card or a page. A page's actions sit in
-a footer strip along its foot. Pages without a sidebar (Home, Settings, Account, Archive, Join or create)
+a footer strip along its foot. Pages without a sidebar (Home, Account, Archive, Join or create)
 lay their pane straight on the window.
 
 - `Palette.xaml` holds every colour, brush and corner radius. XAML uses its brushes or the Fluent theme's.

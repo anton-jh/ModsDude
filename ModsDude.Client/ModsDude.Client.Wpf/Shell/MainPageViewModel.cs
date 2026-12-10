@@ -12,7 +12,6 @@ using ModsDude.Client.Wpf.Profiles;
 using ModsDude.Client.Wpf.Repos.Archive;
 using ModsDude.Client.Wpf.Repos;
 using ModsDude.Client.Wpf.Settings;
-using ModsDude.Client.Wpf.Storage;
 using ModsDude.Client.Wpf.Shell.Navigation;
 using ModsDude.Client.Wpf.Shell.Sidebar;
 using System.Collections.ObjectModel;
@@ -37,8 +36,6 @@ public partial class MainPageViewModel
 
     /// <summary>Joining or creating a repo: the first of <see cref="PlaceItems"/>.</summary>
     private readonly MenuItemViewModel _joinOrCreateMenuItem;
-    private readonly MenuItemViewModel _settingsMenuItem;
-    private readonly StoragePageViewModel.Factory _storagePageViewModelFactory;
 
     private readonly ICurrentUserStore _currentUser;
     private readonly IProfileSyncStatusService _syncStatus;
@@ -56,7 +53,6 @@ public partial class MainPageViewModel
         GamePageViewModel.Factory gamePageViewModelFactory,
         IFactory<JoinOrCreatePageViewModel> joinOrCreatePageViewModelFactory,
         IFactory<SettingsPageViewModel> settingsPageViewModelFactory,
-        StoragePageViewModel.Factory storagePageViewModelFactory,
         IFactory<AccountPageViewModel> accountPageViewModelFactory,
         NavigationManager navigationManager,
         IShellNavigationService shellNavigationService,
@@ -88,12 +84,9 @@ public partial class MainPageViewModel
             new MenuItemViewModel("Archive", archivePageViewModelFactory.Create).WithIcon(MenuIcons.Archive)
         ];
 
-        _settingsMenuItem = new MenuItemViewModel("Settings", settingsPageViewModelFactory.Create).WithIcon(MenuIcons.Settings);
-        _storagePageViewModelFactory = storagePageViewModelFactory;
-
         // About who is using the app rather than places in it, so at the foot of the rail.
         AccountItems = [
-            _settingsMenuItem,
+            new MenuItemViewModel("Settings", settingsPageViewModelFactory.Create).WithIcon(MenuIcons.Settings),
             new AccountItemViewModel(account, accountPageViewModelFactory.Create)
         ];
 
@@ -209,13 +202,6 @@ public partial class MainPageViewModel
     }
 
     public void SelectJoinOrCreate() => NavManager.Selected = _joinOrCreateMenuItem;
-
-    /// <summary>Opens the storage page as a sub-page of Settings, which links to it. Back returns there.</summary>
-    public void SelectStorage()
-    {
-        NavManager.Selected = new MenuItemViewModel("Storage", () => _storagePageViewModelFactory.Create(NavManager.GoBackCommand))
-            .Under(_settingsMenuItem);
-    }
 
     /// <summary>
     /// Opens a game's page as a sub-page of Home, which is where every game on this machine is

@@ -48,6 +48,4 @@ public sealed class ShellNavigationService : IShellNavigationService
     public void GoToJoinOrCreate() => _shell?.SelectJoinOrCreate();
 
     public void GoToGame(GameIdentity game) => _shell?.SelectGame(game);
-
-    public void GoToStorage() => _shell?.SelectStorage();
 }

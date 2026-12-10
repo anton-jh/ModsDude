@@ -1,6 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace ModsDude.Client.Wpf.Settings;
+namespace ModsDude.Client.Wpf.Storage;
 
 /// <summary>
 /// One disk holding mod folders, and the choice of which store serves it.

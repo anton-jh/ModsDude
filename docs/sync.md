@@ -44,8 +44,16 @@ Game folders get hardlinks into the store where the target allows it, and copies
 
 ### Store usage
 
-The Storage page (a sub-page of Settings) shows, per store, where its space goes
+Settings → Storage holds the store settings and shows, per store, where its space goes
 (`StoreUsageService`, `StoreUsageBreakdown`).
+
+- One card assigns a store to each disk with mod folders. Then one card per store: the disks it serves,
+  its folder and size limit, its usage and its actions.
+- The store list is every store serving a disk as assigned on the page, plus every saved store. A disk
+  pointed at a new volume gets a card at once; its usage shows once saved.
+- Saving moves every store whose folder changed, writes the rest, sweeps and measures again.
+- The actions act on the saved store, so they are disabled while the page has unsaved changes or a save
+  is running.
 
 - One scan per store (`ContentStore.Scan`): a walk of the blob tree, reading link counts for four
   prefix folders at once, sorted by hash afterwards. No blob is hashed; the file name is the hash.

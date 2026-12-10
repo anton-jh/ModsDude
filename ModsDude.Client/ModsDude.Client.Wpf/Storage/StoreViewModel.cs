@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using ModsDude.Client.Core.Helpers;
 using ModsDude.Client.Core.Notices;
@@ -12,13 +13,18 @@ using System.Windows;
 namespace ModsDude.Client.Wpf.Storage;
 
 /// <summary>
-/// One store's usage: measured when the page opens and again shortly after anything changes it.
-/// Everything shown derives from the last report.
+/// The content store on one volume: its settings as typed, the disks it serves, and its usage,
+/// measured when the page opens and again shortly after anything changes it.
 /// </summary>
-public sealed partial class StoreUsageViewModel : ObservableObject, IDisposable
+/// <remarks>
+/// <see cref="Store"/> is the store as saved, and null for a volume only just chosen and not saved yet.
+/// Everything about usage derives from the last report of it.
+/// </remarks>
+public sealed partial class StoreViewModel : ObservableObject, IDisposable
 {
     private static readonly TimeSpan _settleDelay = TimeSpan.FromSeconds(1);
 
+    private readonly IFilePickerService _filePicker;
     private readonly IStoreUsageService _usage;
     private readonly IBackgroundTaskReporter _backgroundTasks;
     private readonly IErrorReporter _errors;
@@ -29,15 +35,21 @@ public sealed partial class StoreUsageViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _pending;
 
 
-    public StoreUsageViewModel(
-        ContentStore store,
+    public StoreViewModel(
+        string volumeRoot,
+        string path,
+        double maxSizeGigabytes,
+        IFilePickerService filePicker,
         IStoreUsageService usage,
         IBackgroundTaskReporter backgroundTasks,
         IErrorReporter errors,
         TimeProvider time,
         ILogger logger)
     {
-        Store = store;
+        VolumeRoot = volumeRoot;
+        _path = path;
+        _maxSizeGigabytes = maxSizeGigabytes;
+        _filePicker = filePicker;
         _usage = usage;
         _backgroundTasks = backgroundTasks;
         _errors = errors;
@@ -46,9 +58,32 @@ public sealed partial class StoreUsageViewModel : ObservableObject, IDisposable
     }
 
 
-    public ContentStore Store { get; }
+    public event EventHandler? Modified;
 
-    public string VolumeRoot => Store.VolumeRoot;
+    public string VolumeRoot { get; }
+
+    [ObservableProperty]
+    private string _path;
+
+    /// <summary>The cap, in the units somebody types. The app keeps the store within it.</summary>
+    [ObservableProperty]
+    private double _maxSizeGigabytes;
+
+    /// <summary>The volumes with mod folders this store serves, as assigned on the page.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ServedSummary))]
+    private IReadOnlyList<string> _served = [];
+
+    /// <summary>
+    /// A store with nothing to serve is listed rather than hidden. It is the one somebody is most
+    /// likely to want emptied - a disk that used to hold a game and now holds only its cache.
+    /// </summary>
+    public string ServedSummary => Served.Count == 0
+        ? "Serves no mod folders"
+        : $"Serves {string.Join(", ", Served)}";
+
+    [ObservableProperty]
+    private ContentStore? _store;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMeasured))]
@@ -76,13 +111,11 @@ public sealed partial class StoreUsageViewModel : ObservableObject, IDisposable
 
     public string StatusText => IsMeasuring ? "Measuring…" : string.Empty;
 
-    public bool CanAct => IsBusy is false;
+    public bool CanAct => IsBusy is false && Store is not null;
 
     public IReadOnlyList<StoreUsageRowViewModel> Rows => [.. (Report?.Rows ?? []).Select(x => new StoreUsageRowViewModel(x, _expanded))];
 
-    public IReadOnlyList<NoticeFact> Facts => Report is not StoreUsageReport report
-        ? [new NoticeFact("Folder", Store.RootPath)]
-        : [.. DescribeFacts(report)];
+    public IReadOnlyList<NoticeFact> Facts => Report is StoreUsageReport report ? [.. DescribeFacts(report)] : [];
 
     public bool HasQuarantine => Report?.Scan.QuarantineBytes > 0;
 
@@ -101,13 +134,31 @@ public sealed partial class StoreUsageViewModel : ObservableObject, IDisposable
     public GridLength RoomWidth => Share(Report is { } report ? Math.Max(0, report.MaxSizeBytes - report.Scan.OwnBytes) : 1);
 
 
-    /// <summary>Measures now, replacing any measurement still running.</summary>
+    [RelayCommand]
+    private void PickPath()
+    {
+        if (_filePicker.PickFolder(string.IsNullOrWhiteSpace(Path) ? null : Path) is string folder)
+        {
+            // A folder that already holds other things gets the store in a folder of its own inside
+            // it: the store deletes files, and must never be pointed at somebody's Documents.
+            Path = ContentStore.CanBeRootAt(folder)
+                ? folder
+                : System.IO.Path.Combine(folder, "ModsDude store");
+        }
+    }
+
+    /// <summary>Measures now, replacing any measurement still running. Does nothing for a store not saved yet.</summary>
     public Task MeasureAsync()
     {
         CancelPending();
 
+        if (Store is not ContentStore store)
+        {
+            return Task.CompletedTask;
+        }
+
         return _load.RunAsync(
-            MeasureWithProgressAsync,
+            cancellationToken => MeasureWithProgressAsync(store, cancellationToken),
             report => Report = report,
             exception => _errors.ShowAsync(exception, $"measuring the store on {VolumeRoot}"));
     }
@@ -147,7 +198,26 @@ public sealed partial class StoreUsageViewModel : ObservableObject, IDisposable
     }
 
 
-    private async Task<StoreUsageReport> MeasureWithProgressAsync(CancellationToken cancellationToken)
+    /// <summary>A report is about the store it measured: a store moved or resized by a save needs a new one.</summary>
+    partial void OnStoreChanged(ContentStore? value)
+    {
+        CancelPending();
+        _load.Cancel();
+        Report = null;
+        OnPropertyChanged(nameof(CanAct));
+    }
+
+    partial void OnPathChanged(string value)
+    {
+        Modified?.Invoke(this, EventArgs.Empty);
+    }
+
+    partial void OnMaxSizeGigabytesChanged(double value)
+    {
+        Modified?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task<StoreUsageReport> MeasureWithProgressAsync(ContentStore store, CancellationToken cancellationToken)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var task = _backgroundTasks.Begin($"Measuring the store on {VolumeRoot}", cancel: stop.Cancel);
@@ -158,7 +228,7 @@ public sealed partial class StoreUsageViewModel : ObservableObject, IDisposable
             x.TotalFolders,
             $"{x.FoldersScanned} of {x.TotalFolders} folders"));
 
-        return await _usage.MeasureAsync(Store, progress, stop.Token);
+        return await _usage.MeasureAsync(store, progress, stop.Token);
     }
 
     private void CancelPending()
@@ -174,10 +244,8 @@ public sealed partial class StoreUsageViewModel : ObservableObject, IDisposable
         return new GridLength(whole <= 0 ? 0 : Math.Max(0, bytes) / (double)whole, GridUnitType.Star);
     }
 
-    private IEnumerable<NoticeFact> DescribeFacts(StoreUsageReport report)
+    private static IEnumerable<NoticeFact> DescribeFacts(StoreUsageReport report)
     {
-        yield return new NoticeFact("Folder", Store.RootPath);
-        yield return new NoticeFact("Limit", ByteSize.Describe(report.MaxSizeBytes));
         yield return new NoticeFact("Store's own", ByteSize.Describe(report.Scan.OwnBytes));
         yield return new NoticeFact("Shared with mod folders", ByteSize.Describe(report.Scan.SharedBytes));
 

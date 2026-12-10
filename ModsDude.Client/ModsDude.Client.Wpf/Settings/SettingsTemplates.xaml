@@ -5,5 +5,8 @@
     <DataTemplate DataType="{x:Type settings:SettingsPageViewModel}">
         <settings:SettingsPage />
     </DataTemplate>
+    <DataTemplate DataType="{x:Type settings:GeneralSettingsPageViewModel}">
+        <settings:GeneralSettingsPage />
+    </DataTemplate>
 
 </ResourceDictionary>

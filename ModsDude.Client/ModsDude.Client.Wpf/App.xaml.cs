@@ -517,6 +517,8 @@ public partial class App : Application
 
         services.AddFactory<MainPageViewModel>();
         services.AddFactory<SettingsPageViewModel>();
+        services.AddFactory<GeneralSettingsPageViewModel>();
+        services.AddFactory<StoragePageViewModel>();
         services.AddFactory<AccountPageViewModel>();
         services.AddSingleton<RepoAdminPageViewModel.Factory>();
         services.AddSingleton<RepoOverviewPageViewModel.Factory>();
@@ -536,7 +538,6 @@ public partial class App : Application
         services.AddSingleton<ProfileHistoryPageViewModel.Factory>();
         services.AddSingleton<ConnectGamePageViewModel.Factory>();
         services.AddSingleton<GamePageViewModel.Factory>();
-        services.AddSingleton<StoragePageViewModel.Factory>();
         services.AddSingleton<GameStatusViewModel.Factory>();
         services.AddSingleton<RepoModsPageViewModel.Factory>();
         services.AddSingleton<RepoSavegamesPageViewModel.Factory>();
