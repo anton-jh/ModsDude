@@ -10,6 +10,7 @@ namespace ModsDude.Client.Core.Storage;
 
 public sealed class StoreUsageService(
     IContentStoreMaintenance maintenance,
+    IStorePins storePins,
     IRepoStore repoStore,
     IProfileStore profileStore,
     IModStore modStore,
@@ -23,7 +24,7 @@ public sealed class StoreUsageService(
         CancellationToken cancellationToken)
     {
         var local = Task.Run(
-            () => (Scan: store.Scan(progress, cancellationToken), Applied: maintenance.GetServedManifests(store)),
+            () => (Scan: store.Scan(progress, cancellationToken), Applied: storePins.GetServedManifests(store)),
             cancellationToken);
         var repos = serverConnection.IsOnline ? ReadReposAsync(cancellationToken) : Task.FromResult<IReadOnlyList<RepoUsageSnapshot>?>(null);
 
@@ -31,7 +32,7 @@ public sealed class StoreUsageService(
 
         var (scan, applied) = await local;
 
-        return StoreUsageBreakdown.Compute(scan, store.MaxSizeBytes, applied, await repos);
+        return StoreUsageBreakdown.Compute(scan, store.MaxSizeBytes, applied, storePins.GetReserved(store), await repos);
     }
 
     public async Task<ContentStoreFreeResult> FreeUnusedAsync(
@@ -54,7 +55,8 @@ public sealed class StoreUsageService(
             entries =>
             {
                 var scan = new ContentStoreScan(entries, 0, 0);
-                var report = StoreUsageBreakdown.Compute(scan, store.MaxSizeBytes, maintenance.GetServedManifests(store), repos);
+                var report = StoreUsageBreakdown.Compute(
+                    scan, store.MaxSizeBytes, storePins.GetServedManifests(store), storePins.GetReserved(store), repos);
 
                 return [.. report.Unused.Select(x => x.Entry)];
             },

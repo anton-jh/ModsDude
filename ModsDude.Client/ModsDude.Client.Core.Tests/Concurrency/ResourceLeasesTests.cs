@@ -406,4 +406,78 @@ public class ResourceLeasesTests
         lease.Dispose();
         await idle.WaitAsync(TimeSpan.FromSeconds(5));
     }
+
+    [Fact]
+    public async Task A_waiting_exclusive_claim_asks_a_yieldable_holder_to_give_way()
+    {
+        var leases = new ResourceLeases();
+        var yielded = 0;
+        var held = await leases.AcquireYieldableSharedAsync([_a], "downloading ahead", () => yielded++, CancellationToken.None);
+
+        var exclusive = leases.AcquireExclusiveAsync(_a, "verifying", CancellationToken.None);
+
+        Assert.Equal(1, yielded);
+        Assert.False(exclusive.IsCompleted);
+
+        held.Dispose();
+        using var granted = await exclusive.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(granted.IsExclusive);
+    }
+
+    [Fact]
+    public async Task A_yieldable_claim_asked_for_again_queues_behind_the_exclusive_one()
+    {
+        var leases = new ResourceLeases();
+        var held = await leases.AcquireYieldableSharedAsync([_a], "downloading ahead", () => { }, CancellationToken.None);
+        var exclusive = leases.AcquireExclusiveAsync(_a, "verifying", CancellationToken.None);
+
+        held.Dispose();
+        var again = leases.AcquireYieldableSharedAsync([_a], "downloading ahead", () => { }, CancellationToken.None);
+        var granted = await exclusive.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(again.IsCompleted);
+
+        granted.Dispose();
+        (await again.WaitAsync(TimeSpan.FromSeconds(5))).Dispose();
+    }
+
+    [Fact]
+    public async Task An_ordinary_shared_holder_is_waited_for_and_never_asked_to_yield()
+    {
+        var leases = new ResourceLeases();
+        var yielded = 0;
+        var applying = await leases.AcquireSharedAsync([_a], "applying", CancellationToken.None);
+        var ahead = await leases.AcquireYieldableSharedAsync([_a], "downloading ahead", () => yielded++, CancellationToken.None);
+
+        var exclusive = leases.AcquireExclusiveAsync(_a, "verifying", CancellationToken.None);
+        ahead.Dispose();
+
+        Assert.Equal(1, yielded);
+        Assert.False(exclusive.IsCompleted);
+
+        applying.Dispose();
+        (await exclusive.WaitAsync(TimeSpan.FromSeconds(5))).Dispose();
+    }
+
+    [Fact]
+    public async Task A_claim_that_only_tries_asks_nobody_to_yield()
+    {
+        var leases = new ResourceLeases();
+        var yielded = 0;
+        using var held = await leases.AcquireYieldableSharedAsync([_a], "downloading ahead", () => yielded++, CancellationToken.None);
+
+        Assert.Null(leases.TryAcquireExclusive(_a, "tidying"));
+        Assert.Equal(0, yielded);
+    }
+
+    [Fact]
+    public async Task A_yieldable_claim_is_not_work_at_stake()
+    {
+        var leases = new ResourceLeases();
+        using var held = await leases.AcquireYieldableSharedAsync([_a], "downloading ahead", () => { }, CancellationToken.None);
+
+        Assert.Empty(leases.DescribeAll());
+        Assert.True(leases.IsHeld(_a));
+        Assert.Equal("downloading ahead", leases.DescribeHolder(_a));
+    }
 }

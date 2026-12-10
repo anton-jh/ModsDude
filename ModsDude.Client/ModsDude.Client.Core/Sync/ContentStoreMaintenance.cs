@@ -25,7 +25,7 @@ public sealed record StoreVerificationReport(
 public sealed class ContentStoreMaintenance(
     IContentStoreProvider storeProvider,
     IModFolders modFolders,
-    ISyncManifestStore manifestStore,
+    IStorePins storePins,
     IResourceLeases leases,
     IRecycleBin recycleBin,
     IStoreIntegrityService storeIntegrity,
@@ -82,7 +82,7 @@ public sealed class ContentStoreMaintenance(
                 return 0;
             }
 
-            var result = store.Evict(GetPinnedHashes(store), cancellationToken);
+            var result = store.Evict(storePins.GetPinned(store), cancellationToken);
 
             if (result.EntriesEvicted > 0)
             {
@@ -231,44 +231,8 @@ public sealed class ContentStoreMaintenance(
 
         var bad = new HashSet<string>(corrupt, StringComparer.OrdinalIgnoreCase);
 
-        return [.. GetServedManifests(store)
+        return [.. storePins.GetServedManifests(store)
             .Select(x => new AffectedModFolder(x.ModFolder, x.ProfileName, x.Entries.Count(entry => bad.Contains(entry.ContentHash))))
             .Where(x => x.Mods > 0)];
-    }
-
-    private IReadOnlySet<string> GetPinnedHashes(ContentStore store)
-    {
-        return new HashSet<string>(
-            GetServedManifests(store).SelectMany(x => x.Entries).Select(x => x.ContentHash),
-            StringComparer.OrdinalIgnoreCase);
-    }
-
-    public IReadOnlyList<SyncManifest> GetServedManifests(ContentStore store)
-    {
-        var manifests = new List<SyncManifest>();
-
-        foreach (var folder in modFolders.GetAll())
-        {
-            try
-            {
-                if (FileSystemHelper.ArePathsEqual(storeProvider.GetStoreServing(folder.ModFolder).RootPath, store.RootPath) is false)
-                {
-                    continue;
-                }
-
-                if (manifestStore.TryRead(folder.Target) is SyncManifest manifest)
-                {
-                    manifests.Add(manifest);
-                }
-            }
-            catch (Exception exception)
-            {
-                // A folder that cannot be resolved to a store contributes no pins, which costs a
-                // possible re-download rather than a failed sweep.
-                logger.LogWarning(exception, "Could not read what target {Target} is running.", folder.Target);
-            }
-        }
-
-        return manifests;
     }
 }

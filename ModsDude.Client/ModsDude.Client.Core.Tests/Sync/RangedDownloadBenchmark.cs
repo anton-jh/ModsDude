@@ -55,10 +55,10 @@ public class RangedDownloadBenchmark(ITestOutputHelper output)
 
     private async Task MeasureAsync(HttpClient httpClient, string link, string label, RangedDownloadOptions options)
     {
-        var downloader = new HttpModFileDownloader(httpClient, options, new TransferRateLimiter(TimeProvider.System));
+        var downloader = new HttpModFileDownloader(httpClient, options, new TransferLimits(TimeProvider.System));
         var stopwatch = Stopwatch.StartNew();
 
-        using var download = await downloader.OpenAsync(link, null, CancellationToken.None);
+        using var download = await downloader.OpenAsync(link, null, TransferPriority.Foreground, CancellationToken.None);
 
         var buffer = new byte[1024 * 1024];
         long total = 0;

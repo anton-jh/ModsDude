@@ -18,14 +18,25 @@ internal sealed record ModFetch(ModKey ModId, ModVersionKey VersionId, string Ha
 /// byte to wait for, one connection's ceiling - and most mods are small. Copies from another store
 /// still go one at a time: several at once on one spinning disk is slower than one. Additive only,
 /// so it never touches a mod folder; the caller holds the stores' shared lease.
+/// <para>
+/// <b>Every fetch goes through <see cref="IContentFetchGate"/></b>, so an apply and a download ahead
+/// that want the same blob in the same store share one download.
+/// </para>
 /// </remarks>
-internal sealed class ModFetcher(IFilesClient filesClient, IModFileDownloader downloader, IStoreIntegrityService storeIntegrity, ILogger logger)
+internal sealed class ModFetcher(
+    IFilesClient filesClient,
+    IModFileDownloader downloader,
+    IStoreIntegrityService storeIntegrity,
+    IContentFetchGate fetchGate,
+    ILogger logger)
 {
     /// <summary>
     /// Mods fetched at once. Their range requests share one connection budget in the downloader,
     /// so this buys overlap for small files rather than more connections for large ones.
     /// </summary>
     private const int _concurrentFetches = 4;
+
+    private readonly SemaphoreSlim _copying = new(1);
 
 
     /// <returns>What could not be fetched. Empty where the serving store now holds every one.</returns>
@@ -46,7 +57,6 @@ internal sealed class ModFetcher(IFilesClient filesClient, IModFileDownloader do
 
         var failures = new List<ModSyncFailure>();
         var run = new FetchRun(wanted.Count, progress);
-        using var copying = new SemaphoreSlim(1);
 
         await Parallel.ForEachAsync(
             wanted,
@@ -57,7 +67,14 @@ internal sealed class ModFetcher(IFilesClient filesClient, IModFileDownloader do
 
                 try
                 {
-                    await FetchOneAsync(repoId, servingStore, allStores, fetch, run, copying, ct);
+                    await FetchOneAsync(
+                        repoId,
+                        servingStore,
+                        allStores,
+                        fetch,
+                        background: false,
+                        new Forwarder<FetchedBytes>(x => run.Report(fetch, x.Transferred, x.Total)),
+                        ct);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -84,15 +101,44 @@ internal sealed class ModFetcher(IFilesClient filesClient, IModFileDownloader do
         return failures;
     }
 
-    private async Task FetchOneAsync(
+    /// <summary>
+    /// Puts one blob into <paramref name="servingStore"/>, or joins the fetch of it already running.
+    /// Throws where it could not.
+    /// </summary>
+    /// <param name="background">Whether this is downloading ahead, which nobody is waiting for.</param>
+    public Task FetchOneAsync(
         Guid repoId,
         ContentStore servingStore,
         IReadOnlyList<ContentStore> allStores,
         ModFetch fetch,
-        FetchRun run,
-        SemaphoreSlim copying,
+        bool background,
+        IProgress<FetchedBytes>? progress,
         CancellationToken cancellationToken)
     {
+        return fetchGate.RunAsync(
+            servingStore.RootPath,
+            fetch.Hash,
+            background,
+            context => FetchIntoStoreAsync(repoId, servingStore, allStores, fetch, context),
+            progress,
+            cancellationToken);
+    }
+
+    private async Task FetchIntoStoreAsync(
+        Guid repoId,
+        ContentStore servingStore,
+        IReadOnlyList<ContentStore> allStores,
+        ModFetch fetch,
+        ContentFetchContext context)
+    {
+        var cancellationToken = context.CancellationToken;
+
+        // Another run may have stored it since the caller asked.
+        if (servingStore.Contains(fetch.Hash))
+        {
+            return;
+        }
+
         var elsewhere = allStores
             .Where(x => FileSystemHelper.ArePathsEqual(x.RootPath, servingStore.RootPath) is false && x.Contains(fetch.Hash))
             .ToList();
@@ -114,7 +160,7 @@ internal sealed class ModFetcher(IFilesClient filesClient, IModFileDownloader do
                 if (x > shown)
                 {
                     shown = x;
-                    run.Report(fetch, x, totalBytes);
+                    context.Progress.Report(new FetchedBytes(x, totalBytes));
                 }
             }
         });
@@ -127,7 +173,7 @@ internal sealed class ModFetcher(IFilesClient filesClient, IModFileDownloader do
                 totalBytes = source.GetSize(fetch.Hash) ?? 0;
             }
 
-            await copying.WaitAsync(cancellationToken);
+            await _copying.WaitAsync(cancellationToken);
 
             try
             {
@@ -149,7 +195,7 @@ internal sealed class ModFetcher(IFilesClient filesClient, IModFileDownloader do
             }
             finally
             {
-                copying.Release();
+                _copying.Release();
             }
         }
 
@@ -167,7 +213,7 @@ internal sealed class ModFetcher(IFilesClient filesClient, IModFileDownloader do
             },
             cancellationToken);
 
-        using var download = await downloader.OpenAsync(link.Link, report, cancellationToken);
+        using var download = await downloader.OpenAsync(link.Link, report, context.Priority, cancellationToken);
 
         lock (gate)
         {

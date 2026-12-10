@@ -72,7 +72,7 @@ public class ContentStoreAutoTrimTests
         var maintenance = new ContentStoreMaintenance(
             new FakeStoreProvider(store),
             new FakeModFolders(),
-            new SyncManifestStore(root.CreateSubdirectory("manifests")),
+            new StorePins(new FakeModFolders(), new FakeStoreProvider(store), new SyncManifestStore(root.CreateSubdirectory("manifests")), NullLogger<StorePins>.Instance),
             new ResourceLeases(),
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
@@ -95,7 +95,7 @@ public class ContentStoreAutoTrimTests
         var maintenance = new ContentStoreMaintenance(
             new FakeStoreProvider(store),
             new FakeModFolders(),
-            new SyncManifestStore(root.CreateSubdirectory("manifests")),
+            new StorePins(new FakeModFolders(), new FakeStoreProvider(store), new SyncManifestStore(root.CreateSubdirectory("manifests")), NullLogger<StorePins>.Instance),
             new ResourceLeases(),
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
@@ -137,7 +137,7 @@ public class ContentStoreAutoTrimTests
         var maintenance = new ContentStoreMaintenance(
             new FakeStoreProvider(store),
             new FakeModFolders(new GameModFolder(_target, modFolder)),
-            manifests,
+            new StorePins(new FakeModFolders(new GameModFolder(_target, modFolder)), new FakeStoreProvider(store), manifests, NullLogger<StorePins>.Instance),
             new ResourceLeases(),
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
@@ -171,7 +171,7 @@ public class ContentStoreAutoTrimTests
         var maintenance = new ContentStoreMaintenance(
             new FakeStoreProvider(store),
             new FakeModFolders(),
-            new SyncManifestStore(root.CreateSubdirectory("manifests")),
+            new StorePins(new FakeModFolders(), new FakeStoreProvider(store), new SyncManifestStore(root.CreateSubdirectory("manifests")), NullLogger<StorePins>.Instance),
             leases,
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
@@ -196,7 +196,7 @@ public class ContentStoreAutoTrimTests
         var maintenance = new ContentStoreMaintenance(
             new FakeStoreProvider(store),
             new FakeModFolders(),
-            new SyncManifestStore(root.CreateSubdirectory("manifests")),
+            new StorePins(new FakeModFolders(), new FakeStoreProvider(store), new SyncManifestStore(root.CreateSubdirectory("manifests")), NullLogger<StorePins>.Instance),
             leases,
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
@@ -254,7 +254,7 @@ public class ContentStoreAutoTrimTests
         return new ContentStoreMaintenance(
             new FakeStoreProvider(store),
             new FakeModFolders(new GameModFolder(_target, root.CreateSubdirectory("mods"))),
-            new SyncManifestStore(root.CreateSubdirectory("manifests")),
+            new StorePins(new FakeModFolders(new GameModFolder(_target, root.CreateSubdirectory("mods"))), new FakeStoreProvider(store), new SyncManifestStore(root.CreateSubdirectory("manifests")), NullLogger<StorePins>.Instance),
             new ResourceLeases(),
             recycleBin ?? new FakeRecycleBin(),
             new FakeStoreIntegrity(),

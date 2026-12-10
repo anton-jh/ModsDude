@@ -13,8 +13,8 @@ public interface IContentStoreMaintenance
     /// settings are saved, to cover what the sweep after each apply misses.
     /// </summary>
     /// <remarks>
-    /// Skips a busy store rather than waiting: the next trigger sweeps it. Pins come from the sync
-    /// manifests, so this works offline.
+    /// Skips a busy store rather than waiting: the next trigger sweeps it. Pins come from
+    /// <see cref="IStorePins"/>, so this works offline.
     /// </remarks>
     /// <returns>How many bytes were freed, across every store.</returns>
     Task<long> SweepAllAsync(CancellationToken cancellationToken);
@@ -71,10 +71,4 @@ public interface IContentStoreMaintenance
         IProgress<ContentStoreMoveProgress>? progress,
         CancellationToken cancellationToken,
         Action? onWaiting = null);
-
-    /// <summary>
-    /// What each mod folder served by <paramref name="store"/> last had applied, from its manifest.
-    /// Folders without a readable manifest are left out.
-    /// </summary>
-    IReadOnlyList<SyncManifest> GetServedManifests(ContentStore store);
 }

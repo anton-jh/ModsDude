@@ -37,7 +37,8 @@ Game folders get hardlinks into the store where the target allows it, and copies
   mod folder *is* that folder's file, and touching it would disturb the manifest.
 - Eviction removes the least recently used blobs, beyond the limit (`EvictionPlan`). Only blobs held
   nowhere else count towards the limit, because evicting a linked blob frees nothing. Blobs the mod
-  folders it serves are running, by their manifests, are skipped.
+  folders it serves are running, by their manifests, and blobs reserved by downloading ahead are
+  skipped (`StorePins`).
 - A store can be moved to another folder (`ContentStoreMove`).
 - Every blob written or deleted raises `IContentStoreChanges.Changed` with the store's root.
 
@@ -141,7 +142,8 @@ only files ModsDude installed, or that sit at a name the layout is about to use,
 
 1. Check the game isn't running, take a shared lease on the stores, and check the disk space again.
 2. **Fetch** everything the plan needs into the store (`ModFetcher`): from any store on the machine
-   first, otherwise downloaded. Large files download as parallel ranged requests, reassembled into one
+   first, otherwise downloaded. A blob already being fetched into the same store, by another apply or
+   by downloading ahead, is joined rather than fetched twice (`ContentFetchGate`). Large files download as parallel ranged requests, reassembled into one
    ordered stream so verification has a single path. Each range is pinned to the first answer's strong
    ETag; a file served without one, as some remote sources do, downloads as one request.
    A range refused because the ETag moved is asked for again unpinned, and the download carries on when
@@ -248,6 +250,44 @@ Home's repo row follows the same split: a game whose drifted folders are all onl
 "Update to revision N" as its one button; any other drift offers Review into the mod editor. The sync chip
 says Drifted in both cases.
 
+### Downloading ahead
+
+`DownloadAheadService` fills the stores with a followed profile's new head revision in the background,
+so the apply that follows only links files. It writes nothing but the stores.
+
+- **Target** (`DownloadAheadTargets`): a game following a profile at head, where a mod folder was last
+  applied from an older revision of that profile.
+- **Never a target:**
+  - a pinned game (a savegame held in compatibility mode, or following a friend who has one);
+  - a folder never applied, or applied from another profile;
+  - a gone repo;
+  - a head the client hasn't read.
+- **Runs while** the setting is on (`ClientSettings.DownloadAhead`, default on), the server answers
+  and the connection isn't metered (`INetworkCostMonitor`). A running game doesn't stop it.
+- **One loop** wakes on the profile poll, game and binding changes, applies, settings, connection and
+  network changes. It waits 2 seconds for the burst to end, then reconciles:
+  1. compute the targets and read each revision's pins (once per revision);
+  2. list what each serving store is missing (`DownloadAheadPlan`);
+  3. drop a store whose missing bytes don't fit inside its limit after a sweep, or would leave less than
+     5 GB free on the disk. That answer is kept for 15 minutes, or until what the store needs changes;
+  4. reserve every blob the targets need in `StorePins`;
+  5. cancel blobs no longer wanted and start new ones, two at a time.
+- **A revision that moves mid-download** keeps the blobs both revisions share. Blobs of the old revision
+  stay in the store as ordinary least-recently-used entries.
+- **Speed:** a blob nobody else waits for pays into the download-ahead limit as well as the download limit
+  (`TransferPriority`). An apply that joins it lifts that at once.
+- **Leases:** each blob holds a yieldable shared lease on the stores. Maintenance waiting for an exclusive
+  lease asks it to give way; it lets go, queues behind, and starts that blob again.
+- **When nothing is left downloading**, it sweeps the stores, keeping what is reserved.
+- **Progress strip:** one task per revision, "Downloading ahead for 'Profile'". Cancel holds that revision
+  back until the targets change; what was stored stays.
+- **Failures:** a file that fails waits 1, then 5, then 15 minutes before trying again, and shows in the
+  background-problem notice while it waits. A file the server doesn't have is left to the apply and not
+  counted. A store that can't be used, or doesn't fit, is skipped silently and logged.
+- Reservations are in memory. Offline or metered, they stay; turned off, they go. After a restart, blobs
+  downloaded ahead are still the most recently used, so a sweep drops them last until the service
+  reserves them again.
+
 ### Leases
 
 `ResourceLeases` lets work claim resources, not pages. Each key is spelled once, in `ResourceKeys`:
@@ -262,6 +302,10 @@ Applies, imports, saves, savegame operations and settings changes take the lease
 folder, repo, profile or savegame is **refused, not queued**, and the UI says what holds it. Stores are
 different: applies wait for a shared lease, maintenance (verify, free, move, rescued files) waits for an
 exclusive one, and the sweeps skip a busy store.
+
+Downloading ahead takes a **yieldable** shared lease (`AcquireYieldableSharedAsync`). An exclusive claim
+that waits asks its holders to give way; one that only tries does not. A yieldable lease is not work at
+stake, so quitting doesn't list it.
 
 ## Decisions
 
@@ -309,6 +353,14 @@ and gets fixed, instead of being forgotten.
 **Lock resources, not pages, and refuse rather than wait.** A page can be left while its work carries on.
 Queuing would hide why nothing is happening; refusing names the holder. Store leases are the exception,
 because store maintenance is short and invisible to the user.
+
+**Download ahead only what a followed head needs.** A followed profile's new head is very likely the next
+apply. A friend's activity, a pinned revision or the repo's full mod set would download gigabytes nobody
+may use, so they are left to the apply or the check-out.
+
+**Downloading ahead gives way to everything.** It runs in the background with nobody waiting, so it yields
+its store lease to maintenance, its speed to an apply that joins it, and its place in the store to the
+limit. Whatever it skips, the apply still downloads.
 
 **Never touch a running game.** A game holding its files open can corrupt them or its own state.
 Checking at plan time and again just before writing catches a game started in between.

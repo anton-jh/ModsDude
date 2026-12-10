@@ -1,11 +1,11 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using ModsDude.Client.Core;
 using ModsDude.Client.Core.Builds;
 using ModsDude.Client.Core.Exceptions;
 using ModsDude.Client.Core.Helpers;
 using ModsDude.Client.Core.Imagery;
-using ModsDude.Client.Core;
 using ModsDude.Client.Core.Persistence;
 using ModsDude.Client.Core.Services;
 using ModsDude.Client.Core.Startup;
@@ -121,6 +121,8 @@ public partial class SettingsPageViewModel
         // Straight into the fields, so loading the page does not count as an edit.
         _downloadLimit = DescribeLimit(settings.Transfers.DownloadBytesPerSecond);
         _uploadLimit = DescribeLimit(settings.Transfers.UploadBytesPerSecond);
+        _backgroundDownloadLimit = DescribeLimit(settings.Transfers.BackgroundDownloadBytesPerSecond);
+        _downloadAhead = settings.DownloadAhead.Enabled;
         _closeToTray = settings.Background.CloseToTray;
         _notifyDrift = settings.Notifications.Drift;
         _notifyDriftOnGameStart = settings.Notifications.DriftOnGameStart;
@@ -178,6 +180,14 @@ public partial class SettingsPageViewModel
     /// <inheritdoc cref="DownloadLimit"/>
     [ObservableProperty]
     private string _uploadLimit;
+
+    /// <summary>The limit on downloading ahead, on top of <see cref="DownloadLimit"/>. See <see cref="DownloadLimit"/>.</summary>
+    [ObservableProperty]
+    private string _backgroundDownloadLimit;
+
+    /// <summary>Whether mods are downloaded ahead. See <see cref="DownloadAheadSettings"/>.</summary>
+    [ObservableProperty]
+    private bool _downloadAhead;
 
     /// <summary>Whether closing the window hides it to the tray. See <see cref="BackgroundSettings"/>.</summary>
     [ObservableProperty]
@@ -315,6 +325,8 @@ public partial class SettingsPageViewModel
 
             settings.Transfers.DownloadBytesPerSecond = ParseLimit(DownloadLimit);
             settings.Transfers.UploadBytesPerSecond = ParseLimit(UploadLimit);
+            settings.Transfers.BackgroundDownloadBytesPerSecond = ParseLimit(BackgroundDownloadLimit);
+            settings.DownloadAhead.Enabled = DownloadAhead;
 
             settings.Background.CloseToTray = CloseToTray;
             settings.Notifications.Drift = NotifyDrift;
@@ -623,6 +635,8 @@ public partial class SettingsPageViewModel
             || ToBytes(ImageCache.MaxSizeGigabytes) != _saved.ImageCache.MaxSizeBytes
             || DownloadLimit.Trim() != DescribeLimit(_saved.Transfers.DownloadBytesPerSecond)
             || UploadLimit.Trim() != DescribeLimit(_saved.Transfers.UploadBytesPerSecond)
+            || BackgroundDownloadLimit.Trim() != DescribeLimit(_saved.Transfers.BackgroundDownloadBytesPerSecond)
+            || DownloadAhead != _saved.DownloadAhead.Enabled
             || CloseToTray != _saved.Background.CloseToTray
             || NotifyDrift != _saved.Notifications.Drift
             || NotifyDriftOnGameStart != _saved.Notifications.DriftOnGameStart
@@ -677,6 +691,7 @@ public partial class SettingsPageViewModel
 
         AddLimitError(errors, "download", DownloadLimit);
         AddLimitError(errors, "upload", UploadLimit);
+        AddLimitError(errors, "download ahead", BackgroundDownloadLimit);
 
         return errors;
     }
@@ -714,6 +729,10 @@ public partial class SettingsPageViewModel
     partial void OnDownloadLimitChanged(string value) => OnSettingEdited();
 
     partial void OnUploadLimitChanged(string value) => OnSettingEdited();
+
+    partial void OnBackgroundDownloadLimitChanged(string value) => OnSettingEdited();
+
+    partial void OnDownloadAheadChanged(bool value) => OnSettingEdited();
 
     partial void OnCloseToTrayChanged(bool value) => OnSettingEdited();
 

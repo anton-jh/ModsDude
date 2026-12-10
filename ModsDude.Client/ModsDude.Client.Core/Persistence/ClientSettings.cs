@@ -23,6 +23,9 @@ public class ClientSettings
     /// <summary>How fast mods and savegames may move to and from storage. See <see cref="Transfers.TransferLimits"/>.</summary>
     public TransferLimitSettings Transfers { get; init; } = new();
 
+    /// <summary>Whether mods are downloaded into the stores ahead of an apply. See <see cref="DownloadAheadSettings"/>.</summary>
+    public DownloadAheadSettings DownloadAhead { get; init; } = new();
+
     /// <summary>How the app behaves while nobody is looking at it. See <see cref="BackgroundSettings"/>.</summary>
     public BackgroundSettings Background { get; init; } = new();
 
@@ -102,6 +105,19 @@ public class TransferLimitSettings
 {
     public long? DownloadBytesPerSecond { get; set; }
     public long? UploadBytesPerSecond { get; set; }
+
+    /// <summary>Downloading ahead, on top of <see cref="DownloadBytesPerSecond"/>.</summary>
+    public long? BackgroundDownloadBytesPerSecond { get; set; }
+}
+
+
+/// <summary>
+/// Downloading the mods a followed profile's new head revision needs into the stores before it is
+/// applied. On by default: it only writes to the stores, and makes the apply almost instant.
+/// </summary>
+public class DownloadAheadSettings
+{
+    public bool Enabled { get; set; } = true;
 }
 
 

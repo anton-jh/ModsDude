@@ -53,6 +53,21 @@ public sealed class BackgroundProblemSource(TimeProvider timeProvider) : IBackgr
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    public void SetCount(BackgroundProblem problem, int count)
+    {
+        lock (_lock)
+        {
+            if (_counts.GetValueOrDefault(problem) == count)
+            {
+                return;
+            }
+
+            _counts[problem] = count;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Whether this key is one of these, and therefore dismissed by cooldown rather than by signature.</summary>
     public static bool Owns(string key) => key.StartsWith(KeyPrefix, StringComparison.Ordinal);
 
@@ -92,6 +107,7 @@ public sealed class BackgroundProblemSource(TimeProvider timeProvider) : IBackgr
         {
             BackgroundProblem.ImageUpload => "Mod images could not be uploaded",
             BackgroundProblem.ImageDisplay => "Some images could not be shown",
+            BackgroundProblem.DownloadAhead => "Mods could not be downloaded ahead",
             _ => "Some details could not load"
         };
 
@@ -105,6 +121,10 @@ public sealed class BackgroundProblemSource(TimeProvider timeProvider) : IBackgr
             BackgroundProblem.ImageDisplay => count == 1
                 ? "1 image is shown as initials."
                 : $"{count} images are shown as initials.",
+
+            BackgroundProblem.DownloadAhead => count == 1
+                ? "1 file is tried again soon, or downloaded when applied."
+                : $"{count} files are tried again soon, or downloaded when applied.",
 
             _ => count == 1
                 ? "1 item is missing details."

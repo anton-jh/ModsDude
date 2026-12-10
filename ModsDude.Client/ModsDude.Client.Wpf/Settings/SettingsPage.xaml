@@ -205,6 +205,18 @@
                                     <TextBox Width="120" HorizontalAlignment="Left"
                                              Text="{Binding UploadLimit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
+                                    <CheckBox Content="Download ahead" Margin="0 16 0 0"
+                                              IsChecked="{Binding DownloadAhead, Mode=TwoWay}" />
+                                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"
+                                               Margin="0 4 0 0"
+                                               Text="Downloads a followed profile's new revision before it is applied. Paused on metered connections." />
+
+                                    <Label Content="Download ahead limit (Mbit/s)" Margin="0 12 0 8" />
+                                    <TextBox Width="120" HorizontalAlignment="Left"
+                                             IsEnabled="{Binding DownloadAhead}"
+                                             Text="{Binding BackgroundDownloadLimit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
                                 </StackPanel>
                             </GroupBox>
                         </shared:Surface>

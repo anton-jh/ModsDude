@@ -6,6 +6,7 @@ using ModsDude.Client.Core.ModsDudeServer.Generated;
 using ModsDude.Client.Core.Persistence;
 using ModsDude.Client.Core.Savegames;
 using ModsDude.Client.Core.Sync;
+using ModsDude.Client.Core.Transfers;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -554,7 +555,7 @@ internal sealed class FakeSavegameDownloader(FakeSavegameServer server) : IModFi
     public Action? DuringDownload { get; set; }
 
 
-    public Task<ModFileDownload> OpenAsync(string link, IProgress<long>? bytesReceived, CancellationToken cancellationToken)
+    public Task<ModFileDownload> OpenAsync(string link, IProgress<long>? bytesReceived, TransferPriority priority, CancellationToken cancellationToken)
     {
         Downloads++;
 

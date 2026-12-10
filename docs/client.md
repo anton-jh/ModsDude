@@ -159,7 +159,7 @@ combines:
 | --- | --- |
 | `NoticeBuilder` | Drift, locked mods, savegames, unreachable games and repos, content store corruption |
 | `ConnectionRetry` | Sign-in retries |
-| `BackgroundProblemSource` | Background failures (image upload, image display, rows) |
+| `BackgroundProblemSource` | Background failures (image upload, image display, rows, downloading ahead) |
 | `UpdateNotice`, `UpdateAnnouncementNotice` | An update ready, the server about to move on |
 | `UnsupportedRepoNotice` | A repo this build can't open |
 | `FriendActivityRules` | Friend activity |
@@ -176,7 +176,8 @@ The column shows up to six cards, with the rest behind "N more":
   (`NoticeTemplates.xaml`). Collapsed, it becomes a rail (`NoticeRail`): an edge in the worst
   severity's colour and the same counts, rotated.
 - Background failures that would otherwise be swallowed are counted, one notice per kind. Dismissing
-  them gives a 10-minute cooldown, shared by all of them.
+  them gives a 10-minute cooldown, shared by all of them. Downloading ahead sets its count outright
+  (`SetCount`): the files waiting to be tried again, so the notice goes once they succeed.
 
 **Modals** stack. Enter presses the dialog's own command.
 
@@ -195,6 +196,10 @@ Cancel button on screen starts belonging to another task, it ignores clicks for 
 double-click doesn't cancel the wrong task. Rows may also show their own progress.
 
 ### Running in the background
+
+Downloading ahead (see [Sync](sync.md#downloading-ahead)) runs whether the window is shown or not. Its
+tasks in the progress strip come from `DownloadAheadReporter`, which starts and stops the service. A metered
+connection is read from Windows (`WindowsNetworkCostMonitor`) and pauses it.
 
 Closing the window hides it to the tray when the close-to-tray setting is on (the default) and the tray
 icon exists; a hidden window with no icon would be unreachable. In the tray:
@@ -300,7 +305,8 @@ Server errors are matched by problem type, never by status code.
 Local state is one file, `state.json`, holding `LocalState`. It is machine-wide: it survives switching
 user, and only the friend-activity marker is kept per user. It holds:
 
-- `Settings` (`ClientSettings`): content stores and limits, image cache size, transfer speed limits,
+- `Settings` (`ClientSettings`): content stores and limits, image cache size, transfer speed limits
+  (download, upload and download ahead), downloading ahead on or off,
   close-to-tray, notification switches;
 - the games, keyed by `GameIdentity`, with name, local settings, active profile, pinned revision and
   recorded targets;

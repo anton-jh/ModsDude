@@ -11,6 +11,7 @@ public class StoreUsageBreakdownTests
     private static readonly DateTime _now = new(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
     private static readonly Guid _repoId = Guid.Parse("10000000-0000-0000-0000-000000000000");
     private static readonly Guid _otherRepoId = Guid.Parse("20000000-0000-0000-0000-000000000000");
+    private static readonly IReadOnlySet<string> _noReservations = new HashSet<string>();
     private static readonly Guid _live = Guid.Parse("00000000-0000-0000-0000-00000000000a");
     private static readonly Guid _archived = Guid.Parse("00000000-0000-0000-0000-00000000000b");
 
@@ -31,7 +32,7 @@ public class StoreUsageBreakdownTests
             [Version("applied", "aa01"), Version("live", "cc01"), Version("archived", "dd01"), Version("older", "ee01"), Version("unpinned", "ff01")],
             [Usage("applied", [_live]), Usage("live", [_live]), Usage("archived", [_archived]), Usage("older", [], past: 2)]);
 
-        var report = StoreUsageBreakdown.Compute(scan, 1000, [Manifest("C:\\mods", ("applied", "aa01"))], [repo]);
+        var report = StoreUsageBreakdown.Compute(scan, 1000, [Manifest("C:\\mods", ("applied", "aa01"))], _noReservations, [repo]);
 
         Assert.Equal(
             [
@@ -56,7 +57,7 @@ public class StoreUsageBreakdownTests
             [Version("live", "cc01"), Version("archived", "dd01"), Version("older", "ee01"), Version("unpinned", "ff01")],
             [Usage("live", [_live]), Usage("archived", [_archived]), Usage("older", [], past: 1)]);
 
-        var report = StoreUsageBreakdown.Compute(scan, 1000, [], [repo]);
+        var report = StoreUsageBreakdown.Compute(scan, 1000, [], _noReservations, [repo]);
 
         Assert.Equal(["0a01", "dd01", "ee01", "ff01"], report.Unused.Select(x => x.Entry.Hash).Order(StringComparer.Ordinal));
         Assert.Equal(40 + 50 + 60 + 70, report.UnusedBytes);
@@ -70,7 +71,7 @@ public class StoreUsageBreakdownTests
         var archivedHere = Repo(_repoId, "Alpha", [Version("shared", "cc01")], [Usage("shared", [_archived])]);
         var liveThere = Repo(_otherRepoId, "Beta", [Version("shared", "CC01")], [Usage("shared", [_live])]);
 
-        var report = StoreUsageBreakdown.Compute(scan, 1000, [], [archivedHere, liveThere]);
+        var report = StoreUsageBreakdown.Compute(scan, 1000, [], _noReservations, [archivedHere, liveThere]);
 
         var item = Assert.Single(Assert.Single(report.Rows).Items);
         Assert.Equal(StoreUsageBucket.LiveProfile, item.Bucket);
@@ -89,7 +90,7 @@ public class StoreUsageBreakdownTests
         var scan = Scan(Entry("cc01", 30));
         var repo = Repo(_repoId, "Farm", [Version("mystery", "cc01")], [Usage("mystery", [unknown])]);
 
-        var report = StoreUsageBreakdown.Compute(scan, 1000, [], [repo]);
+        var report = StoreUsageBreakdown.Compute(scan, 1000, [], _noReservations, [repo]);
 
         Assert.Equal(StoreUsageBucket.LiveProfile, Assert.Single(report.Rows).Bucket);
         Assert.Empty(report.Unused);
@@ -101,7 +102,7 @@ public class StoreUsageBreakdownTests
         var scan = Scan(Entry("cc01", 30));
         var repo = Repo(_repoId, "Farm", [Version("FS25_Mod", "cc01")], [Usage("fs25_mod", [_live])]);
 
-        var report = StoreUsageBreakdown.Compute(scan, 1000, [], [repo]);
+        var report = StoreUsageBreakdown.Compute(scan, 1000, [], _noReservations, [repo]);
 
         Assert.Equal(StoreUsageBucket.LiveProfile, Assert.Single(report.Rows).Bucket);
     }
@@ -111,7 +112,7 @@ public class StoreUsageBreakdownTests
     {
         var scan = Scan(Entry("aa01", 10), Entry("bb01", 20, shared: true), Entry("cc01", 30));
 
-        var report = StoreUsageBreakdown.Compute(scan, 1000, [Manifest("C:\\mods", ("applied", "aa01"))], repos: null);
+        var report = StoreUsageBreakdown.Compute(scan, 1000, [Manifest("C:\\mods", ("applied", "aa01"))], _noReservations, repos: null);
 
         Assert.Equal(
             [StoreUsageBucket.Applied, StoreUsageBucket.LinkedElsewhere, StoreUsageBucket.Unknown],
@@ -126,7 +127,7 @@ public class StoreUsageBreakdownTests
         var scan = Scan(Entry("aa01", 10), Entry("aa02", 15, shared: true));
 
         var report = StoreUsageBreakdown.Compute(
-            scan, 1000, [Manifest("C:\\mods", ("one", "aa01"), ("two", "aa02"))], repos: null);
+            scan, 1000, [Manifest("C:\\mods", ("one", "aa01"), ("two", "aa02"))], _noReservations, repos: null);
 
         var row = Assert.Single(report.Rows);
         Assert.Equal(2, row.Files);
@@ -140,7 +141,7 @@ public class StoreUsageBreakdownTests
         var scan = Scan(Entry("aa01", 10), Entry("aa02", 30), Entry("aa03", 10), Entry("aa04", 10));
 
         var report = StoreUsageBreakdown.Compute(
-            scan, 1000, [Manifest("C:\\mods", ("zeta", "aa01"), ("big", "aa02"), ("alpha", "aa03"), ("alpha", "aa04"))], repos: null);
+            scan, 1000, [Manifest("C:\\mods", ("zeta", "aa01"), ("big", "aa02"), ("alpha", "aa03"), ("alpha", "aa04"))], _noReservations, repos: null);
 
         Assert.Equal(["aa02", "aa03", "aa04", "aa01"], Assert.Single(report.Rows).Items.Select(x => x.Entry.Hash));
     }
@@ -150,9 +151,19 @@ public class StoreUsageBreakdownTests
     {
         var scan = Scan(Entry("aa01", 50, daysAgo: 30), Entry("cc01", 50, daysAgo: 20), Entry("dd01", 50, daysAgo: 1));
 
-        var report = StoreUsageBreakdown.Compute(scan, 100, [Manifest("C:\\mods", ("applied", "aa01"))], repos: null);
+        var report = StoreUsageBreakdown.Compute(scan, 100, [Manifest("C:\\mods", ("applied", "aa01"))], _noReservations, repos: null);
 
         Assert.Equal(["cc01"], report.Eviction.Evict.Select(x => x.Hash));
+    }
+
+    [Fact]
+    public void The_eviction_preview_keeps_what_downloading_ahead_reserved()
+    {
+        var scan = Scan(Entry("aa01", 60, daysAgo: 3), Entry("bb01", 60, daysAgo: 2), Entry("cc01", 60, daysAgo: 1));
+
+        var report = StoreUsageBreakdown.Compute(scan, 100, [], new HashSet<string>(["aa01"]), repos: null);
+
+        Assert.Equal(["bb01", "cc01"], report.Eviction.Evict.Select(x => x.Hash));
     }
 
     [Fact]
@@ -162,8 +173,8 @@ public class StoreUsageBreakdownTests
         var first = Repo(_repoId, "Farm", [Version("a", "cc01"), Version("b", "dd01")], [Usage("a", [_live, _archived])]);
         var second = Repo(_otherRepoId, "Barn", [Version("c", "dd01")], [Usage("c", [], past: 1)]);
 
-        var once = StoreUsageBreakdown.Compute(scan, 1000, [], [first, second]);
-        var again = StoreUsageBreakdown.Compute(scan, 1000, [], [second, first]);
+        var once = StoreUsageBreakdown.Compute(scan, 1000, [], _noReservations, [first, second]);
+        var again = StoreUsageBreakdown.Compute(scan, 1000, [], _noReservations, [second, first]);
 
         Assert.Equal(Describe(once), Describe(again));
     }

@@ -104,7 +104,7 @@ public class ContentStoreFreeTests
     private static ContentStoreMaintenance Maintenance(ContentStore store, ResourceLeases leases, TempDirectory root) => new(
         new FakeStoreProvider(store),
         new FakeModFolders(),
-        new SyncManifestStore(root.CreateSubdirectory("manifests")),
+        new StorePins(new FakeModFolders(), new FakeStoreProvider(store), new SyncManifestStore(root.CreateSubdirectory("manifests")), NullLogger<StorePins>.Instance),
         leases,
         new FakeRecycleBin(),
         new FakeStoreIntegrity(),

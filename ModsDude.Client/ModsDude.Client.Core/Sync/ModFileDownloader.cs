@@ -21,8 +21,9 @@ public interface IModFileDownloader
     /// ranged download, whose later chunks land while the reader is still waiting on an earlier one.
     /// A single stream never reports here, since its reader's own count is the same number.
     /// </param>
+    /// <param name="priority">Whether somebody is waiting for it, which decides the limits it pays into.</param>
     /// <returns>The blob's contents, and its length where storage declared one.</returns>
-    Task<ModFileDownload> OpenAsync(string link, IProgress<long>? bytesReceived, CancellationToken cancellationToken);
+    Task<ModFileDownload> OpenAsync(string link, IProgress<long>? bytesReceived, TransferPriority priority, CancellationToken cancellationToken);
 }
 
 /// <summary>Disposing this releases the response the stream is reading from.</summary>
@@ -104,24 +105,30 @@ public sealed class HttpModFileDownloader : IModFileDownloader
 {
     private readonly HttpClient _httpClient;
     private readonly RangedDownloadOptions _options;
-    private readonly TransferRateLimiter _limiter;
+    private readonly TransferLimits _limits;
 
 
     public HttpModFileDownloader(HttpClient httpClient, TransferLimits limits)
-        : this(httpClient, RangedDownloadOptions.Default, limits.Download)
+        : this(httpClient, RangedDownloadOptions.Default, limits)
     {
     }
 
-    internal HttpModFileDownloader(HttpClient httpClient, RangedDownloadOptions options, TransferRateLimiter limiter)
+    internal HttpModFileDownloader(HttpClient httpClient, RangedDownloadOptions options, TransferLimits limits)
     {
         _httpClient = httpClient;
         _options = options;
-        _limiter = limiter;
+        _limits = limits;
     }
 
 
-    public async Task<ModFileDownload> OpenAsync(string link, IProgress<long>? bytesReceived, CancellationToken cancellationToken)
+    public async Task<ModFileDownload> OpenAsync(
+        string link,
+        IProgress<long>? bytesReceived,
+        TransferPriority priority,
+        CancellationToken cancellationToken)
     {
+        var throttle = _limits.ForDownload(priority);
+
         var response = await SendAsync(link, new RangeHeaderValue(0, _options.ChunkSize - 1), cancellationToken);
 
         try
@@ -148,13 +155,13 @@ public sealed class HttpModFileDownloader : IModFileDownloader
                     await EnsureSuccessAsync(response, cancellationToken);
 
                     return new ModFileDownload(
-                        new ThrottledReadStream(await response.Content.ReadAsStreamAsync(cancellationToken), _limiter),
+                        new ThrottledReadStream(await response.Content.ReadAsStreamAsync(cancellationToken), throttle),
                         response.Content.Headers.ContentLength,
                         response);
                 }
 
                 var stream = new RangedDownloadStream(
-                    _httpClient, link, response, (int)(to + 1), total, _options, _limiter, bytesReceived, cancellationToken);
+                    _httpClient, link, response, (int)(to + 1), total, _options, throttle, bytesReceived, cancellationToken);
 
                 return new ModFileDownload(stream, total, stream);
             }
@@ -164,7 +171,7 @@ public sealed class HttpModFileDownloader : IModFileDownloader
             var content = await response.Content.ReadAsStreamAsync(cancellationToken);
             var length = response.Content.Headers.ContentRange?.Length ?? response.Content.Headers.ContentLength;
 
-            return new ModFileDownload(new ThrottledReadStream(content, _limiter), length, response);
+            return new ModFileDownload(new ThrottledReadStream(content, throttle), length, response);
         }
         catch (Exception)
         {
@@ -232,7 +239,7 @@ internal sealed class RangedDownloadStream : Stream
     private readonly CancellationTokenSource _lifetime;
     private readonly Queue<Task<Chunk>> _pending = new();
     private readonly ReceivedBytes _received;
-    private readonly TransferRateLimiter _limiter;
+    private readonly ITransferThrottle _throttle;
 
     private long _scheduled;
     private long _position;
@@ -250,7 +257,7 @@ internal sealed class RangedDownloadStream : Stream
         int firstLength,
         long length,
         RangedDownloadOptions options,
-        TransferRateLimiter limiter,
+        ITransferThrottle throttle,
         IProgress<long>? bytesReceived,
         CancellationToken cancellationToken)
     {
@@ -258,7 +265,7 @@ internal sealed class RangedDownloadStream : Stream
         _link = link;
         _length = length;
         _options = options;
-        _limiter = limiter;
+        _throttle = throttle;
         _received = new ReceivedBytes(bytesReceived, length);
 
         _entityTag = first.Headers.ETag ?? throw new ArgumentException("A ranged download needs the opening answer's ETag.", nameof(first));
@@ -440,7 +447,7 @@ internal sealed class RangedDownloadStream : Stream
                 {
                     // Last, so a download waiting for the user's limit to free a connection is not
                     // also sitting on a slot of the budget somebody unlimited could use.
-                    using (await _limiter.AcquireConnectionAsync(cancellationToken))
+                    using (await _throttle.AcquireConnectionAsync(cancellationToken))
                     {
                         return await FetchOnceAsync(offset, length, cancellationToken);
                     }
@@ -565,7 +572,7 @@ internal sealed class RangedDownloadStream : Stream
 
                 // Waiting on the limit is not the connection stalling, so the clock stops for it.
                 stall.CancelAfter(Timeout.InfiniteTimeSpan);
-                await _limiter.ConsumeAsync(read, cancellationToken);
+                await _throttle.ConsumeAsync(read, cancellationToken);
             }
 
             return new Chunk(buffer, length);

@@ -10,11 +10,13 @@ namespace ModsDude.Client.Core.Storage;
 public static class StoreUsageBreakdown
 {
     /// <param name="applied">The manifests of the mod folders this store serves.</param>
+    /// <param name="reserved">What downloading ahead has reserved, which the next sweep keeps too.</param>
     /// <param name="repos">Every repo the user is in, or null offline.</param>
     public static StoreUsageReport Compute(
         ContentStoreScan scan,
         long maxSizeBytes,
         IReadOnlyList<SyncManifest> applied,
+        IReadOnlySet<string> reserved,
         IReadOnlyList<RepoUsageSnapshot>? repos)
     {
         var appliedClaims = IndexApplied(applied);
@@ -34,6 +36,7 @@ public static class StoreUsageBreakdown
             .ToList();
 
         var pinned = new HashSet<string>(appliedClaims.Keys, StringComparer.OrdinalIgnoreCase);
+        pinned.UnionWith(reserved);
 
         return new StoreUsageReport(
             scan,
