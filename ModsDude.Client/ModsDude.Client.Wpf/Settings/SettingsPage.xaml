@@ -67,11 +67,8 @@
                             <GroupBox Header="Stores" Padding="0 16 0 16">
                                 <StackPanel Orientation="Vertical">
 
-                                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                               TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"
-                                               Margin="0 0 0 8"
-                                               Visibility="{Binding HasUnsavedChanges, Converter={StaticResource BoolToVisibilityConverter}}"
-                                               Text="{Binding ManagementBlockedReason}" />
+                                    <Button Content="Storage usage" HorizontalAlignment="Left" Margin="0 0 0 16"
+                                            Command="{Binding OpenStorageCommand}" />
 
                                     <ItemsControl ItemsSource="{Binding Stores}">
                                         <ItemsControl.ItemTemplate>
@@ -83,10 +80,46 @@
                                                     <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                Text="{Binding UsageSummary}" />
 
+                                                    <Label Content="Folder" Margin="0 12 0 8" />
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Button Content="Select folder" Command="{Binding PickPathCommand}" />
+                                                        <TextBox Text="{Binding Path, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="320" Margin="8 0 0 0" />
+                                                    </StackPanel>
+
+                                                    <Label Content="Maximum size (GB)" Margin="0 12 0 8" />
+                                                    <TextBox Width="120" HorizontalAlignment="Left"
+                                                             Text="{Binding MaxSizeGigabytes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                                     <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                               TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"
-                                                               Text="{Binding ReclaimSummary}"
-                                                               Visibility="{Binding HasReclaimSummary, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                               Margin="0 4 0 0"
+                                                               Text="At least the size of your largest profile" />
+
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                </StackPanel>
+                            </GroupBox>
+                        </shared:Surface>
+
+                        <shared:Surface Style="{StaticResource Card}"
+                                        Margin="0 16 0 0"
+                                        Visibility="{Binding HasStores, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <GroupBox Header="Stores" Padding="0 16 0 16">
+                                <StackPanel Orientation="Vertical">
+
+                                    <Button Content="Storage usage" HorizontalAlignment="Left" Margin="0 0 0 16"
+                                            Command="{Binding OpenStorageCommand}" />
+
+                                    <ItemsControl ItemsSource="{Binding Stores}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type settings:ContentStoreViewModel}">
+                                                <StackPanel Orientation="Vertical" Margin="0 0 0 16">
+                                                    <TextBlock FontWeight="SemiBold" Text="{Binding VolumeRoot}" />
+                                                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                               Text="{Binding ServedSummary}" />
+                                                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                               Text="{Binding UsageSummary}" />
 
                                                     <Label Content="Folder" Margin="0 12 0 8" />
                                                     <StackPanel Orientation="Horizontal">

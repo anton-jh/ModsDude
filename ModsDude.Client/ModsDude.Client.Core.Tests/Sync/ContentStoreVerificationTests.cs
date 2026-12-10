@@ -143,7 +143,7 @@ public class ContentStoreVerificationTests
         // Exactly one entry was reached, and dropping it stuck. A stopped pass is a partial pass,
         // not an undone one - which is what lets the settings page offer Stop without a caveat.
         Assert.Single(progress.Reports);
-        Assert.Equal(2, store.Enumerate().Count);
+        Assert.Equal(2, store.Enumerate(null, CancellationToken.None).Count);
     }
 
     /// <summary>

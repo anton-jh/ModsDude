@@ -35,9 +35,57 @@ Game folders get hardlinks into the store where the target allows it, and copies
   deletes from a folder holding anything of the user's.
 - Last-use times are marker files under `used/`, never the blob's own timestamp. A blob linked into a
   mod folder *is* that folder's file, and touching it would disturb the manifest.
-- Eviction removes the least recently used blobs, beyond the limit. Only blobs held nowhere else count
-  towards the limit, because evicting a linked blob frees nothing.
+- Eviction removes the least recently used blobs, beyond the limit (`EvictionPlan`). Only blobs held
+  nowhere else count towards the limit, because evicting a linked blob frees nothing. Blobs the mod
+  folders it serves are running, by their manifests, are skipped.
 - A store can be moved to another folder (`ContentStoreMove`).
+- Every blob written or deleted raises `IContentStoreChanges.Changed` with the store's root.
+
+### Store usage
+
+The Storage page (a sub-page of Settings) shows, per store, where its space goes
+(`StoreUsageService`, `StoreUsageBreakdown`).
+
+- One scan per store (`ContentStore.Scan`): a walk of the blob tree, reading link counts for four
+  prefix folders at once, sorted by hash afterwards. No blob is hashed; the file name is the hash.
+- While the scan runs, each repo the user is in is read: its registered versions (`IModStore`), its
+  whole usage listing (`ModUsageListing`) and its live and archived profiles.
+- Each blob counts its bytes in one of two columns: **store's own** (link count 1: what the limit
+  counts and what deleting frees) or **shared** (another name points at the same bytes, or the link
+  count can't be read).
+- Each blob lands in the first bucket that applies:
+
+| Bucket | What needs it |
+| --- | --- |
+| Applied in mod folders | A manifest of a mod folder this store serves |
+| Linked elsewhere | Shared, but no manifest accounts for the other name |
+| Live profiles | The head revision of a live profile in any repo |
+| Archived profiles only | Only the head revision of an archived profile |
+| Older revisions only | Only older revisions, including one a savegame pins |
+| In a repo, not pinned | Registered, pinned by nothing |
+| Not in your repos | No repo the user is in has the hash. It may not be downloadable again |
+| Unknown while offline | Offline, so the repos weren't read |
+
+- A head profile the snapshot doesn't know counts as live.
+- Every claim on a blob is listed with it, not only the winning one.
+- The page also shows what the next sweep would drop, temporary files and rescued files.
+- A store is measured when the page opens, and again a second after a blob lands in or leaves it, a
+  mod folder is applied, or profiles change.
+
+**Free unused space** deletes the store's own blobs in the archived, older, unpinned and not-in-repos
+buckets, and the temporary files. It needs the server.
+
+1. Read the repos again.
+2. Take the store's exclusive lease, waiting for applies (`ContentStoreMaintenance.FreeAsync`).
+3. List the blobs again and recompute the buckets inside the lease.
+4. Delete one blob at a time, reading its link count again right before; a shared one is skipped.
+
+The confirmation lists each bucket's files and bytes, and says when files can't be downloaded again.
+Cancelling between files leaves a valid store, and running it again converges. A file that won't
+delete is counted and logged. A profile saved between steps 1 and 2 can cost one download, never data.
+
+The page also offers **Verify store** (below) and moving the store's **rescued files** to the Recycle
+Bin.
 
 ### Hardlinks
 
@@ -49,8 +97,8 @@ Blobs stay writable. Marking them read-only would block the harmless rename-over
 do on Windows. Rewrites are detected instead. `StoreIntegrityService` runs before every plan and on every
 drift check. It compares each mod-folder file's size and time with the manifest. For a file that changed,
 it checks whether the file is still the store blob itself, and if so, hashes the blob. A rewritten blob is
-marked suspect in the manifest, evicted and downloaded again. Settings can also verify a whole store
-(`ContentStoreMaintenance.VerifyAsync`).
+marked suspect in the manifest, evicted and downloaded again. The Storage page can also verify a whole
+store (`ContentStoreMaintenance.VerifyAsync`).
 
 ### Planning
 
@@ -212,13 +260,21 @@ says Drifted in both cases.
 
 Applies, imports, saves, savegame operations and settings changes take the leases they need. A busy
 folder, repo, profile or savegame is **refused, not queued**, and the UI says what holds it. Stores are
-different: applies wait for a shared lease, maintenance waits for an exclusive one, and the eviction after
-an apply is skipped while the store is busy.
+different: applies wait for a shared lease, maintenance (verify, free, move, rescued files) waits for an
+exclusive one, and the sweeps skip a busy store.
 
 ## Decisions
 
 **Content addressing is the security boundary.** All isolation between repos comes from looking up by
 hash and verifying every write. One lookup by mod ID or one unverified write would break it.
+
+**Count space by link count, attribute it by manifest and repo.** Whether deleting a blob frees anything
+is a fact of the file system, so the link count decides which column its bytes are in. The manifests and
+repos only say what needs it, and when they disagree with the link count (a shared blob no manifest
+names) the page says so instead of guessing.
+
+**Free unused space recomputes inside the lease.** The page's numbers are a snapshot; the delete acts only
+on a listing taken while no apply can link or fetch a blob.
 
 **One store per disk, not per repo.** Hardlinks only work within a volume, and a mod shared by five repos
 should be on disk once. Storing on another disk is the user's choice of space against time.

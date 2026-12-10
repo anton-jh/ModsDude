@@ -56,11 +56,20 @@ public sealed class ContentStore
     /// </summary>
     private static readonly TimeSpan _timestampRefreshInterval = TimeSpan.FromHours(12);
 
+    private const int _scanParallelism = 4;
 
-    public ContentStore(string volumeRoot, string rootPath, long maxSizeBytes, ILogger? logger = null, TimeProvider? time = null)
+
+    public ContentStore(
+        string volumeRoot,
+        string rootPath,
+        long maxSizeBytes,
+        ILogger? logger = null,
+        TimeProvider? time = null,
+        IContentStoreChanges? changes = null)
     {
         Log = logger ?? NullLogger.Instance;
         Time = time ?? TimeProvider.System;
+        Changes = changes;
         VolumeRoot = volumeRoot;
         RootPath = rootPath;
         MaxSizeBytes = maxSizeBytes;
@@ -78,6 +87,8 @@ public sealed class ContentStore
     private ILogger Log { get; }
 
     private TimeProvider Time { get; }
+
+    private IContentStoreChanges? Changes { get; }
 
     /// <summary>Whether this folder is a store. Nothing is read from, counted in or deleted from one that is not.</summary>
     public bool IsMarked => File.Exists(Path.Combine(RootPath, _markerFile));
@@ -379,10 +390,9 @@ public sealed class ContentStore
     /// expected to be used. It is a button somebody presses.
     /// </para>
     /// <para>
-    /// A corrupt entry is deleted, on the same reasoning as <see cref="Reclaim"/>: the bytes at that
-    /// address are provably not what the address names, so the entry is worse than useless - every
-    /// repo on the volume would be served it - and what it should have held is registered in a repo
-    /// and downloads again. <b>What this cannot repair is a mod folder</b>: where the entry was
+    /// A corrupt entry is deleted: the bytes at that address are provably not what the address names,
+    /// so the entry is worse than useless - every repo on the volume would be served it - and what it
+    /// should have held is registered in a repo and downloads again. <b>What this cannot repair is a mod folder</b>: where the entry was
     /// hardlinked, the folder's name for those same bytes is still there and still wrong, and only
     /// re-applying that profile fixes it.
     /// </para>
@@ -391,7 +401,7 @@ public sealed class ContentStore
         IProgress<ContentStoreVerificationProgress>? progress,
         CancellationToken cancellationToken)
     {
-        var entries = Enumerate();
+        var entries = Enumerate(null, cancellationToken);
         var total = entries.Sum(x => x.Length);
 
         var corrupt = new List<string>();
@@ -435,9 +445,16 @@ public sealed class ContentStore
     }
 
     /// <summary>
-    /// Every blob in the store, with what evicting it would actually reclaim.
+    /// Every blob in the store, with whether deleting it would free its bytes.
     /// </summary>
-    public IReadOnlyList<ContentStoreEntry> Enumerate()
+    /// <remarks>
+    /// One walk of the blob tree, reading link counts for several prefix folders at once: on a store of
+    /// thousands of files the link counts are most of the cost. Sorted by hash afterwards, so the result
+    /// never depends on which folder finished first.
+    /// </remarks>
+    public IReadOnlyList<ContentStoreEntry> Enumerate(
+        IProgress<ContentStoreScanProgress>? progress,
+        CancellationToken cancellationToken)
     {
         var blobs = Path.Combine(RootPath, _blobsDirectory);
 
@@ -450,90 +467,75 @@ public sealed class ContentStore
             ? new DirectoryInfo(UsedPath).EnumerateFiles().ToDictionary(x => x.Name, x => x.LastWriteTimeUtc, StringComparer.OrdinalIgnoreCase)
             : [];
 
-        return [.. new DirectoryInfo(blobs)
-            .EnumerateFiles("*", SearchOption.AllDirectories)
-            .OrderBy(x => x.Name, StringComparer.Ordinal)
-            .Select(x => new ContentStoreEntry(
-                x.Name,
-                x.FullName,
-                x.Length,
-                used.TryGetValue(x.Name, out var lastUsed) ? lastUsed : x.LastWriteTimeUtc,
-                // Null means the link count could not be read, which is treated as shared: a file
-                // that cannot be inspected is not one to delete on a guess.
-                FileLinks.TryGetLinkCount(x.FullName) is int links ? links <= 1 : false))];
+        var folders = new DirectoryInfo(blobs).GetDirectories();
+        var found = new List<ContentStoreEntry>[folders.Length];
+        var done = 0;
+
+        progress?.Report(new ContentStoreScanProgress(0, folders.Length));
+
+        Parallel.For(
+            0,
+            folders.Length,
+            new ParallelOptions() { MaxDegreeOfParallelism = _scanParallelism, CancellationToken = cancellationToken },
+            index =>
+            {
+                found[index] = [.. folders[index]
+                    .EnumerateFiles("*", SearchOption.AllDirectories)
+                    .Select(x => new ContentStoreEntry(
+                        x.Name,
+                        x.FullName,
+                        x.Length,
+                        used.TryGetValue(x.Name, out var lastUsed) ? lastUsed : x.LastWriteTimeUtc,
+                        IsUniquelyHeld(x.FullName)))];
+
+                progress?.Report(new ContentStoreScanProgress(Interlocked.Increment(ref done), folders.Length));
+            });
+
+        return [.. found.SelectMany(x => x).OrderBy(x => x.Hash, StringComparer.Ordinal)];
     }
 
-    /// <summary>
-    /// What the store is currently holding, in the terms the size limit is expressed in.
-    /// </summary>
-    /// <remarks>
-    /// Walks the whole blob tree and reads a link count per file, so it belongs off whatever thread
-    /// is drawing - it is a settings page's answer, not something to ask during a sync.
-    /// </remarks>
-    public ContentStoreUsage Measure()
+    /// <summary>Every blob, plus what the store holds beside them.</summary>
+    public ContentStoreScan Scan(IProgress<ContentStoreScanProgress>? progress, CancellationToken cancellationToken)
     {
         // A folder that is not a store holds nothing of the store's, whatever is in it.
         if (IsMarked is false)
         {
-            return ContentStoreUsage.Empty;
+            return ContentStoreScan.Empty;
         }
 
-        var entries = Enumerate();
-
-        return new ContentStoreUsage(
-            entries.Count,
-            entries.Sum(x => x.Length),
-            entries.Where(x => x.IsUniquelyHeld).Sum(x => x.Length),
+        return new ContentStoreScan(
+            Enumerate(progress, cancellationToken),
             MeasureDirectory(Path.Combine(RootPath, _temporaryDirectory)),
             MeasureQuarantine());
     }
 
     /// <summary>
-    /// Gives back every byte this store is actually costing: the blobs it uniquely holds, and the
-    /// temporary files a failed write left behind.
+    /// Deletes the given blobs and the temporary files a failed write left behind.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// <b>Only what the store uniquely holds, which is the whole point of it.</b> A blob hardlinked
-    /// into a live mod folder is one file under two names - deleting the store's name frees not one
-    /// byte, because the folder still holds the data - so dropping it buys a guaranteed re-download
-    /// for nothing at all.
-    /// </para>
-    /// <para>
-    /// So what is left behind afterwards is exactly what the mod folders on this disk are running,
-    /// and the bytes given back are exactly the figure the button offered.
-    /// </para>
-    /// <para>
-    /// Safe to offer as a button because everything in a store is registered in some repo and
-    /// therefore re-downloadable - the same property that lets eviction run without asking anybody.
-    /// It costs downloads, never data.
-    /// </para>
-    /// <para>
-    /// <b>The quarantine folder is not touched</b>, which is the whole distinction between the two:
-    /// blobs are copies of something a server holds, and quarantined files are the ones sync found
-    /// that <em>nothing</em> holds. See <see cref="ContentStoreMaintenance.RecycleQuarantineAsync"/>.
-    /// </para>
-    /// <para>
-    /// A file that will not delete - one open in the game, say - is counted and skipped rather than
-    /// throwing. This is housekeeping, and a store reclaimed except for the two files something is
-    /// reading is the outcome that was wanted.
-    /// </para>
-    /// <para>
-    /// On a copy-served disk nothing is hardlinked, so every entry is uniquely held and this does
-    /// empty the store - correctly, because there every entry genuinely is costing its own bytes.
-    /// </para>
+    /// Each blob's link count is read again right before it goes: one that a mod folder now shares is
+    /// skipped, since deleting the store's name would free nothing. A blob that will not delete, such as
+    /// one open in the game, is counted and skipped.
     /// </remarks>
-    public ContentStoreClearResult Reclaim(CancellationToken cancellationToken)
+    public ContentStoreFreeResult Free(
+        IReadOnlyCollection<ContentStoreEntry> entries,
+        IProgress<int>? deleted,
+        CancellationToken cancellationToken)
     {
-        var deleted = 0;
-        var failed = 0;
-        long reclaimed = 0;
+        if (IsMarked is false)
+        {
+            return new ContentStoreFreeResult(0, 0, 0);
+        }
 
-        foreach (var entry in Enumerate())
+        var count = 0;
+        var failed = 0;
+        long freed = 0;
+
+        foreach (var entry in entries.OrderBy(x => x.Hash, StringComparer.Ordinal))
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (entry.IsUniquelyHeld is false)
+            if (IsUniquelyHeld(entry.Path) is false)
             {
                 continue;
             }
@@ -542,23 +544,21 @@ public sealed class ContentStore
             {
                 DeleteBlob(entry.Path, entry.Hash);
 
-                deleted++;
-                reclaimed += entry.Length;
+                count++;
+                freed += entry.Length;
+                deleted?.Report(count);
             }
-            catch (Exception exception)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                Log.LogDebug(exception, "Could not delete the store blob {File}.", entry.Path);
+                Log.LogWarning(exception, "Could not delete the store blob {File}.", entry.Path);
 
                 failed++;
             }
         }
 
-        if (IsMarked)
-        {
-            reclaimed += DeleteDirectory(Path.Combine(RootPath, _temporaryDirectory));
-        }
+        freed += DeleteDirectory(Path.Combine(RootPath, _temporaryDirectory));
 
-        return new ContentStoreClearResult(deleted, reclaimed, failed);
+        return new ContentStoreFreeResult(count, freed, failed);
     }
 
     public long MeasureQuarantine() => MeasureDirectory(QuarantinePath);
@@ -570,60 +570,36 @@ public sealed class ContentStore
     /// Drops least-recently-used entries until the store is back inside its size limit.
     /// </summary>
     /// <param name="pinned">
-    /// Hashes an active profile needs on some disk this store serves. Evicting one would not break
-    /// the installation - a hardlinked file survives losing its store name and a copied one holds
-    /// its own bytes - but it would guarantee a re-download on the next sync.
+    /// Hashes a mod folder this store serves is running. Evicting one would not break the folder, but
+    /// would guarantee a re-download on the next apply.
     /// </param>
-    /// <remarks>
-    /// Only entries the store <em>uniquely</em> holds are counted or dropped. An entry hardlinked
-    /// into a live mod folder costs no additional bytes, so evicting it reclaims nothing while
-    /// costing a future download. The rule covers both store assignments without a special case: on
-    /// a copy-served disk every entry is a standalone file, so all of them count.
-    /// </remarks>
     public ContentStoreEvictionResult Evict(IReadOnlySet<string> pinned, CancellationToken cancellationToken)
     {
-        var reclaimable = Enumerate().Where(x => x.IsUniquelyHeld).ToList();
-        var total = reclaimable.Sum(x => x.Length);
-
-        if (total <= MaxSizeBytes)
-        {
-            return new ContentStoreEvictionResult(0, 0, total);
-        }
-
+        var plan = EvictionPlan.Compute(Enumerate(null, cancellationToken), pinned, MaxSizeBytes);
+        var remaining = plan.OwnBytes;
         var evicted = 0;
         long reclaimed = 0;
 
-        foreach (var entry in reclaimable.OrderBy(x => x.LastUsedUtc).ThenBy(x => x.Hash, StringComparer.Ordinal))
+        foreach (var entry in plan.Evict)
         {
-            if (total <= MaxSizeBytes)
-            {
-                break;
-            }
-
             cancellationToken.ThrowIfCancellationRequested();
-
-            if (pinned.Contains(entry.Hash))
-            {
-                continue;
-            }
 
             try
             {
                 DeleteBlob(entry.Path, entry.Hash);
 
-                total -= entry.Length;
+                remaining -= entry.Length;
                 reclaimed += entry.Length;
                 evicted++;
             }
-            catch (Exception exception)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                // Something else is reading it. It will be swept next time; everything in a store is
-                // registered somewhere and therefore re-downloadable, so nothing here needs asking.
+                // Something else is reading it. The next sweep tries again.
                 Log.LogDebug(exception, "Could not evict the store blob {File}.", entry.Path);
             }
         }
 
-        return new ContentStoreEvictionResult(evicted, reclaimed, total);
+        return new ContentStoreEvictionResult(evicted, reclaimed, remaining);
     }
 
     /// <summary>
@@ -731,7 +707,11 @@ public sealed class ContentStore
     {
         File.Delete(path);
         FileSystemHelper.TryDeleteFile(GetUsedMarkerPath(hash), Log);
+        Changes?.Notify(RootPath);
     }
+
+    // Null (unreadable) counts as shared: a file that cannot be inspected is not one to delete on a guess.
+    private static bool IsUniquelyHeld(string path) => FileLinks.TryGetLinkCount(path) is int links && links <= 1;
 
     private void Place(string temporaryPath, string hash)
     {
@@ -747,6 +727,7 @@ public sealed class ContentStore
         try
         {
             File.Move(temporaryPath, blobPath);
+            Changes?.Notify(RootPath);
         }
         catch (IOException exception) when (File.Exists(blobPath))
         {
@@ -912,31 +893,8 @@ public enum BlobVerification
 /// <param name="RemainingBytes">What the store uniquely holds afterwards - the number the limit is about.</param>
 public sealed record ContentStoreEvictionResult(int EntriesEvicted, long BytesReclaimed, long RemainingBytes);
 
-/// <summary>
-/// What one store is holding right now.
-/// </summary>
-/// <param name="TotalBytes">Every blob, whether or not deleting it would give the bytes back.</param>
-/// <param name="ReclaimableBytes">
-/// Only the entries the store uniquely holds - which is what the size limit counts, and the only
-/// number emptying the store would actually free. Equal to <paramref name="TotalBytes"/> on a
-/// copy-served disk, where nothing is hardlinked into a mod folder.
-/// </param>
-/// <param name="QuarantineBytes">
-/// Files sync rescued because they could not be recycled. Not part of the store's size limit and not
-/// re-downloadable, so they are reported apart from everything else.
-/// </param>
-public sealed record ContentStoreUsage(
-    int Entries,
-    long TotalBytes,
-    long ReclaimableBytes,
-    long TemporaryBytes,
-    long QuarantineBytes)
-{
-    public static ContentStoreUsage Empty { get; } = new(0, 0, 0, 0, 0);
-}
-
-/// <param name="Failed">Blobs something else was holding open. Swept the next time.</param>
-public sealed record ContentStoreClearResult(int EntriesDeleted, long BytesReclaimed, int Failed);
+/// <param name="Failed">Blobs something else was holding open.</param>
+public sealed record ContentStoreFreeResult(int EntriesDeleted, long BytesFreed, int Failed);
 
 /// <param name="Checked">Entries read to the end, so a cancelled pass says how far it got.</param>
 /// <param name="Corrupt">

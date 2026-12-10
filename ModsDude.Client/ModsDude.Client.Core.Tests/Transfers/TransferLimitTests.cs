@@ -131,7 +131,7 @@ public class TransferLimitTests
         await uploader.UploadAsync(
             new ModFileUpload("https://storage.example/blob?sas", "contenthash", () => new MemoryStream(bytes))
             {
-                BytesTransferred = new SynchronousProgress(reported.Add)
+                BytesTransferred = new SynchronousProgress<long>(reported.Add)
             },
             CancellationToken.None);
 
@@ -143,11 +143,6 @@ public class TransferLimitTests
         Assert.Equal(bytes.Length, reported[^1]);
     }
 
-
-    private sealed class SynchronousProgress(Action<long> report) : IProgress<long>
-    {
-        public void Report(long value) => report(value);
-    }
 
     /// <summary>Accepts every block and commit, and counts what the blocks carried.</summary>
     private sealed class SinkStorage : HttpMessageHandler

@@ -1,22 +1,28 @@
-﻿using ModsDude.Server.Persistence.Extensions.EntityExtensions;
+﻿using ModsDude.Server.Domain.Profiles;
+using ModsDude.Server.Persistence.Extensions.EntityExtensions;
 
 namespace ModsDude.Server.Api.Dtos;
 
 /// <summary>
-/// How many of a repo's profiles pin one registered version: those whose newest revision does, and those
-/// with an older revision that does. A profile that has held it all along is in both.
+/// Which of a repo's profiles pin one registered version in their newest revision, and how many pin it
+/// in an older one. A profile that has held it all along is in both.
 /// </summary>
 /// <remarks>
-/// Its own resource rather than a field on <see cref="ModDto"/>, because usage changes for reasons a
-/// version does not. The mod list is a feed of changes to versions; carrying usage on the
-/// version would mean either serving stale usage to every client that reads it incrementally, or
-/// changing every version a profile touches — which for a profile of two thousand mods restamps
-/// two thousand rows on every save and makes the delta the same size as a full listing.
+/// Its own resource rather than a field on <see cref="ModDto"/>, because usage changes when a profile is
+/// saved, not when a version is.
 /// </remarks>
-public record ModUsageDto(string ModId, string VersionId, int CurrentProfileCount, int PastProfileCount)
+/// <param name="HeadProfiles">
+/// Positions in the page's <c>Profiles</c> list, ascending. Positions rather than ids keep a page of
+/// thousands of rows small.
+/// </param>
+public record ModUsageDto(string ModId, string VersionId, IReadOnlyList<int> HeadProfiles, int PastProfileCount)
 {
-    public static ModUsageDto FromModel(ModVersionUsage model)
+    public static ModUsageDto FromModel(ModVersionUsage model, IReadOnlyDictionary<ProfileId, int> profilePositions)
     {
-        return new ModUsageDto(model.ModId.Value, model.VersionId.Value, model.CurrentProfileCount, model.PastProfileCount);
+        return new ModUsageDto(
+            model.ModId.Value,
+            model.VersionId.Value,
+            [.. model.HeadProfileIds.Select(x => profilePositions[x]).Order()],
+            model.PastProfileCount);
     }
 }

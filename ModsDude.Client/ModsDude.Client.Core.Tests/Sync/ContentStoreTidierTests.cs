@@ -136,8 +136,15 @@ public class ContentStoreTidierTests
 
         public IReadOnlyList<ContentStore> GetStores() => throw new NotSupportedException();
 
-        public Task<ContentStoreClearResult> ReclaimAsync(ContentStore store, CancellationToken cancellationToken, Action? onWaiting = null)
+        public Task<ContentStoreFreeResult> FreeAsync(
+            ContentStore store,
+            Func<IReadOnlyList<ContentStoreEntry>, IReadOnlyCollection<ContentStoreEntry>> select,
+            IProgress<int>? deleted,
+            CancellationToken cancellationToken,
+            Action? onWaiting = null)
             => throw new NotSupportedException();
+
+        public IReadOnlyList<SyncManifest> GetServedManifests(ContentStore store) => throw new NotSupportedException();
 
         public Task<long?> RecycleQuarantineAsync(ContentStore store, CancellationToken cancellationToken, Action? onWaiting = null)
             => throw new NotSupportedException();

@@ -74,12 +74,16 @@ public class GetModUsageV1Endpoint : IEndpoint
             pageSize,
             cancellationToken);
 
-        return TypedResults.Ok(new GetModUsageResponse(
-            page.Items.Select(ModUsageDto.FromModel),
+        return TypedResults.Ok(GetModUsageResponse.From(
+            page.Items,
             page.HasMore ? PageCursor.Encode(new UsageCursor(page.Items[^1].ModId.Value, page.Items[^1].VersionId.Value)) : null));
     }
 
 
+    /// <param name="Profiles">
+    /// Every profile, live or archived, that this page's rows name, in id order. Rows point into it by
+    /// position, so each id is sent once per page rather than once per version.
+    /// </param>
     /// <param name="Usage">
     /// One entry per version at least one profile pins, ordered by mod and then version. A version
     /// that does not appear is unused - but only once the whole listing has been read, so a client
@@ -90,7 +94,25 @@ public class GetModUsageV1Endpoint : IEndpoint
     /// <c>null</c> once the listing is exhausted. Unlike the mod listing there is no delta form: a
     /// dependency carries no timestamp of its own, and the whole set is small enough to refetch.
     /// </param>
-    public record GetModUsageResponse(IEnumerable<ModUsageDto> Usage, string? NextCursor);
+    public record GetModUsageResponse(IReadOnlyList<Guid> Profiles, IReadOnlyList<ModUsageDto> Usage, string? NextCursor)
+    {
+        public static GetModUsageResponse From(IReadOnlyList<ModVersionUsage> items, string? nextCursor)
+        {
+            var profiles = items
+                .SelectMany(x => x.HeadProfileIds)
+                .Distinct()
+                .OrderBy(x => x.Value)
+                .ToList();
+            var positions = profiles
+                .Select((id, index) => (id, index))
+                .ToDictionary(x => x.id, x => x.index);
+
+            return new GetModUsageResponse(
+                [.. profiles.Select(x => x.Value)],
+                [.. items.Select(x => ModUsageDto.FromModel(x, positions))],
+                nextCursor);
+        }
+    }
 
 
     /// <summary>The last version read. A keyset, so a profile saved between pages neither repeats nor skips a row.</summary>

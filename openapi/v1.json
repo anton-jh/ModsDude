@@ -605,6 +605,13 @@
             "nullable": true,
             "type": "string"
           },
+          "profiles": {
+            "items": {
+              "format": "guid",
+              "type": "string"
+            },
+            "type": "array"
+          },
           "usage": {
             "items": {
               "$ref": "#/components/schemas/ModUsageDto"
@@ -989,9 +996,12 @@
       "ModUsageDto": {
         "additionalProperties": false,
         "properties": {
-          "currentProfileCount": {
-            "format": "int32",
-            "type": "integer"
+          "headProfiles": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
           },
           "modId": {
             "type": "string"

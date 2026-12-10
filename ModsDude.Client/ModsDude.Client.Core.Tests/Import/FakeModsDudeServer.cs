@@ -319,7 +319,7 @@ internal sealed class FakeModsDudeServer : IFilesClient, IModsClient
             await BeforeGetUsage();
         }
 
-        return new GetModUsageResponse() { Usage = [] };
+        return new GetModUsageResponse() { Profiles = [], Usage = [] };
     }
 
     public Task<GetModVersionsResponse> GetModVersionsV1Async(Guid repoId, string modId, CancellationToken cancellationToken = default)

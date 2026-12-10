@@ -106,7 +106,7 @@ internal sealed class ContentStoreMove(
     {
         var existed = Directory.Exists(destination);
         var copy = new ContentStore(source.VolumeRoot, destination, source.MaxSizeBytes, logger);
-        var entries = source.Enumerate();
+        var entries = source.Enumerate(null, cancellationToken);
         var quarantine = QuarantineFiles();
         var total = entries.Sum(x => x.Length) + quarantine.Sum(x => x.Length);
         long copied = 0;

@@ -49,7 +49,8 @@ A repo has sections (Overview, Admin, Members, Mods, Savegames, Archive) and a l
 and Savegames are left out when the adapter doesn't support them. A profile is a mod list, so only a game
 with mods has profiles (`HasProfiles`, derived from `CanSupportMods`). Without them, the repo page has no
 profile list, the Overview no profile count or members' profiles, and the Archive no archived profiles.
-Connect game and the game page are sub-pages of Overview. A profile has tabs: Overview, Mods (the editor, or a read-only list for guests)
+Connect game and the game page are sub-pages of Overview. Storage is a sub-page of Settings (see
+[Sync](sync.md#store-usage)). A profile has tabs: Overview, Mods (the editor, or a read-only list for guests)
 and History.
 
 - `NavigationManager` builds pages lazily when they are selected. Sub-pages use `Parent` and `GoBack`.

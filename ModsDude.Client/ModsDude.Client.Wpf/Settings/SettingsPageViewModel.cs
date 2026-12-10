@@ -16,7 +16,6 @@ using ModsDude.Client.Wpf.Shell;
 using ModsDude.Client.Wpf.Shell.BackgroundTasks;
 using ModsDude.Client.Wpf.Shell.Modals;
 using ModsDude.Client.Wpf.Shell.Navigation;
-using ModsDude.Client.Wpf.Shell.Sidebar;
 using ModsDude.Client.Wpf.Shell.Toasts;
 using ModsDude.Client.Wpf.Shell.Updates;
 using System.Collections.ObjectModel;
@@ -27,26 +26,12 @@ namespace ModsDude.Client.Wpf.Settings;
 
 /// <summary>
 /// Machine-wide settings: which store serves each disk holding mod folders, where those stores live
-/// and how large they may grow, the one image cache that serves the whole machine - and what all of
-/// that is currently costing in disk, with the means to take it back.
+/// and how large they may grow, the image cache, transfers, notifications and updates. Where the
+/// space in the stores goes, and freeing it, is on the storage page this links to.
 /// </summary>
 /// <remarks>
-/// <para>
-/// <b>Housekeeping acts on what is saved, not on what is typed</b>, so the buttons that verify and
-/// reclaim are disabled while there are unsaved edits. Otherwise "reclaim this store" would mean the
-/// folder in the text box on a page where that folder has not been written down anywhere yet, which
-/// is a good way to clear the wrong directory.
-/// </para>
-/// <para>
-/// <b>Staying inside the size limit is not on this page</b>, because it is not the user's job - see
-/// <see cref="ContentStoreMaintenance.SweepAllAsync"/>, which this page triggers on save and which
-/// startup and every import trigger too. What is left here is the two things automation cannot
-/// decide: whether the bytes are still good, and whether you want the space back now.
-/// </para>
-/// <para>
-/// Measuring walks a store's whole blob tree and reads a link count per file, so it happens off the
-/// UI thread and the rows say so until it lands.
-/// </para>
+/// Emptying the image cache acts on what is saved, not on what is typed, so it is disabled while there
+/// are unsaved edits.
 /// </remarks>
 public partial class SettingsPageViewModel
     : PageViewModel, IDisposable
@@ -55,6 +40,7 @@ public partial class SettingsPageViewModel
 
     private readonly IClientSettingsRepository _settingsRepository;
     private readonly IContentStoreMaintenance _maintenance;
+    private readonly IShellNavigationService _navigation;
     private readonly IModImageCache _imageCache;
     private readonly INavigationLockService _navigationLockService;
     private readonly IModalService _modalService;
@@ -68,11 +54,7 @@ public partial class SettingsPageViewModel
     private readonly ILogger<SettingsPageViewModel> _logger;
     private readonly Dictionary<string, ContentStoreViewModel> _storesByVolume = [];
 
-    /// <summary>
-    /// The stores as they are actually configured on disk, keyed by volume, refreshed whenever they
-    /// are measured. What a row displays and what a row's buttons act on are deliberately two
-    /// different things - see the remarks on this class.
-    /// </summary>
+    /// <summary>The stores as saved, keyed by volume: what a moved row is moved from, never what is typed.</summary>
     private IReadOnlyDictionary<string, ContentStore> _configuredStores =
         new Dictionary<string, ContentStore>(StringComparer.OrdinalIgnoreCase);
 
@@ -84,6 +66,7 @@ public partial class SettingsPageViewModel
         IClientSettingsRepository settingsRepository,
         IGameRepository gameRepository,
         IContentStoreMaintenance maintenance,
+        IShellNavigationService navigation,
         IModImageCache imageCache,
         IFilePickerService filePickerService,
         IModalService modalService,
@@ -100,6 +83,7 @@ public partial class SettingsPageViewModel
         _logger = logger;
         _settingsRepository = settingsRepository;
         _maintenance = maintenance;
+        _navigation = navigation;
         _imageCache = imageCache;
         _filePickerService = filePickerService;
         _modalService = modalService;
@@ -171,24 +155,16 @@ public partial class SettingsPageViewModel
 
     /// <summary>
     /// Whether what is on the page differs from what is saved. Recomputed on every edit, so changing a
-    /// value back counts as no change. Also turns off the housekeeping buttons - see the remarks on
-    /// this class for why that matters.
+    /// value back counts as no change.
     /// </summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveChangesCommand))]
     [NotifyPropertyChangedFor(nameof(CanManage))]
-    [NotifyPropertyChangedFor(nameof(ManagementBlockedReason))]
-    [NotifyCanExecuteChangedFor(nameof(VerifyStoreCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ReclaimStoreCommand))]
-    [NotifyCanExecuteChangedFor(nameof(EmptyQuarantineCommand))]
     [NotifyCanExecuteChangedFor(nameof(EmptyImageCacheCommand))]
     private bool _hasUnsavedChanges;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanManage))]
-    [NotifyCanExecuteChangedFor(nameof(VerifyStoreCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ReclaimStoreCommand))]
-    [NotifyCanExecuteChangedFor(nameof(EmptyQuarantineCommand))]
     [NotifyCanExecuteChangedFor(nameof(EmptyImageCacheCommand))]
     private bool _isBusy;
 
@@ -290,9 +266,8 @@ public partial class SettingsPageViewModel
 
     public bool CanManage => HasUnsavedChanges is false && IsBusy is false;
 
-    public string ManagementBlockedReason => HasUnsavedChanges
-        ? "Save changes to verify or reclaim a store"
-        : string.Empty;
+    [RelayCommand]
+    private void OpenStorage() => _navigation.GoToStorage();
 
 
     [RelayCommand(CanExecute = nameof(HasUnsavedChanges))]
@@ -374,263 +349,6 @@ public partial class SettingsPageViewModel
     }
 
     /// <summary>
-    /// Reads every file in a store and drops the ones that are no longer what their name says.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// The exhaustive counterpart to the check that rides along with drift, which only ever looks at
-    /// files a mod folder reported changed. This one catches what nothing was watching: a failing
-    /// disk, or a tool that rewrote a blob without going near a mod folder.
-    /// </para>
-    /// <para>
-    /// Asked about first, and not because it is dangerous - it is the safest button on the page,
-    /// since everything it can remove is re-downloadable - but because it is <em>slow</em>. It reads
-    /// every byte in the store, which on a full one is tens of gigabytes, and a button that silently
-    /// pins the page for six minutes is a button people press twice.
-    /// </para>
-    /// </remarks>
-    [RelayCommand(CanExecute = nameof(CanManage))]
-    public async Task VerifyStore(ContentStoreViewModel row)
-    {
-        if (FindStore(row) is not ContentStore store)
-        {
-            return;
-        }
-
-        var reads = row.Usage is ContentStoreUsage usage && usage.TotalBytes > 0
-            ? $"Reads {ByteSize.Describe(usage.TotalBytes)} in {usage.Entries} files."
-            : "Reads every file in the store.";
-
-        var confirmation = new ConfirmationModalViewModel(
-            $"Verify the store on {row.VolumeRoot}?",
-            $"{reads} Damaged files are removed and download again when needed.",
-            IconKind.Question,
-            "Verify",
-            "Cancel");
-
-        await _modalService.Show(confirmation);
-
-        if (confirmation.Result is false)
-        {
-            return;
-        }
-
-        using var cancellation = new CancellationTokenSource();
-
-        // The pass that most needs the strip: it reads every byte in the store, holding the store to
-        // itself while it does. Its Stop is the strip's Cancel, so stopping a six-minute pass does not
-        // depend on staying on the page that started it.
-        using var task = Announce($"Verifying the store on {row.VolumeRoot}", cancellation.Cancel);
-
-        // The handle is this run's, and a report arriving after it is disposed is written to a task
-        // the strip no longer lists.
-        var progress = new Progress<ContentStoreVerificationProgress>(x => task.Report(
-            $"{x.Checked} of {x.Total} files, {ByteSize.Describe(x.BytesRead)} of {ByteSize.Describe(x.TotalBytes)}",
-            x.Checked,
-            x.Total));
-
-        try
-        {
-            var report = await RunAsync(
-                () => _maintenance.VerifyAsync(store, progress, cancellation.Token, Waiting(task)));
-
-            await ReportVerificationAsync(row, report?.Value);
-        }
-        catch (OperationCanceledException)
-        {
-            // Not a failure. A partial pass checked real files and removed anything it found.
-            _toasts.Show($"Stopped verifying the store on {row.VolumeRoot}", ToastSeverity.Warning);
-        }
-
-        await RefreshUsageAsync();
-    }
-
-    /// <summary>
-    /// What a finished pass found: a toast when nothing is left to do, a modal naming the mod folders
-    /// to re-apply when there is.
-    /// </summary>
-    /// <remarks>
-    /// Dropping a bad blob repairs the store and <b>not</b> the mod folders hardlinked to it, which
-    /// are still holding the same wrong bytes under the same names.
-    /// </remarks>
-    private async Task ReportVerificationAsync(ContentStoreViewModel row, StoreVerificationReport? report)
-    {
-        if (report is null)
-        {
-            return;
-        }
-
-        var result = report.Result;
-        var kept = result.Corrupt.Count - result.Removed;
-
-        if (report.Affected.Count == 0)
-        {
-            var sentences = new List<string>
-            {
-                result.FoundProblems
-                    ? $"Removed {Files(result.Removed, "damaged file")} from the store on {row.VolumeRoot}"
-                    : $"Verified {Files(result.Checked, "file")} on {row.VolumeRoot}"
-            };
-
-            if (kept > 0)
-            {
-                sentences.Add(kept == 1 ? "1 damaged file is in use and was not removed" : $"{kept} damaged files are in use and were not removed");
-            }
-
-            if (result.Unreadable > 0)
-            {
-                sentences.Add($"Could not read {Files(result.Unreadable, "file")}");
-            }
-
-            _toasts.Show(
-                sentences.Count == 1 ? sentences[0] : string.Join(". ", sentences) + ".",
-                result.FoundProblems || result.Unreadable > 0 ? ToastSeverity.Warning : ToastSeverity.Info);
-
-            return;
-        }
-
-        await ReportAsync(
-            "Damaged files found",
-            $"{result.Corrupt.Count} of {result.Checked} files are damaged. Removed {result.Removed}."
-                + (kept > 0 ? $" {kept} are in use and were not removed." : string.Empty)
-                + "\n\nRe-apply these mod folders:\n"
-                + string.Join('\n', report.Affected.Select(x =>
-                    $"  • {x.ModFolder}{(x.ProfileName is string name ? $" · {name}" : "")} · {x.Mods} mod{(x.Mods == 1 ? "" : "s")}")));
-    }
-
-    /// <summary>
-    /// Gives back the space a store is costing, keeping what the mod folders it serves are running.
-    /// </summary>
-    /// <remarks>
-    /// Safe to offer, because everything it drops is registered somewhere and therefore
-    /// re-downloadable - the cost is bandwidth, never data. And it is not "empty the store": a file
-    /// the mod folder on this disk already holds costs the store nothing, so dropping it would free
-    /// nothing and buy a re-download. See <see cref="ContentStore.Reclaim"/>.
-    /// </remarks>
-    [RelayCommand(CanExecute = nameof(CanManage))]
-    public async Task ReclaimStore(ContentStoreViewModel row)
-    {
-        if (FindStore(row) is not ContentStore store)
-        {
-            return;
-        }
-
-        var amount = row.Usage is { ReclaimableBytes: > 0 } usage
-            ? ByteSize.Describe(usage.ReclaimableBytes)
-            : "space";
-
-        var confirmation = new ConfirmationModalViewModel(
-            $"Reclaim {amount} from {row.VolumeRoot}?",
-            "Mods that are not installed in a mod folder are removed from the store. They download again when needed.",
-            IconKind.Question,
-            "Reclaim",
-            "Cancel");
-
-        await _modalService.Show(confirmation);
-
-        if (confirmation.Result is false)
-        {
-            return;
-        }
-
-        using var cancellation = new CancellationTokenSource();
-        using var task = Announce($"Reclaiming space from the store on {row.VolumeRoot}", cancellation.Cancel);
-
-        Ran<ContentStoreClearResult>? ran;
-
-        try
-        {
-            ran = await RunAsync(() => _maintenance.ReclaimAsync(store, cancellation.Token, Waiting(task)));
-        }
-        catch (OperationCanceledException)
-        {
-            // Each file dropped before the stop was dropped whole, and every one of them downloads again.
-            _toasts.Show($"Stopped reclaiming space from the store on {row.VolumeRoot}", ToastSeverity.Warning);
-            await RefreshUsageAsync();
-
-            return;
-        }
-
-        if (ran?.Value is not ContentStoreClearResult result)
-        {
-            return;
-        }
-
-        var freed = $"Freed {ByteSize.Describe(result.BytesReclaimed)} from the store on {row.VolumeRoot}";
-
-        _toasts.Show(
-            result.Failed > 0 ? $"{freed}. {Files(result.Failed, "file")} in use {(result.Failed == 1 ? "was" : "were")} not removed." : freed,
-            result.Failed > 0 ? ToastSeverity.Warning : ToastSeverity.Info);
-
-        await RefreshUsageAsync();
-    }
-
-    /// <summary>
-    /// Sends the files sync rescued into this store to the Recycle Bin.
-    /// </summary>
-    /// <remarks>
-    /// Asked about first: a quarantined file is precisely a mod that <em>no</em> repo registers, which
-    /// is why it was moved rather than deleted.
-    /// </remarks>
-    [RelayCommand(CanExecute = nameof(CanManage))]
-    public async Task EmptyQuarantine(ContentStoreViewModel row)
-    {
-        if (FindStore(row) is not ContentStore store)
-        {
-            return;
-        }
-
-        var confirmation = new ConfirmationModalViewModel(
-            "Move the rescued files to the Recycle Bin?",
-            $"The files in {store.QuarantinePath} are not in any repo. They are gone once the Recycle Bin is emptied.",
-            IconKind.Warning,
-            "Move to Recycle Bin",
-            "Cancel");
-
-        await _modalService.Show(confirmation);
-
-        if (confirmation.Result is false)
-        {
-            return;
-        }
-
-        using var cancellation = new CancellationTokenSource();
-        using var task = Announce($"Moving rescued files on {row.VolumeRoot} to the Recycle Bin", cancellation.Cancel);
-
-        Ran<long?>? ran;
-
-        try
-        {
-            ran = await RunAsync(() => _maintenance.RecycleQuarantineAsync(store, cancellation.Token, Waiting(task)));
-        }
-        catch (OperationCanceledException)
-        {
-            // Only the wait for the store can be stopped: the move to the Recycle Bin is one step.
-            _toasts.Show($"Stopped moving rescued files on {row.VolumeRoot}", ToastSeverity.Warning);
-
-            return;
-        }
-
-        if (ran is null)
-        {
-            return;
-        }
-
-        if (ran.Value is long recycled)
-        {
-            _toasts.Show($"Moved {ByteSize.Describe(recycled)} of rescued files to the Recycle Bin");
-        }
-        else
-        {
-            await ReportAsync(
-                "Could not move to the Recycle Bin",
-                $"The rescued files are still in {store.QuarantinePath}.");
-        }
-
-        await RefreshUsageAsync();
-    }
-
-    /// <summary>
     /// Empties the machine's image cache. Costs re-fetching thumbnails and nothing else, so it is
     /// the one of these that does not ask first.
     /// </summary>
@@ -674,13 +392,9 @@ public partial class SettingsPageViewModel
 
 
     /// <summary>
-    /// Counts what every store and the image cache are holding, off the UI thread.
+    /// Counts what every store and the image cache are holding, off the UI thread. WPF marshals the
+    /// property changes back to the dispatcher itself.
     /// </summary>
-    /// <remarks>
-    /// A store is measured by walking its whole blob tree and reading a link count per file, which
-    /// on a full one is tens of thousands of handles. WPF marshals the property changes back to the
-    /// dispatcher itself, so nothing here dispatches.
-    /// </remarks>
     private async Task RefreshUsageAsync()
     {
         var rows = Stores.ToList();
@@ -697,8 +411,8 @@ public partial class SettingsPageViewModel
                 // A row with no store behind it is one whose volume was only just chosen and never
                 // saved. Reporting it as empty is true: there is no folder yet.
                 row.Usage = _configuredStores.TryGetValue(row.VolumeRoot, out var store)
-                    ? store.Measure()
-                    : ContentStoreUsage.Empty;
+                    ? store.Scan(null, CancellationToken.None)
+                    : ContentStoreScan.Empty;
             }
 
             imageCache.Usage = _imageCache.Measure();
@@ -772,7 +486,7 @@ public partial class SettingsPageViewModel
         });
     }
 
-    /// <summary>The store a row's buttons act on: the saved one, never the one being typed.</summary>
+    /// <summary>The saved store behind a row, never the one being typed.</summary>
     private ContentStore? FindStore(ContentStoreViewModel row)
     {
         return _configuredStores.GetValueOrDefault(row.VolumeRoot);
@@ -780,13 +494,8 @@ public partial class SettingsPageViewModel
 
     /// <summary>
     /// Runs one piece of housekeeping off the UI thread with the buttons held down, and turns a
-    /// failure into a modal rather than the app's error modal - a store that could not be swept is
-    /// a full disk, not a broken client.
+    /// failure into a modal. A cancellation is let straight through.
     /// </summary>
-    /// <remarks>
-    /// A cancellation is let straight through: stopping a verification pass on purpose is not a
-    /// failure.
-    /// </remarks>
     /// <returns>What the work answered, or null where it failed and the modal has said so.</returns>
     private async Task<Ran<T>?> RunAsync<T>(Func<Task<T>> work)
     {
@@ -817,32 +526,15 @@ public partial class SettingsPageViewModel
     private sealed record Ran<T>(T Value);
 
     /// <summary>
-    /// Puts one store operation on the shell strip for as long as it runs.
+    /// Puts one store operation on the shell strip for as long as it runs, so it stays tracked when
+    /// somebody navigates away.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>The strip is where all progress on this page goes</b>, rather than beside the buttons that
-    /// started it, so it stays tracked when somebody navigates away.
-    /// </para>
-    /// <para>
-    /// It also covers the wait. Each of these claims the store exclusively - they all delete - so an
-    /// apply wanting the same store queues behind them and, less obviously, they queue behind an apply.
-    /// <see cref="Waiting"/> is what says so, and only when it is true.
-    /// </para>
-    /// </remarks>
     private IBackgroundTask Announce(string title, Action? cancel = null)
     {
         return _backgroundTasks.Begin(title, cancel: cancel);
     }
 
-    /// <summary>
-    /// The detail to show while this operation is queued behind something using the same store.
-    /// </summary>
-    /// <remarks>
-    /// Handed to the maintenance call, which invokes it only where the claim could not be had at once
-    /// - so the sentence appears exactly when it is the truth. Whatever the operation reports next
-    /// replaces it, which for a verification pass is its first file.
-    /// </remarks>
+    /// <summary>Shown only while the move is queued behind something using the same store.</summary>
     private static Action Waiting(IBackgroundTask task)
     {
         return () => task.Report("Waiting for an apply to finish");
@@ -865,10 +557,8 @@ public partial class SettingsPageViewModel
     /// typed.
     /// </summary>
     /// <remarks>
-    /// Stores that serve nothing are listed too, deliberately. A disk that used to hold a game keeps
-    /// its cache until something removes it, and a store nothing points at is never swept - eviction
-    /// only ever runs on the store a sync is using - so the page that can empty it is the only thing
-    /// that will.
+    /// Stores that serve nothing are listed too: a disk that held a game keeps its cache until it is
+    /// freed or swept.
     /// </remarks>
     private void RefreshStores()
     {
@@ -1093,6 +783,4 @@ public partial class SettingsPageViewModel
             .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
-
-    private static string Files(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 }

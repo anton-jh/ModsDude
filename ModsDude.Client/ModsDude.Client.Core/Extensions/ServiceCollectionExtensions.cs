@@ -53,6 +53,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IModImportService, ModImportService>();
 
         services.AddSingleton<IContentStoreProvider, ContentStoreProvider>();
+        services.AddSingleton<IContentStoreChanges, ContentStoreChanges>();
         services.AddSingleton<IRecycleBin, ShellRecycleBin>();
         services.AddSingleton<ISyncManifestStore, SyncManifestStore>();
         services.AddSingleton<IDriftService, DriftService>();

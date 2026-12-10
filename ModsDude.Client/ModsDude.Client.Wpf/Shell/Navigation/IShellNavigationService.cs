@@ -19,6 +19,9 @@ public interface IShellNavigationService
     /// <summary>Opens a game's own page under Home. It needs no repo, so it opens for any game.</summary>
     void GoToGame(GameIdentity game);
 
+    /// <summary>Opens the storage page as a sub-page of Settings.</summary>
+    void GoToStorage();
+
     /// <summary>Builds the page on screen again, unless it holds unsaved changes. On the UI thread.</summary>
     void ReloadOpenPage();
 }

@@ -221,7 +221,7 @@ public class HttpModFileDownloaderTests
 
             using (var download = await Open(storage))
             {
-                await store.IngestAsync(download.Content, hash, new SynchronousProgress(reported.Add), CancellationToken.None);
+                await store.IngestAsync(download.Content, hash, new SynchronousProgress<long>(reported.Add), CancellationToken.None);
             }
 
             Assert.Equal(storage.Blob, await File.ReadAllBytesAsync(store.GetBlobPath(hash)));
@@ -262,7 +262,7 @@ public class HttpModFileDownloaderTests
         };
         var reported = new ConcurrentQueue<long>();
 
-        using var download = await Open(storage, options, new SynchronousProgress(reported.Enqueue));
+        using var download = await Open(storage, options, new SynchronousProgress<long>(reported.Enqueue));
 
         // Nothing read yet, and still the bar moves: the window is filling behind the reader.
         var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
@@ -338,11 +338,6 @@ public class HttpModFileDownloaderTests
         return bytes;
     }
 
-
-    private sealed class SynchronousProgress(Action<long> report) : IProgress<long>
-    {
-        public void Report(long value) => report(value);
-    }
 
     private enum Fault { None, ServerError, Truncate, Stall }
 

@@ -36,17 +36,37 @@ public class ModUsageQueryTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task Every_profile_pinning_a_version_is_counted_once()
+    public async Task Every_profile_pinning_a_version_at_its_head_is_listed_once_in_id_order()
     {
         var repoId = await GivenARepoWithAMod("A", "1.0.0");
-        await GivenAProfilePinning(repoId, ("A", "1.0.0"));
-        await GivenAProfilePinning(repoId, ("A", "1.0.0"));
+        var first = await GivenAProfilePinning(repoId, ("A", "1.0.0"));
+        var second = await GivenAProfilePinning(repoId, ("A", "1.0.0"));
 
         using var dbContext = fixture.CreateDbContext();
 
         var usage = (await dbContext.Database.GetModUsageAsync(repoId, null, 100, CancellationToken.None)).Items;
 
-        Assert.Equal(2, Assert.Single(usage).CurrentProfileCount);
+        Assert.Equal(new[] { first, second }.OrderBy(x => x.Value), Assert.Single(usage).HeadProfileIds);
+    }
+
+    [Fact]
+    public async Task An_archived_profile_still_lists_its_head_pins()
+    {
+        var repoId = await GivenARepoWithAMod("A", "1.0.0");
+        var profileId = await GivenAProfilePinning(repoId, ("A", "1.0.0"));
+
+        using (var archiving = fixture.CreateDbContext())
+        {
+            var profile = (await archiving.Profiles.GetAsync(repoId, profileId, CancellationToken.None))!;
+            profile.Archive(DateTimeOffset.UtcNow);
+            await archiving.SaveChangesAsync(CancellationToken.None);
+        }
+
+        using var dbContext = fixture.CreateDbContext();
+
+        var usage = (await dbContext.Database.GetModUsageAsync(repoId, null, 100, CancellationToken.None)).Items;
+
+        Assert.Equal([profileId], Assert.Single(usage).HeadProfileIds);
     }
 
     /// <summary>
@@ -70,7 +90,7 @@ public class ModUsageQueryTests(DatabaseFixture fixture)
 
         Assert.Equal(
             [("1.0.0", 1, 1), ("2.0.0", 0, 1)],
-            usage.Select(x => (x.VersionId.Value, x.CurrentProfileCount, x.PastProfileCount)));
+            usage.Select(x => (x.VersionId.Value, x.HeadProfileIds.Count, x.PastProfileCount)));
     }
 
     /// <summary>
@@ -92,7 +112,7 @@ public class ModUsageQueryTests(DatabaseFixture fixture)
 
         Assert.Equal(
             [("1.0.0", 0, 1), ("2.0.0", 1, 0)],
-            usage.Select(x => (x.VersionId.Value, x.CurrentProfileCount, x.PastProfileCount)));
+            usage.Select(x => (x.VersionId.Value, x.HeadProfileIds.Count, x.PastProfileCount)));
     }
 
     [Fact]

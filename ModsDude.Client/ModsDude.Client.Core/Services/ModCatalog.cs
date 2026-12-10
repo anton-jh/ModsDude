@@ -459,38 +459,15 @@ public sealed class ModCatalog : IDisposable
     /// <summary>A read still running or answered, which every caller shares. A failed one is read again.</summary>
     private static Task<T>? Reusable<T>(Task<T>? load) => load is { IsFaulted: false, IsCanceled: false } ? load : null;
 
-    /// <summary>
-    /// Which registered versions the repo's profiles pin, and how many pin each - in their newest
-    /// revision and in an older one.
-    /// </summary>
-    /// <remarks>
-    /// Read to exhaustion before it is used, deliberately: absence from the listing is what makes a
-    /// version unused, and a half-read listing would call a version unused that a teammate's profile
-    /// picked up on the next page. Deleting on that view is exactly the hazard the endpoint exists
-    /// to remove.
-    /// </remarks>
     private async Task<IReadOnlyDictionary<ModVersionIdentity, ModUsage>> LoadUsageAsync()
     {
-        var usage = new Dictionary<ModVersionIdentity, ModUsage>();
-        string? cursor = null;
+        var listing = await ModUsageListing.ReadAllAsync(_modsClient, _repo.Id, _cancellation.Token);
 
-        do
-        {
-            var page = await _modsClient.GetModUsageV1Async(_repo.Id, cursor, null, _cancellation.Token);
-
-            foreach (var entry in page.Usage)
-            {
-                // Normalized on the way in for the same reason the mod list is: the server holds
-                // whatever casing was registered, and an un-normalized id silently misses its row.
-                usage[new ModVersionIdentity(ModKey.From(entry.ModId), ModVersionKey.From(entry.VersionId))] =
-                    new ModUsage(entry.CurrentProfileCount, entry.PastProfileCount);
-            }
-
-            cursor = page.NextCursor;
-        }
-        while (string.IsNullOrEmpty(cursor) is false);
-
-        return usage;
+        // Normalized on the way in for the same reason the mod list is: the server holds whatever
+        // casing was registered, and an un-normalized id silently misses its row.
+        return listing.ToDictionary(
+            x => new ModVersionIdentity(ModKey.From(x.ModId), ModVersionKey.From(x.VersionId)),
+            x => new ModUsage(x.HeadProfileIds.Count, x.PastProfileCount));
     }
 
     private IReadOnlyList<CatalogModVersion> Merge(
