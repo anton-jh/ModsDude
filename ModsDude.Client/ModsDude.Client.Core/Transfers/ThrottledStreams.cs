@@ -4,14 +4,14 @@ using System.Net.Http.Headers;
 namespace ModsDude.Client.Core.Transfers;
 
 /// <summary>
-/// A response body read under a <see cref="TransferRateLimiter"/>: every read pays for its bytes
+/// A response body read under a <see cref="ITransferThrottle"/>: every read pays for its bytes
 /// before the next one starts.
 /// </summary>
 /// <remarks>
 /// Reads are cut to <see cref="Slice"/>, because the caller's buffer is a megabyte and a megabyte
 /// paid in one go under a slow limit is several seconds of nothing followed by a burst.
 /// </remarks>
-internal sealed class ThrottledReadStream(Stream inner, TransferRateLimiter limiter) : Stream
+internal sealed class ThrottledReadStream(Stream inner, ITransferThrottle limiter) : Stream
 {
     /// <summary>The most a read or write moves before it pays for it.</summary>
     public const int Slice = 64 * 1024;

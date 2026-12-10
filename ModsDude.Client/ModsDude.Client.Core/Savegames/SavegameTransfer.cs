@@ -7,6 +7,7 @@ using ModsDude.Client.Core.Import;
 using ModsDude.Client.Core.Models;
 using ModsDude.Client.Core.ModsDudeServer.Generated;
 using ModsDude.Client.Core.Sync;
+using ModsDude.Client.Core.Transfers;
 
 namespace ModsDude.Client.Core.Savegames;
 
@@ -53,7 +54,7 @@ public sealed class SavegameTransfer(
 
         try
         {
-            using (var download = await downloader.OpenAsync(link.Link, null, ct))
+            using (var download = await downloader.OpenAsync(link.Link, null, TransferPriority.Foreground, ct))
             {
                 // An unknown length goes unchecked, and a disk that fills fails the write instead - still
                 // before the slot is touched.

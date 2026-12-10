@@ -35,9 +35,66 @@ Game folders get hardlinks into the store where the target allows it, and copies
   deletes from a folder holding anything of the user's.
 - Last-use times are marker files under `used/`, never the blob's own timestamp. A blob linked into a
   mod folder *is* that folder's file, and touching it would disturb the manifest.
-- Eviction removes the least recently used blobs, beyond the limit. Only blobs held nowhere else count
-  towards the limit, because evicting a linked blob frees nothing.
+- Eviction removes the least recently used blobs, beyond the limit (`EvictionPlan`). Only blobs held
+  nowhere else count towards the limit, because evicting a linked blob frees nothing. Blobs the mod
+  folders it serves are running, by their manifests, and blobs reserved by downloading ahead are
+  skipped (`StorePins`).
 - A store can be moved to another folder (`ContentStoreMove`).
+- Every blob written or deleted raises `IContentStoreChanges.Changed` with the store's root.
+
+### Store usage
+
+Settings → Storage holds the store settings and shows, per store, where its space goes
+(`StoreUsageService`, `StoreUsageBreakdown`).
+
+- One card assigns a store to each disk with mod folders. Then one card per store: the disks it serves,
+  its folder and size limit, its usage and its actions.
+- The store list is every store serving a disk as assigned on the page, plus every saved store. A disk
+  pointed at a new volume gets a card at once; its usage shows once saved.
+- Saving moves every store whose folder changed, writes the rest, sweeps and measures again.
+- The actions act on the saved store, so they are disabled while the page has unsaved changes or a save
+  is running.
+
+- One scan per store (`ContentStore.Scan`): a walk of the blob tree, reading link counts for four
+  prefix folders at once, sorted by hash afterwards. No blob is hashed; the file name is the hash.
+- While the scan runs, each repo the user is in is read: its registered versions (`IModStore`), its
+  whole usage listing (`ModUsageListing`) and its live and archived profiles.
+- Each blob counts its bytes in one of two columns: **store's own** (link count 1: what the limit
+  counts and what deleting frees) or **shared** (another name points at the same bytes, or the link
+  count can't be read).
+- Each blob lands in the first bucket that applies:
+
+| Bucket | What needs it |
+| --- | --- |
+| Applied in mod folders | A manifest of a mod folder this store serves |
+| Linked elsewhere | Shared, but no manifest accounts for the other name |
+| Live profiles | The head revision of a live profile in any repo |
+| Archived profiles only | Only the head revision of an archived profile |
+| Older revisions only | Only older revisions, including one a savegame pins |
+| In a repo, not pinned | Registered, pinned by nothing |
+| Not in your repos | No repo the user is in has the hash. It may not be downloadable again |
+| Unknown while offline | Offline, so the repos weren't read |
+
+- A head profile the snapshot doesn't know counts as live.
+- Every claim on a blob is listed with it, not only the winning one.
+- The page also shows what the next sweep would drop, temporary files and rescued files.
+- A store is measured when the page opens, and again a second after a blob lands in or leaves it, a
+  mod folder is applied, or profiles change.
+
+**Free unused space** deletes the store's own blobs in the archived, older, unpinned and not-in-repos
+buckets, and the temporary files. It needs the server.
+
+1. Read the repos again.
+2. Take the store's exclusive lease, waiting for applies (`ContentStoreMaintenance.FreeAsync`).
+3. List the blobs again and recompute the buckets inside the lease.
+4. Delete one blob at a time, reading its link count again right before; a shared one is skipped.
+
+The confirmation lists each bucket's files and bytes, and says when files can't be downloaded again.
+Cancelling between files leaves a valid store, and running it again converges. A file that won't
+delete is counted and logged. A profile saved between steps 1 and 2 can cost one download, never data.
+
+The page also offers **Verify store** (below) and moving the store's **rescued files** to the Recycle
+Bin.
 
 ### Hardlinks
 
@@ -49,8 +106,8 @@ Blobs stay writable. Marking them read-only would block the harmless rename-over
 do on Windows. Rewrites are detected instead. `StoreIntegrityService` runs before every plan and on every
 drift check. It compares each mod-folder file's size and time with the manifest. For a file that changed,
 it checks whether the file is still the store blob itself, and if so, hashes the blob. A rewritten blob is
-marked suspect in the manifest, evicted and downloaded again. Settings can also verify a whole store
-(`ContentStoreMaintenance.VerifyAsync`).
+marked suspect in the manifest, evicted and downloaded again. The Storage page can also verify a whole
+store (`ContentStoreMaintenance.VerifyAsync`).
 
 ### Planning
 
@@ -93,7 +150,8 @@ only files ModsDude installed, or that sit at a name the layout is about to use,
 
 1. Check the game isn't running, take a shared lease on the stores, and check the disk space again.
 2. **Fetch** everything the plan needs into the store (`ModFetcher`): from any store on the machine
-   first, otherwise downloaded. Large files download as parallel ranged requests, reassembled into one
+   first, otherwise downloaded. A blob already being fetched into the same store, by another apply or
+   by downloading ahead, is joined rather than fetched twice (`ContentFetchGate`). Large files download as parallel ranged requests, reassembled into one
    ordered stream so verification has a single path. Each range is pinned to the first answer's strong
    ETag; a file served without one, as some remote sources do, downloads as one request.
    A range refused because the ETag moved is asked for again unpinned, and the download carries on when
@@ -200,6 +258,44 @@ Home's repo row follows the same split: a game whose drifted folders are all onl
 "Update to revision N" as its one button; any other drift offers Review into the mod editor. The sync chip
 says Drifted in both cases.
 
+### Downloading ahead
+
+`DownloadAheadService` fills the stores with a followed profile's new head revision in the background,
+so the apply that follows only links files. It writes nothing but the stores.
+
+- **Target** (`DownloadAheadTargets`): a game following a profile at head, where a mod folder was last
+  applied from an older revision of that profile.
+- **Never a target:**
+  - a pinned game (a savegame held in compatibility mode, or following a friend who has one);
+  - a folder never applied, or applied from another profile;
+  - a gone repo;
+  - a head the client hasn't read.
+- **Runs while** the setting is on (`ClientSettings.DownloadAhead`, default on), the server answers
+  and the connection isn't metered (`INetworkCostMonitor`). A running game doesn't stop it.
+- **One loop** wakes on the profile poll, game and binding changes, applies, settings, connection and
+  network changes. It waits 2 seconds for the burst to end, then reconciles:
+  1. compute the targets and read each revision's pins (once per revision);
+  2. list what each serving store is missing (`DownloadAheadPlan`);
+  3. drop a store whose missing bytes don't fit inside its limit after a sweep, or would leave less than
+     5 GB free on the disk. That answer is kept for 15 minutes, or until what the store needs changes;
+  4. reserve every blob the targets need in `StorePins`;
+  5. cancel blobs no longer wanted and start new ones, two at a time.
+- **A revision that moves mid-download** keeps the blobs both revisions share. Blobs of the old revision
+  stay in the store as ordinary least-recently-used entries.
+- **Speed:** a blob nobody else waits for pays into the download-ahead limit as well as the download limit
+  (`TransferPriority`). An apply that joins it lifts that at once.
+- **Leases:** each blob holds a yieldable shared lease on the stores. Maintenance waiting for an exclusive
+  lease asks it to give way; it lets go, queues behind, and starts that blob again.
+- **When nothing is left downloading**, it sweeps the stores, keeping what is reserved.
+- **Progress strip:** one task per revision, "Downloading ahead for 'Profile'". Cancel holds that revision
+  back until the targets change; what was stored stays.
+- **Failures:** a file that fails waits 1, then 5, then 15 minutes before trying again, and shows in the
+  background-problem notice while it waits. A file the server doesn't have is left to the apply and not
+  counted. A store that can't be used, or doesn't fit, is skipped silently and logged.
+- Reservations are in memory. Offline or metered, they stay; turned off, they go. After a restart, blobs
+  downloaded ahead are still the most recently used, so a sweep drops them last until the service
+  reserves them again.
+
 ### Leases
 
 `ResourceLeases` lets work claim resources, not pages. Each key is spelled once, in `ResourceKeys`:
@@ -212,13 +308,25 @@ says Drifted in both cases.
 
 Applies, imports, saves, savegame operations and settings changes take the leases they need. A busy
 folder, repo, profile or savegame is **refused, not queued**, and the UI says what holds it. Stores are
-different: applies wait for a shared lease, maintenance waits for an exclusive one, and the eviction after
-an apply is skipped while the store is busy.
+different: applies wait for a shared lease, maintenance (verify, free, move, rescued files) waits for an
+exclusive one, and the sweeps skip a busy store.
+
+Downloading ahead takes a **yieldable** shared lease (`AcquireYieldableSharedAsync`). An exclusive claim
+that waits asks its holders to give way; one that only tries does not. A yieldable lease is not work at
+stake, so quitting doesn't list it.
 
 ## Decisions
 
 **Content addressing is the security boundary.** All isolation between repos comes from looking up by
 hash and verifying every write. One lookup by mod ID or one unverified write would break it.
+
+**Count space by link count, attribute it by manifest and repo.** Whether deleting a blob frees anything
+is a fact of the file system, so the link count decides which column its bytes are in. The manifests and
+repos only say what needs it, and when they disagree with the link count (a shared blob no manifest
+names) the page says so instead of guessing.
+
+**Free unused space recomputes inside the lease.** The page's numbers are a snapshot; the delete acts only
+on a listing taken while no apply can link or fetch a blob.
 
 **One store per disk, not per repo.** Hardlinks only work within a volume, and a mod shared by five repos
 should be on disk once. Storing on another disk is the user's choice of space against time.
@@ -253,6 +361,14 @@ and gets fixed, instead of being forgotten.
 **Lock resources, not pages, and refuse rather than wait.** A page can be left while its work carries on.
 Queuing would hide why nothing is happening; refusing names the holder. Store leases are the exception,
 because store maintenance is short and invisible to the user.
+
+**Download ahead only what a followed head needs.** A followed profile's new head is very likely the next
+apply. A friend's activity, a pinned revision or the repo's full mod set would download gigabytes nobody
+may use, so they are left to the apply or the check-out.
+
+**Downloading ahead gives way to everything.** It runs in the background with nobody waiting, so it yields
+its store lease to maintenance, its speed to an apply that joins it, and its place in the store to the
+limit. Whatever it skips, the apply still downloads.
 
 **Never touch a running game.** A game holding its files open can corrupt them or its own state.
 Checking at plan time and again just before writing catches a game started in between.

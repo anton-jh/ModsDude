@@ -69,7 +69,6 @@ internal sealed class SyncFixture : IDisposable
             new FakeStoreProvider(ServingStore, OtherStore),
             Manifests,
             RecycleBin,
-            new FakeModFolders(folders),
             Held,
             Held,
             Leases,
@@ -77,6 +76,8 @@ internal sealed class SyncFixture : IDisposable
             Guard,
             new DiskSpaceGuard(DiskSpace),
             Integrity,
+            new StorePins(new FakeModFolders(folders), new FakeStoreProvider(ServingStore, OtherStore), Manifests, NullLogger<StorePins>.Instance),
+            FetchGate,
             TimeProvider.System,
             NullLogger<ModSyncService>.Instance);
     }
@@ -90,6 +91,7 @@ internal sealed class SyncFixture : IDisposable
     public SyncManifestStore Manifests { get; }
     public DriftService Drift { get; }
     public FakeHeldSavegames Held { get; }
+    public ContentFetchGate FetchGate { get; } = new();
     public StoreIntegrityService Integrity { get; }
 
     /// <summary>

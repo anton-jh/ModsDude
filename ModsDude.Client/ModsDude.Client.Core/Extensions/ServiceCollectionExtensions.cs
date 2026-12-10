@@ -53,6 +53,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IModImportService, ModImportService>();
 
         services.AddSingleton<IContentStoreProvider, ContentStoreProvider>();
+        services.AddSingleton<IContentStoreChanges, ContentStoreChanges>();
+        services.AddSingleton<IContentFetchGate, ContentFetchGate>();
+        services.AddSingleton<IStorePins, StorePins>();
         services.AddSingleton<IRecycleBin, ShellRecycleBin>();
         services.AddSingleton<ISyncManifestStore, SyncManifestStore>();
         services.AddSingleton<IDriftService, DriftService>();
@@ -66,6 +69,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Disks.IDiskSpaceGuard, Disks.DiskSpaceGuard>();
         services.AddSingleton<IContentStoreMaintenance, ContentStoreMaintenance>();
         services.AddSingleton<IContentStoreTidier, ContentStoreTidier>();
+
+        // Only if nothing else has: a Windows client registers one that asks the connection's cost.
+        services.TryAddSingleton<Connectivity.INetworkCostMonitor, Connectivity.UnmeteredNetwork>();
         services.AddSingleton<Savegames.ISavegamePacker, Savegames.SavegamePacker>();
 
         // StateStore itself is registered by the host (App.xaml.cs), so this only names the seam the

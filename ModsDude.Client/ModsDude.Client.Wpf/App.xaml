@@ -25,6 +25,7 @@
                 <ResourceDictionary Source="Savegames/SavegamesTemplates.xaml"/>
                 <ResourceDictionary Source="Games/GamesTemplates.xaml"/>
                 <ResourceDictionary Source="Settings/SettingsTemplates.xaml"/>
+                <ResourceDictionary Source="Storage/StorageTemplates.xaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

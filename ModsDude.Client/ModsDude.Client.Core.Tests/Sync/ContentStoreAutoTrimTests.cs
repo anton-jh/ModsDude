@@ -19,9 +19,6 @@ namespace ModsDude.Client.Core.Tests.Sync;
 /// This is the pass that closes those, and the first of them is what these tests are mostly about:
 /// the orphaned store is the one that quietly holds a whole uninstalled game.
 /// </para>
-/// <para>
-/// It used to be a button labelled "Sweep to limit", which is the same work offered as a chore.
-/// </para>
 /// </remarks>
 public class ContentStoreAutoTrimTests
 {
@@ -41,7 +38,7 @@ public class ContentStoreAutoTrimTests
         var reclaimed = await maintenance.SweepAllAsync(CancellationToken.None);
 
         Assert.True(reclaimed > 0);
-        Assert.Equal(0, store.Measure().Entries);
+        Assert.Empty(store.Scan(null, CancellationToken.None).Entries);
     }
 
     [Fact]
@@ -55,11 +52,11 @@ public class ContentStoreAutoTrimTests
         var maintenance = Build(root, store);
 
         Assert.Equal(0, await maintenance.SweepAllAsync(CancellationToken.None));
-        Assert.Equal(3, store.Measure().Entries);
+        Assert.Equal(3, store.Scan(null, CancellationToken.None).Entries.Count);
     }
 
     /// <summary>
-    /// The gap the button never really covered either: a store that no longer serves any mod folder
+    /// A store that no longer serves any mod folder
     /// is never reached by a sync's own sweep, and it is exactly the store holding an uninstalled
     /// game's whole cache.
     /// </summary>
@@ -75,7 +72,7 @@ public class ContentStoreAutoTrimTests
         var maintenance = new ContentStoreMaintenance(
             new FakeStoreProvider(store),
             new FakeModFolders(),
-            new SyncManifestStore(root.CreateSubdirectory("manifests")),
+            new StorePins(new FakeModFolders(), new FakeStoreProvider(store), new SyncManifestStore(root.CreateSubdirectory("manifests")), NullLogger<StorePins>.Instance),
             new ResourceLeases(),
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
@@ -83,7 +80,7 @@ public class ContentStoreAutoTrimTests
             NullLogger<ContentStoreMaintenance>.Instance);
 
         Assert.True(await maintenance.SweepAllAsync(CancellationToken.None) > 0);
-        Assert.Equal(0, store.Measure().Entries);
+        Assert.Empty(store.Scan(null, CancellationToken.None).Entries);
     }
 
     [Fact]
@@ -98,7 +95,7 @@ public class ContentStoreAutoTrimTests
         var maintenance = new ContentStoreMaintenance(
             new FakeStoreProvider(store),
             new FakeModFolders(),
-            new SyncManifestStore(root.CreateSubdirectory("manifests")),
+            new StorePins(new FakeModFolders(), new FakeStoreProvider(store), new SyncManifestStore(root.CreateSubdirectory("manifests")), NullLogger<StorePins>.Instance),
             new ResourceLeases(),
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
@@ -108,7 +105,7 @@ public class ContentStoreAutoTrimTests
         await session.StopAllAsync(CancellationToken.None);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => maintenance.SweepAllAsync(CancellationToken.None));
-        Assert.Equal(2, store.Measure().Entries);
+        Assert.Equal(2, store.Scan(null, CancellationToken.None).Entries.Count);
     }
 
     /// <summary>
@@ -140,7 +137,7 @@ public class ContentStoreAutoTrimTests
         var maintenance = new ContentStoreMaintenance(
             new FakeStoreProvider(store),
             new FakeModFolders(new GameModFolder(_target, modFolder)),
-            manifests,
+            new StorePins(new FakeModFolders(new GameModFolder(_target, modFolder)), new FakeStoreProvider(store), manifests, NullLogger<StorePins>.Instance),
             new ResourceLeases(),
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
@@ -174,7 +171,7 @@ public class ContentStoreAutoTrimTests
         var maintenance = new ContentStoreMaintenance(
             new FakeStoreProvider(store),
             new FakeModFolders(),
-            new SyncManifestStore(root.CreateSubdirectory("manifests")),
+            new StorePins(new FakeModFolders(), new FakeStoreProvider(store), new SyncManifestStore(root.CreateSubdirectory("manifests")), NullLogger<StorePins>.Instance),
             leases,
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
@@ -183,7 +180,7 @@ public class ContentStoreAutoTrimTests
 
         // Returns rather than blocking, and leaves the store as it found it.
         Assert.Equal(0, await maintenance.SweepAllAsync(CancellationToken.None));
-        Assert.Equal(2, store.Measure().Entries);
+        Assert.Equal(2, store.Scan(null, CancellationToken.None).Entries.Count);
     }
 
     [Fact]
@@ -199,7 +196,7 @@ public class ContentStoreAutoTrimTests
         var maintenance = new ContentStoreMaintenance(
             new FakeStoreProvider(store),
             new FakeModFolders(),
-            new SyncManifestStore(root.CreateSubdirectory("manifests")),
+            new StorePins(new FakeModFolders(), new FakeStoreProvider(store), new SyncManifestStore(root.CreateSubdirectory("manifests")), NullLogger<StorePins>.Instance),
             leases,
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
@@ -257,7 +254,7 @@ public class ContentStoreAutoTrimTests
         return new ContentStoreMaintenance(
             new FakeStoreProvider(store),
             new FakeModFolders(new GameModFolder(_target, root.CreateSubdirectory("mods"))),
-            new SyncManifestStore(root.CreateSubdirectory("manifests")),
+            new StorePins(new FakeModFolders(new GameModFolder(_target, root.CreateSubdirectory("mods"))), new FakeStoreProvider(store), new SyncManifestStore(root.CreateSubdirectory("manifests")), NullLogger<StorePins>.Instance),
             new ResourceLeases(),
             recycleBin ?? new FakeRecycleBin(),
             new FakeStoreIntegrity(),

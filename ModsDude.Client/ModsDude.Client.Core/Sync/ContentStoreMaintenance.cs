@@ -19,30 +19,13 @@ public sealed record StoreVerificationReport(
     IReadOnlyList<AffectedModFolder> Affected);
 
 /// <summary>
-/// Everything done to a content store that is not a sync: keeping it inside its limit, checking it is
-/// still what it claims to be, and giving its space back.
+/// Everything done to a content store that is not a sync. <see cref="SweepAllAsync"/> runs unasked and
+/// skips busy stores; the rest are user actions, which wait for the store's exclusive lease.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>The split here is who asked.</b> <see cref="SweepAllAsync"/> is the app keeping the promise the
-/// size limit makes, so it runs on its own and skips anything busy; the rest are things a person
-/// pressed, so they wait, they report, and they ask first where the answer is not obvious.
-/// </para>
-/// <para>
-/// The user-facing half exists because a store fills a disk quietly, and because the automatic half
-/// cannot reach everything on its own - a store nothing serves any more is the one somebody is most
-/// likely to want gone, and no sync will ever visit it.
-/// </para>
-/// <para>
-/// Nothing here can lose data: every blob is registered in some repo and re-downloadable, which is
-/// the same property eviction leans on. The quarantine folder is the exception, which is why
-/// <see cref="RecycleQuarantineAsync"/> is a separate act, and goes through the Recycle Bin.
-/// </para>
-/// </remarks>
 public sealed class ContentStoreMaintenance(
     IContentStoreProvider storeProvider,
     IModFolders modFolders,
-    ISyncManifestStore manifestStore,
+    IStorePins storePins,
     IResourceLeases leases,
     IRecycleBin recycleBin,
     IStoreIntegrityService storeIntegrity,
@@ -99,7 +82,7 @@ public sealed class ContentStoreMaintenance(
                 return 0;
             }
 
-            var result = store.Evict(GetPinnedHashes(store), cancellationToken);
+            var result = store.Evict(storePins.GetPinned(store), cancellationToken);
 
             if (result.EntriesEvicted > 0)
             {
@@ -120,15 +103,19 @@ public sealed class ContentStoreMaintenance(
         }
     }
 
-    public async Task<ContentStoreClearResult> ReclaimAsync(
+    public async Task<ContentStoreFreeResult> FreeAsync(
         ContentStore store,
+        Func<IReadOnlyList<ContentStoreEntry>, IReadOnlyCollection<ContentStoreEntry>> select,
+        IProgress<int>? deleted,
         CancellationToken cancellationToken,
         Action? onWaiting = null)
     {
         using var stop = LinkToSession(cancellationToken);
-        using var lease = await Claim(store, "Reclaiming space from", onWaiting, stop.Token);
+        using var lease = await Claim(store, "Freeing space in", onWaiting, stop.Token);
 
-        return store.Reclaim(stop.Token);
+        return await Task.Run(
+            () => store.Free(select(store.Enumerate(null, stop.Token)), deleted, stop.Token),
+            stop.Token);
     }
 
     public async Task<long?> RecycleQuarantineAsync(
@@ -243,71 +230,9 @@ public sealed class ContentStoreMaintenance(
         }
 
         var bad = new HashSet<string>(corrupt, StringComparer.OrdinalIgnoreCase);
-        var affected = new List<AffectedModFolder>();
 
-        foreach (var folder in modFolders.GetAll())
-        {
-            try
-            {
-                if (FileSystemHelper.ArePathsEqual(storeProvider.GetStoreServing(folder.ModFolder).RootPath, store.RootPath) is false)
-                {
-                    continue;
-                }
-
-                var manifest = manifestStore.TryRead(folder.Target);
-                var hits = manifest?.Entries.Count(x => bad.Contains(x.ContentHash)) ?? 0;
-
-                if (hits > 0)
-                {
-                    affected.Add(new AffectedModFolder(folder.ModFolder, manifest?.ProfileName, hits));
-                }
-            }
-            catch (Exception exception)
-            {
-                // One folder that cannot be resolved costs its name in the report, not the report.
-                logger.LogDebug(exception, "Could not tell whether target {Target} is running a bad blob.", folder.Target);
-            }
-        }
-
-        return affected;
-    }
-
-    /// <summary>
-    /// What the mod folders this store serves are currently running, and therefore what a sweep must
-    /// leave alone.
-    /// </summary>
-    /// <remarks>
-    /// Dropping one of these would not break anything - the file in the mod folder holds its own
-    /// bytes on a copy-served disk and survives losing a name on a hardlinked one - but it would
-    /// guarantee a re-download the next time that profile is applied, which is the opposite of what
-    /// somebody clicking "sweep" is asking for.
-    /// </remarks>
-    private IReadOnlySet<string> GetPinnedHashes(ContentStore store)
-    {
-        var pinned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var folder in modFolders.GetAll())
-        {
-            try
-            {
-                if (FileSystemHelper.ArePathsEqual(storeProvider.GetStoreServing(folder.ModFolder).RootPath, store.RootPath) is false)
-                {
-                    continue;
-                }
-
-                foreach (var entry in manifestStore.TryRead(folder.Target)?.Entries ?? [])
-                {
-                    pinned.Add(entry.ContentHash);
-                }
-            }
-            catch (Exception exception)
-            {
-                // A folder that cannot be resolved to a store contributes no pins, which
-                // costs a possible re-download rather than a failed sweep.
-                logger.LogDebug(exception, "Could not read what target {Target} is running.", folder.Target);
-            }
-        }
-
-        return pinned;
+        return [.. storePins.GetServedManifests(store)
+            .Select(x => new AffectedModFolder(x.ModFolder, x.ProfileName, x.Entries.Count(entry => bad.Contains(entry.ContentHash))))
+            .Where(x => x.Mods > 0)];
     }
 }

@@ -14,6 +14,12 @@ public interface IBackgroundProblemReporter
 {
     /// <summary>Records one absorbed failure. Safe to call from any thread, and never throws.</summary>
     void Report(BackgroundProblem problem);
+
+    /// <summary>
+    /// Sets the count outright, for a problem that is a state rather than a tally: zero resolves it.
+    /// Safe to call from any thread, and never throws.
+    /// </summary>
+    void SetCount(BackgroundProblem problem, int count);
 }
 
 
@@ -30,5 +36,8 @@ public enum BackgroundProblem
     ImageDisplay,
 
     /// <summary>A row or panel could not finish loading what it draws.</summary>
-    DeferredLoad
+    DeferredLoad,
+
+    /// <summary>Mod files could not be downloaded ahead, and wait to be tried again.</summary>
+    DownloadAhead
 }

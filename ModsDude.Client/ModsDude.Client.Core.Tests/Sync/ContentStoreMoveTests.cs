@@ -63,7 +63,7 @@ public sealed class ContentStoreMoveTests : IDisposable
 
         await Move().RunAsync(sameVolume: false, CancellationToken.None);
 
-        Assert.Equal(lastUsed, Assert.Single(new ContentStore("C:\\", _destination, _oneGigabyte).Enumerate()).LastUsedUtc);
+        Assert.Equal(lastUsed, Assert.Single(new ContentStore("C:\\", _destination, _oneGigabyte).Enumerate(null, CancellationToken.None)).LastUsedUtc);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class ContentStoreMoveTests : IDisposable
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => move.RunAsync(sameVolume: false, cancellation.Token));
 
-        Assert.All(_store.Enumerate(), x => Assert.Equal(lastUsed, x.LastUsedUtc));
+        Assert.All(_store.Enumerate(null, CancellationToken.None), x => Assert.Equal(lastUsed, x.LastUsedUtc));
     }
 
     [Fact]

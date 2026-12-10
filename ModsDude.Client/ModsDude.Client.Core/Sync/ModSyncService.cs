@@ -14,9 +14,9 @@ namespace ModsDude.Client.Core.Sync;
 /// The execution order is the safety property. The serving store is filled with everything
 /// <b>this profile</b> needs before anything in the mod folder is touched, so a failure or a
 /// cancellation during the slow part leaves the game exactly as it was, and the destructive phase
-/// only ever runs against a store that already holds what the profile needs. There is no prefetching
-/// of the repo's full mod set - at thousands of registered versions that is tens of gigabytes for
-/// content the user may never activate.
+/// only ever runs against a store that already holds what the profile needs. The repo's full mod set
+/// is never fetched - at thousands of registered versions that is tens of gigabytes for content the
+/// user may never activate. Downloading ahead fetches a followed profile's new head revision only.
 /// </para>
 /// <para>
 /// Everything reports per mod. Two thousand files is minutes of work even on the fast path, and a
@@ -31,7 +31,6 @@ public sealed class ModSyncService(
     IContentStoreProvider storeProvider,
     ISyncManifestStore manifestStore,
     IRecycleBin recycleBin,
-    IModFolders modFolders,
     IHeldSavegames heldSavegames,
     ISavegamePlayAttribution playAttribution,
     IResourceLeases leases,
@@ -39,6 +38,8 @@ public sealed class ModSyncService(
     IGameRunningGuard runningGuard,
     IDiskSpaceGuard diskSpaceGuard,
     IStoreIntegrityService storeIntegrity,
+    IStorePins storePins,
+    IContentFetchGate fetchGate,
     TimeProvider timeProvider,
     ILogger<ModSyncService> logger)
     : IModSyncService
@@ -46,11 +47,9 @@ public sealed class ModSyncService(
     private readonly ModSyncPlanBuilder _planBuilder = new(
         pinsClient, modStore, storeProvider, manifestStore, heldSavegames, fileEditor, runningGuard, recycleBin, storeIntegrity, logger);
 
-    private readonly ModFetcher _fetcher = new(filesClient, downloader, storeIntegrity, logger);
-
     private readonly ModSyncExecutor _executor = new(
-        new ModFetcher(filesClient, downloader, storeIntegrity, logger), storeProvider, manifestStore, recycleBin, modFolders, playAttribution, leases,
-        fileEditor, runningGuard, diskSpaceGuard, timeProvider, logger);
+        new ModFetcher(filesClient, downloader, storeIntegrity, fetchGate, logger), manifestStore, recycleBin, storePins,
+        playAttribution, leases, fileEditor, runningGuard, diskSpaceGuard, timeProvider, logger);
 
 
     public event Action<string>? ModFolderChanged
@@ -97,7 +96,7 @@ public sealed class ModSyncService(
 
         foreach (var store in servingStores)
         {
-            var failures = await _fetcher.FetchAsync(
+            var failures = await _executor.Fetcher.FetchAsync(
                 request.RepoId,
                 store,
                 allStores,

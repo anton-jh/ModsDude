@@ -38,8 +38,7 @@
                  not room, the words give way and the button does not. What does not fit is trimmed rather than
                  wrapped, and the full name is in a tooltip. -->
             <Border Grid.Row="0"
-                    Padding="24 16"
-                    MinHeight="84">
+                    Style="{StaticResource SheetHeader}">
 
                 <Grid VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
@@ -65,13 +64,9 @@
                              TextBlock as well as on the link, because the ellipsis of a trimmed name is drawn in the
                              TextBlock's own colour and not the link's. -->
                         <TextBlock Grid.Row="0"
-                                   VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis"
-                                   FontSize="22"
-                                   FontWeight="SemiBold"
                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}">
                             <TextBlock.Style>
-                                <Style TargetType="TextBlock">
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource SheetTitle}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding HasOpenProfile}" Value="True">
                                             <Setter Property="Visibility" Value="Collapsed" />
@@ -118,10 +113,7 @@
 
                             <TextBlock x:Name="BreadcrumbProfile"
                                        Grid.Column="2"
-                                       VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis"
-                                       FontSize="22"
-                                       FontWeight="SemiBold"
+                                       Style="{StaticResource SheetTitle}"
                                        ToolTip="{Binding NavManager.Selected.Title}"
                                        Text="{Binding NavManager.Selected.Title}">
                                 <TextBlock.MaxWidth>
@@ -142,9 +134,7 @@
                                        Grid.Column="2"
                                        Visibility="Hidden"
                                        IsHitTestVisible="False"
-                                       VerticalAlignment="Center"
-                                       FontSize="22"
-                                       FontWeight="SemiBold"
+                                       Style="{StaticResource SheetTitle}"
                                        Text="{Binding NavManager.Selected.Title}">
                                 <TextBlock.MaxWidth>
                                     <MultiBinding Converter="{StaticResource ShareWidth}" ConverterParameter="90;114">
@@ -158,10 +148,7 @@
                                  be declared before the element that refers to it: the repo's limit is what is left once the
                                  separator and the profile's name have taken theirs. -->
                             <TextBlock Grid.Column="0"
-                                       VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis"
-                                       FontSize="22"
-                                       FontWeight="SemiBold"
+                                       Style="{StaticResource SheetTitle}"
                                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                        ToolTip="{Binding RepoName}">
                                 <TextBlock.MaxWidth>

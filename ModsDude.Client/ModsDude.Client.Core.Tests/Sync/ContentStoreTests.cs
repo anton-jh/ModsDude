@@ -36,14 +36,14 @@ public class ContentStoreTests
 
         var store = new ContentStore("C:\\", root.Path, maxSizeBytes: 0);
 
-        store.Reclaim(CancellationToken.None);
+        store.Free([new ContentStoreEntry("abcdef", lookalike, 1, DateTime.UtcNow, IsUniquelyHeld: true)], null, CancellationToken.None);
         store.Evict(new HashSet<string>(), CancellationToken.None);
 
         Assert.True(File.Exists(foreign));
         Assert.True(File.Exists(lookalike));
 
-        // And reports nothing, so the settings page offers nothing to reclaim or empty there.
-        Assert.Equal(ContentStoreUsage.Empty, store.Measure());
+        // And reports nothing, so the storage page offers nothing to free there.
+        Assert.Equal(ContentStoreScan.Empty, store.Scan(null, CancellationToken.None));
     }
 
 
@@ -168,7 +168,7 @@ public class ContentStoreTests
 
         await to.CopyFromAsync(from, hash, null, CancellationToken.None);
 
-        Assert.Equal(lastUsed, Assert.Single(from.Enumerate()).LastUsedUtc);
+        Assert.Equal(lastUsed, Assert.Single(from.Enumerate(null, CancellationToken.None)).LastUsedUtc);
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public class ContentStoreTests
             $"Could not create a hardlink under '{root.Path}'. The temp directory is not on a filesystem " +
             "that supports them, so store accounting cannot be verified here.");
 
-        var entry = Assert.Single(store.Enumerate());
+        var entry = Assert.Single(store.Enumerate(null, CancellationToken.None));
 
         Assert.Equal(hash, entry.Hash);
         Assert.False(entry.IsUniquelyHeld);
@@ -200,7 +200,7 @@ public class ContentStoreTests
         // The store's own name still points at the data - which is what makes uninstalling from a
         // hardlink-served disk free.
         Assert.True(store.Contains(hash));
-        Assert.True(Assert.Single(store.Enumerate()).IsUniquelyHeld);
+        Assert.True(Assert.Single(store.Enumerate(null, CancellationToken.None)).IsUniquelyHeld);
     }
 
     [Fact]
@@ -280,10 +280,10 @@ public class ContentStoreTests
 
         // A hardlinked blob is a mod folder's file, whose time the sync manifest recorded.
         Assert.Equal(blobWritten, File.GetLastWriteTimeUtc(store.GetBlobPath(used)));
-        Assert.Equal(time.GetUtcNow().UtcDateTime, store.Enumerate().Single(x => x.Hash == used).LastUsedUtc);
+        Assert.Equal(time.GetUtcNow().UtcDateTime, store.Enumerate(null, CancellationToken.None).Single(x => x.Hash == used).LastUsedUtc);
 
         // Never used, so its own time stands in, and the used one is now the newer of the two.
-        Assert.Equal(File.GetLastWriteTimeUtc(store.GetBlobPath(unused)), store.Enumerate().Single(x => x.Hash == unused).LastUsedUtc);
+        Assert.Equal(File.GetLastWriteTimeUtc(store.GetBlobPath(unused)), store.Enumerate(null, CancellationToken.None).Single(x => x.Hash == unused).LastUsedUtc);
     }
 
     [Fact]
@@ -313,9 +313,9 @@ public class ContentStoreTests
 
 
     [Fact]
-    public async Task Measuring_separates_what_is_held_from_what_emptying_would_give_back()
+    public async Task Scanning_separates_what_the_store_alone_holds_from_what_it_shares()
     {
-        using var root = new TempDirectory("store-measure");
+        using var root = new TempDirectory("store-scan");
         var modFolder = root.CreateSubdirectory("mods");
         var store = new ContentStore("C:\\", root.CreateSubdirectory("store"), _oneGigabyte);
 
@@ -326,80 +326,139 @@ public class ContentStoreTests
             FileLinks.TryCreateHardLink(Path.Combine(modFolder, "fs25_a.zip"), store.GetBlobPath(installedHash)),
             $"Could not create a hardlink under '{root.Path}'; the accounting cannot be verified here.");
 
-        var usage = store.Measure();
+        var scan = store.Scan(null, CancellationToken.None);
 
-        Assert.Equal(2, usage.Entries);
-        Assert.Equal(Bytes("this one is installed and hardlinked").Length + Bytes("this one is only in the store").Length, usage.TotalBytes);
-
-        // The number the size limit is about, and the only one deleting would actually free: the
-        // hardlinked entry costs no bytes of its own.
-        Assert.Equal(Bytes("this one is only in the store").Length, usage.ReclaimableBytes);
+        Assert.Equal(2, scan.Entries.Count);
+        Assert.Equal(Bytes("this one is only in the store").Length, scan.OwnBytes);
+        Assert.Equal(Bytes("this one is installed and hardlinked").Length, scan.SharedBytes);
     }
 
     [Fact]
-    public async Task Reclaiming_drops_the_unheld_blobs_and_leaves_the_rescued_files_alone()
+    public async Task Scanning_lists_every_blob_in_hash_order_and_reports_each_prefix_folder()
     {
-        using var root = new TempDirectory("store-reclaim");
+        using var root = new TempDirectory("store-scan-order");
+        var store = new ContentStore("C:\\", root.CreateSubdirectory("store"), _oneGigabyte);
+
+        var hashes = new List<string>();
+
+        for (var i = 0; i < 40; i++)
+        {
+            hashes.Add(await Store(store, $"mod number {i}"));
+        }
+
+        var reports = new List<ContentStoreScanProgress>();
+        var scan = store.Scan(new SynchronousProgress<ContentStoreScanProgress>(reports.Add), CancellationToken.None);
+
+        Assert.Equal(hashes.Order(StringComparer.Ordinal), scan.Entries.Select(x => x.Hash));
+
+        var folders = hashes.Select(x => x[..2]).Distinct().Count();
+        Assert.Equal(folders, reports.Max(x => x.FoldersScanned));
+        Assert.All(reports, x => Assert.Equal(folders, x.TotalFolders));
+    }
+
+    [Fact]
+    public async Task A_cancelled_scan_stops()
+    {
+        using var root = new TempDirectory("store-scan-cancel");
+        var store = new ContentStore("C:\\", root.CreateSubdirectory("store"), _oneGigabyte);
+        await Store(store, "a mod");
+
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        Assert.ThrowsAny<OperationCanceledException>(() => store.Scan(null, cancellation.Token));
+    }
+
+    [Fact]
+    public async Task Scanning_reports_rescued_and_temporary_files_apart_from_blobs()
+    {
+        using var root = new TempDirectory("store-scan-extras");
+        var store = new ContentStore("C:\\", root.CreateSubdirectory("store"), _oneGigabyte);
+        await Store(store, "a mod");
+
+        var quarantine = store.GetQuarantineDirectory(DateTimeOffset.UtcNow);
+        Directory.CreateDirectory(quarantine);
+        File.WriteAllText(Path.Combine(quarantine, "rescued.zip"), "rescued");
+        File.WriteAllText(Path.Combine(root.Path, "store", "tmp", "half.part"), "half");
+
+        var scan = store.Scan(null, CancellationToken.None);
+
+        Assert.Single(scan.Entries);
+        Assert.Equal("rescued".Length, scan.QuarantineBytes);
+        Assert.Equal("half".Length, scan.TemporaryBytes);
+    }
+
+    [Fact]
+    public async Task Freeing_deletes_the_given_blobs_and_temporary_files_and_leaves_rescued_files_alone()
+    {
+        using var root = new TempDirectory("store-free");
         var store = new ContentStore("C:\\", root.CreateSubdirectory("store"), _oneGigabyte);
 
         var first = await Store(store, "one mod");
-        var second = await Store(store, "another mod");
+        var kept = await Store(store, "another mod");
 
         var quarantine = store.GetQuarantineDirectory(DateTimeOffset.UtcNow);
         Directory.CreateDirectory(quarantine);
         File.WriteAllText(Path.Combine(quarantine, "something-nobody-registered.zip"), "rescued");
+        File.WriteAllText(Path.Combine(root.Path, "store", "tmp", "half.part"), "half");
 
-        var result = store.Reclaim(CancellationToken.None);
+        var entries = store.Enumerate(null, CancellationToken.None);
+        var result = store.Free([.. entries.Where(x => x.Hash == first)], null, CancellationToken.None);
 
-        Assert.Equal(2, result.EntriesDeleted);
+        Assert.Equal(1, result.EntriesDeleted);
         Assert.Equal(0, result.Failed);
+        Assert.Equal(Bytes("one mod").Length + "half".Length, result.BytesFreed);
         Assert.False(store.Contains(first));
-        Assert.False(store.Contains(second));
-
-        // The one part of a store that nothing can fetch back, so reclaiming never touches it -
-        // deleting it is a separate act with its own question.
+        Assert.True(store.Contains(kept));
         Assert.True(File.Exists(Path.Combine(quarantine, "something-nobody-registered.zip")));
-        Assert.True(store.Measure().QuarantineBytes > 0);
     }
 
-    /// <summary>
-    /// The whole of what separates reclaiming from emptying.
-    /// </summary>
-    /// <remarks>
-    /// An entry hardlinked into a mod folder is one file under two names, so deleting the store's name
-    /// frees not a single byte - the folder still holds the data. Dropping it would buy a guaranteed
-    /// re-download for nothing, which is exactly what the old "Empty store" did to everything a
-    /// profile was running while offering only the reclaimable figure back.
-    /// </remarks>
     [Fact]
-    public async Task Reclaiming_keeps_what_a_mod_folder_is_running()
+    public async Task Freeing_skips_a_blob_a_mod_folder_has_linked_since_it_was_listed()
     {
-        using var root = new TempDirectory("store-reclaim-installed");
+        using var root = new TempDirectory("store-free-linked");
         var modFolder = root.CreateSubdirectory("mods");
         var store = new ContentStore("C:\\", root.CreateSubdirectory("store"), _oneGigabyte);
 
-        var installed = await Store(store, "this one is installed and hardlinked");
-        var spare = await Store(store, "this one is only in the store");
+        var hash = await Store(store, "listed while only the store held it");
+        var listed = store.Enumerate(null, CancellationToken.None);
 
         Assert.True(
-            FileLinks.TryCreateHardLink(Path.Combine(modFolder, "fs25_a.zip"), store.GetBlobPath(installed)),
-            $"Could not create a hardlink under '{root.Path}'; the distinction cannot be verified here.");
+            FileLinks.TryCreateHardLink(Path.Combine(modFolder, "fs25_a.zip"), store.GetBlobPath(hash)),
+            $"Could not create a hardlink under '{root.Path}'.");
 
-        var reclaimable = store.Measure().ReclaimableBytes;
+        var result = store.Free(listed, null, CancellationToken.None);
 
-        var result = store.Reclaim(CancellationToken.None);
+        Assert.Equal(0, result.EntriesDeleted);
+        Assert.True(store.Contains(hash));
+    }
 
-        // Only the spare one goes, and what came back is exactly what was offered.
-        Assert.Equal(1, result.EntriesDeleted);
-        Assert.Equal(reclaimable, result.BytesReclaimed);
-        Assert.Equal(Bytes("this one is only in the store").Length, result.BytesReclaimed);
+    [Fact]
+    public async Task Freeing_again_after_a_cancel_reaches_the_same_end()
+    {
+        using var root = new TempDirectory("store-free-cancel");
+        var store = new ContentStore("C:\\", root.CreateSubdirectory("store"), _oneGigabyte);
 
-        Assert.True(store.Contains(installed));
-        Assert.False(store.Contains(spare));
+        for (var i = 0; i < 5; i++)
+        {
+            await Store(store, $"mod {i}");
+        }
 
-        // And the mod folder is untouched either way - which was true of emptying too, but emptying
-        // left the next sync to fetch this back for no gain at all.
-        Assert.True(File.Exists(Path.Combine(modFolder, "fs25_a.zip")));
+        using var cancellation = new CancellationTokenSource();
+        var entries = store.Enumerate(null, CancellationToken.None);
+
+        Assert.ThrowsAny<OperationCanceledException>(() => store.Free(
+            entries,
+            new SynchronousProgress<int>(deleted => { if (deleted == 2) cancellation.Cancel(); }),
+            cancellation.Token));
+
+        Assert.Equal(3, store.Enumerate(null, CancellationToken.None).Count);
+
+        store.Free(store.Enumerate(null, CancellationToken.None), null, CancellationToken.None);
+        var again = store.Free(entries, null, CancellationToken.None);
+
+        Assert.Empty(store.Enumerate(null, CancellationToken.None));
+        Assert.Equal(0, again.EntriesDeleted);
     }
 
     private static async Task<string> Store(ContentStore store, string content)

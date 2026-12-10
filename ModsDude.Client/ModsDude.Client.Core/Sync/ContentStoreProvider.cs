@@ -25,7 +25,8 @@ public interface IContentStoreProvider
 public sealed class ContentStoreProvider(
     IClientSettingsRepository settingsRepository,
     ILogger<ContentStore> storeLogger,
-    TimeProvider time)
+    TimeProvider time,
+    IContentStoreChanges changes)
     : IContentStoreProvider
 {
     public ContentStore GetStoreServing(string path)
@@ -65,6 +66,7 @@ public sealed class ContentStoreProvider(
             configured?.Path ?? ContentStoreSettings.GetDefaultPath(volumeRoot),
             configured?.MaxSizeBytes ?? ContentStoreSettings.DefaultMaxSizeBytes,
             storeLogger,
-            time);
+            time,
+            changes);
     }
 }

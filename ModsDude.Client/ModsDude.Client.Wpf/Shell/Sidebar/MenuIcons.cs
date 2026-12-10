@@ -27,6 +27,10 @@ internal static class MenuIcons
     public const string Saves = "\xE74E";
     public const string Game = "\xE7FC";
 
+    // Settings
+    public const string General = "\xE9E9";
+    public const string Storage = "\xEDA2";
+
     // Profile
     public const string History = "\xE81C";
 

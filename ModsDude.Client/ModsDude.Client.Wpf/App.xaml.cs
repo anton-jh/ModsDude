@@ -21,11 +21,14 @@ using ModsDude.Client.Core.Savegames;
 using ModsDude.Client.Core.Services;
 using ModsDude.Client.Core.Sessions;
 using ModsDude.Client.Core.Startup;
+using ModsDude.Client.Core.Storage;
 using ModsDude.Client.Core.Stores;
 using ModsDude.Client.Core.Sync;
+using ModsDude.Client.Core.Sync.DownloadAhead;
 using ModsDude.Client.Core.Updates;
 using ModsDude.Client.Core.Users;
 using ModsDude.Client.Wpf.Account;
+using ModsDude.Client.Wpf.DownloadAhead;
 using ModsDude.Client.Wpf.Friends;
 using ModsDude.Client.Wpf.Games;
 using ModsDude.Client.Wpf.Home;
@@ -43,16 +46,17 @@ using ModsDude.Client.Wpf.Shared;
 using ModsDude.Client.Wpf.Shared.Behaviors;
 using ModsDude.Client.Wpf.Shell;
 using ModsDude.Client.Wpf.Shell.AccountBlock;
-using ModsDude.Client.Wpf.Shell.Offline;
-using ModsDude.Client.Wpf.Shell.SignIn;
 using ModsDude.Client.Wpf.Shell.BackgroundTasks;
 using ModsDude.Client.Wpf.Shell.Diagnostics;
 using ModsDude.Client.Wpf.Shell.Modals;
 using ModsDude.Client.Wpf.Shell.Navigation;
 using ModsDude.Client.Wpf.Shell.Notices;
+using ModsDude.Client.Wpf.Shell.Offline;
+using ModsDude.Client.Wpf.Shell.SignIn;
 using ModsDude.Client.Wpf.Shell.Toasts;
 using ModsDude.Client.Wpf.Shell.Tray;
 using ModsDude.Client.Wpf.Shell.Updates;
+using ModsDude.Client.Wpf.Storage;
 using System.IO;
 using System.Windows;
 
@@ -72,6 +76,7 @@ public partial class App : Application
     private IGameConnectionToasts? _gameConnectionToasts;
     private IContentStoreTidier? _storeTidier;
     private IModMetadataBackfillRunner? _metadataBackfill;
+    private IDownloadAheadReporter? _downloadAhead;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -366,6 +371,9 @@ public partial class App : Application
         _playSessionWatcher = _serviceProvider.GetRequiredService<IPlaySessionWatcher>();
         _playSessionWatcher.Start();
 
+        _downloadAhead = _serviceProvider.GetRequiredService<IDownloadAheadReporter>();
+        _downloadAhead.Start();
+
         _serviceProvider.GetRequiredService<IAppUpdater>().Start();
 
         return trayUp;
@@ -391,6 +399,7 @@ public partial class App : Application
         Interlocked.Exchange(ref _changeWatcher, null)?.Dispose();
         Interlocked.Exchange(ref _reconnectWatcher, null)?.Dispose();
         Interlocked.Exchange(ref _playSessionWatcher, null)?.Dispose();
+        Interlocked.Exchange(ref _downloadAhead, null)?.Dispose();
         Interlocked.Exchange(ref _gameConnectionToasts, null)?.Dispose();
         Interlocked.Exchange(ref _storeTidier, null)?.Dispose();
         Interlocked.Exchange(ref _metadataBackfill, null)?.Dispose();
@@ -508,6 +517,8 @@ public partial class App : Application
 
         services.AddFactory<MainPageViewModel>();
         services.AddFactory<SettingsPageViewModel>();
+        services.AddFactory<GeneralSettingsPageViewModel>();
+        services.AddFactory<StoragePageViewModel>();
         services.AddFactory<AccountPageViewModel>();
         services.AddSingleton<RepoAdminPageViewModel.Factory>();
         services.AddSingleton<RepoOverviewPageViewModel.Factory>();
@@ -657,8 +668,14 @@ public partial class App : Application
         services.AddSingleton<IRepoStore, RepoStore>();
         services.AddSingleton<IProfileStore, ProfileStore>();
         services.AddSingleton<IModStore, ModStore>();
+        services.AddSingleton<IStoreUsageService, StoreUsageService>();
         services.AddSingleton<IModMetadataBackfill, ModMetadataBackfill>();
         services.AddSingleton<IModMetadataBackfillRunner, ModMetadataBackfillRunner>();
+        services.AddSingleton<IDownloadAheadFacts, DownloadAheadFacts>();
+        services.AddSingleton<IDownloadAheadService, DownloadAheadService>();
+        services.AddSingleton<IUserScopedState>(sp => sp.GetRequiredService<IDownloadAheadService>());
+        services.AddSingleton<IDownloadAheadReporter, DownloadAheadReporter>();
+        services.AddSingleton<INetworkCostMonitor, WindowsNetworkCostMonitor>();
         services.AddSingleton<IProfileService, ProfileService>();
         services.AddSingleton<IMembershipService, MembershipService>();
         services.AddSingleton<IInviteService, InviteService>();

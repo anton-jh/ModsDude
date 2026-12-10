@@ -1,0 +1,233 @@
+<shared:AppPage x:Class="ModsDude.Client.Wpf.Storage.StoragePage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:shared="clr-namespace:ModsDude.Client.Wpf.Shared"
+      xmlns:navigation="clr-namespace:ModsDude.Client.Wpf.Shell.Navigation"
+      xmlns:storage="clr-namespace:ModsDude.Client.Wpf.Storage"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      mc:Ignorable="d"
+      d:DesignHeight="450" d:DesignWidth="800"
+      d:DataContext="{d:DesignInstance storage:StoragePageViewModel, IsDesignTimeCreatable=False}"
+      Title="StoragePage">
+
+    <Grid RowDefinitions="*, auto">
+
+        <Border Style="{StaticResource PageBody}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Orientation="Vertical" Style="{StaticResource PageColumn}">
+
+                    <navigation:PageTitle Text="Storage" />
+
+                    <shared:Surface Style="{StaticResource Card}">
+                        <GroupBox Header="Mod storage" Padding="0 16 0 16">
+                            <StackPanel Orientation="Vertical">
+
+                                <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"
+                                           Text="Each disk with mod folders keeps downloaded mods in a store: its own, or one on another disk." />
+
+                                <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"
+                                           Margin="0 16 0 0"
+                                           Visibility="{Binding HasNoVolumes, Converter={StaticResource BoolToVisibilityConverter}}"
+                                           Text="No mod folders. Connect a game first." />
+
+                                <ItemsControl ItemsSource="{Binding ModFolderVolumes}" Margin="0 8 0 0" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type storage:VolumeAssignmentViewModel}">
+                                            <StackPanel Orientation="Vertical" Margin="0 16 0 0">
+                                                <TextBlock FontWeight="SemiBold" Text="{Binding VolumeRoot}" />
+                                                <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                           Text="{Binding ModFolderSummary}" />
+
+                                                <ComboBox Width="420" HorizontalAlignment="Left" Margin="0 12 0 0"
+                                                          AutomationProperties.Name="{Binding VolumeRoot}"
+                                                          ItemsSource="{Binding Options}"
+                                                          DisplayMemberPath="Description"
+                                                          SelectedValuePath="VolumeRoot"
+                                                          SelectedValue="{Binding ServingVolume, Mode=TwoWay}" />
+
+                                                <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                           TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"
+                                                           Margin="0 8 0 0"
+                                                           Text="{Binding TradeOff}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                            </StackPanel>
+                        </GroupBox>
+                    </shared:Surface>
+
+                    <ItemsControl ItemsSource="{Binding Stores}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type storage:StoreViewModel}">
+                                <shared:Surface Style="{StaticResource Card}" Margin="0 16 0 0"
+                                                AutomationProperties.Name="{Binding VolumeRoot}">
+                                    <GroupBox Header="{Binding VolumeRoot}" Padding="0 16 0 16">
+                                        <StackPanel Orientation="Vertical">
+
+                                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       Text="{Binding ServedSummary}" />
+
+                                            <Label Content="Folder" Margin="0 12 0 8" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Content="Select folder" Command="{Binding PickPathCommand}" />
+                                                <TextBox Text="{Binding Path, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="320" Margin="8 0 0 0"
+                                                         AutomationProperties.Name="Folder" />
+                                            </StackPanel>
+
+                                            <Label Content="Maximum size (GB)" Margin="0 12 0 8" />
+                                            <TextBox Width="120" HorizontalAlignment="Left"
+                                                     AutomationProperties.Name="Maximum size (GB)"
+                                                     Text="{Binding MaxSizeGigabytes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       Margin="0 4 0 0"
+                                                       Text="At least the size of your largest profile" />
+
+                                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       Margin="0 16 0 0"
+                                                       Visibility="{Binding IsMeasuring, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                       Text="{Binding StatusText}" />
+
+                                            <ItemsControl Style="{StaticResource FactList}" Margin="0 16 0 0" ItemsSource="{Binding Facts}" />
+
+                                            <!-- What the store alone holds against its limit: needed, unused, room left. -->
+                                            <Border Style="{StaticResource InsetWell}" Height="8" Margin="0 12 0 0"
+                                                    Visibility="{Binding IsMeasured, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                    AutomationProperties.Name="Store's own against the limit">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="{Binding NeededWidth}" />
+                                                        <ColumnDefinition Width="{Binding UnusedWidth}" />
+                                                        <ColumnDefinition Width="{Binding RoomWidth}" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Grid.Column="0" Background="{DynamicResource AccentBrush}" />
+                                                    <Border Grid.Column="1" Background="{DynamicResource CautionBorderBrush}" />
+                                                </Grid>
+                                            </Border>
+
+                                            <Grid Margin="0 16 0 0" Grid.IsSharedSizeScope="True"
+                                                  Visibility="{Binding IsMeasured, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+
+                                                <Grid Grid.Row="0" Margin="24 0 0 4">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Files" />
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Own" />
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Shared" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0" Style="{StaticResource SectionCaption}" Text="NEEDED BY" />
+                                                    <TextBlock Grid.Column="1" Style="{StaticResource SectionCaption}" Margin="16 0 0 0" TextAlignment="Right" Text="FILES" />
+                                                    <TextBlock Grid.Column="2" Style="{StaticResource SectionCaption}" Margin="16 0 0 0" TextAlignment="Right" Text="STORE'S OWN" />
+                                                    <TextBlock Grid.Column="3" Style="{StaticResource SectionCaption}" Margin="16 0 0 0" TextAlignment="Right" Text="SHARED" />
+                                                </Grid>
+
+                                                <ItemsControl Grid.Row="1" ItemsSource="{Binding Rows}" Focusable="False">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate DataType="{x:Type storage:StoreUsageRowViewModel}">
+                                                            <Expander AutomationProperties.Name="{Binding Label}" IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
+                                                                <Expander.Header>
+                                                                    <Grid>
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="*" />
+                                                                            <ColumnDefinition Width="Auto" SharedSizeGroup="Files" />
+                                                                            <ColumnDefinition Width="Auto" SharedSizeGroup="Own" />
+                                                                            <ColumnDefinition Width="Auto" SharedSizeGroup="Shared" />
+                                                                        </Grid.ColumnDefinitions>
+                                                                        <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                                                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                                                            <Border Style="{StaticResource CautionStatusChip}" Margin="8 0 0 0"
+                                                                                    Visibility="{Binding IsUnused, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                                                <TextBlock Text="Unused" />
+                                                                            </Border>
+                                                                        </StackPanel>
+                                                                        <TextBlock Grid.Column="1" Margin="16 0 0 0" TextAlignment="Right" Text="{Binding Files}" />
+                                                                        <TextBlock Grid.Column="2" Margin="16 0 0 0" TextAlignment="Right" Text="{Binding OwnBytes}" />
+                                                                        <TextBlock Grid.Column="3" Margin="16 0 0 0" TextAlignment="Right" Text="{Binding SharedBytes}"
+                                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                                    </Grid>
+                                                                </Expander.Header>
+
+                                                                <ListBox ItemsSource="{Binding Items}" MaxHeight="320"
+                                                                         Padding="0 0 16 0"
+                                                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                                         ItemContainerStyle="{StaticResource ListRow}"
+                                                                         VirtualizingPanel.IsVirtualizing="True"
+                                                                         VirtualizingPanel.ScrollUnit="Pixel">
+                                                                    <ListBox.ItemTemplate>
+                                                                        <DataTemplate DataType="{x:Type storage:StoreUsageItemViewModel}">
+                                                                            <Grid Margin="12 6">
+                                                                                <Grid.ColumnDefinitions>
+                                                                                    <ColumnDefinition Width="*" />
+                                                                                    <ColumnDefinition Width="Auto" />
+                                                                                </Grid.ColumnDefinitions>
+                                                                                <StackPanel Grid.Column="0" Orientation="Vertical">
+                                                                                    <StackPanel Orientation="Horizontal">
+                                                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                                                        <Border Style="{StaticResource VersionChip}" Margin="8 0 0 0"
+                                                                                                Visibility="{Binding HasVersion, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                                                            <TextBlock Text="{Binding Version}" />
+                                                                                        </Border>
+                                                                                        <Border Style="{StaticResource StatusChip}" Margin="8 0 0 0"
+                                                                                                Visibility="{Binding IsShared, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                                                            <TextBlock Text="Shared" />
+                                                                                        </Border>
+                                                                                    </StackPanel>
+                                                                                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                                               TextTrimming="CharacterEllipsis"
+                                                                                               Text="{Binding NeededBy}" />
+                                                                                </StackPanel>
+                                                                                <TextBlock Grid.Column="1" Margin="16 0 0 0" VerticalAlignment="Center" Text="{Binding Size}" />
+                                                                            </Grid>
+                                                                        </DataTemplate>
+                                                                    </ListBox.ItemTemplate>
+                                                                </ListBox>
+                                                            </Expander>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </Grid>
+
+                                            <StackPanel Orientation="Horizontal" Margin="0 16 0 0">
+                                                <Button Content="{Binding FreeUnusedLabel}" Style="{DynamicResource AccentButtonStyle}"
+                                                        IsEnabled="{Binding CanFreeUnused}"
+                                                        Command="{Binding DataContext.FreeUnusedCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                        CommandParameter="{Binding}" />
+                                                <Button Content="Verify store" Margin="8 0 0 0"
+                                                        IsEnabled="{Binding CanAct}"
+                                                        Command="{Binding DataContext.VerifyCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                        CommandParameter="{Binding}" />
+                                                <Button Content="Move rescued files to Recycle Bin" Margin="8 0 0 0"
+                                                        IsEnabled="{Binding CanAct}"
+                                                        Visibility="{Binding HasQuarantine, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                        Command="{Binding DataContext.EmptyQuarantineCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                                        CommandParameter="{Binding}" />
+                                            </StackPanel>
+
+                                        </StackPanel>
+                                    </GroupBox>
+                                </shared:Surface>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <Border Grid.Row="1" Style="{StaticResource PageFooter}">
+            <StackPanel Style="{StaticResource PageActions}">
+                <Button Width="250" Style="{DynamicResource AccentButtonStyle}"
+                        Content="Save changes" Command="{Binding Path=SaveChangesCommand}" />
+            </StackPanel>
+        </Border>
+
+    </Grid>
+</shared:AppPage>

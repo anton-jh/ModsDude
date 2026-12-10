@@ -25,6 +25,47 @@ public class TransferLimitTests
     }
 
     [Fact]
+    public async Task A_background_download_pays_into_the_background_limit_too()
+    {
+        var limits = new TransferLimits(TimeProvider.System);
+        limits.Apply(new TransferLimitSettings { BackgroundDownloadBytesPerSecond = 2 * _megabyte });
+        var throttle = limits.ForDownload(TransferPriority.Adjustable(background: true));
+        var stopwatch = Stopwatch.StartNew();
+
+        for (var i = 0; i < 32; i++)
+        {
+            await throttle.ConsumeAsync(64 * 1024, CancellationToken.None);
+        }
+
+        Assert.InRange(stopwatch.Elapsed.TotalSeconds, 0.6, 2.5);
+        Assert.Equal(8, limits.Background.ConnectionCap);
+    }
+
+    [Fact]
+    public void A_download_somebody_waits_for_skips_the_background_limit()
+    {
+        var limits = new TransferLimits(TimeProvider.System);
+        limits.Apply(new TransferLimitSettings { BackgroundDownloadBytesPerSecond = 2 * _megabyte });
+        var priority = TransferPriority.Adjustable(background: true);
+        var throttle = limits.ForDownload(priority);
+
+        priority.Set(background: false);
+
+        for (var i = 0; i < 100; i++)
+        {
+            Assert.True(throttle.ConsumeAsync(_megabyte, CancellationToken.None).IsCompleted);
+        }
+
+        Assert.Same(limits.Download, limits.ForDownload(TransferPriority.Foreground));
+    }
+
+    [Fact]
+    public void The_shared_foreground_priority_cannot_be_moved()
+    {
+        Assert.Throws<InvalidOperationException>(() => TransferPriority.Foreground.Set(background: true));
+    }
+
+    [Fact]
     public async Task A_limit_holds_the_rate_to_it()
     {
         var limiter = new TransferRateLimiter(TimeProvider.System) { BytesPerSecond = 2 * _megabyte };
@@ -131,7 +172,7 @@ public class TransferLimitTests
         await uploader.UploadAsync(
             new ModFileUpload("https://storage.example/blob?sas", "contenthash", () => new MemoryStream(bytes))
             {
-                BytesTransferred = new SynchronousProgress(reported.Add)
+                BytesTransferred = new SynchronousProgress<long>(reported.Add)
             },
             CancellationToken.None);
 
@@ -143,11 +184,6 @@ public class TransferLimitTests
         Assert.Equal(bytes.Length, reported[^1]);
     }
 
-
-    private sealed class SynchronousProgress(Action<long> report) : IProgress<long>
-    {
-        public void Report(long value) => report(value);
-    }
 
     /// <summary>Accepts every block and commit, and counts what the blocks carried.</summary>
     private sealed class SinkStorage : HttpMessageHandler

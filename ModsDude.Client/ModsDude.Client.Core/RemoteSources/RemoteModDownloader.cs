@@ -303,9 +303,9 @@ public sealed class RemoteModDownloader : IRemoteModDownloader
             _diskSpace.EnsureRoomFor(DiskSpaceNeeds.For(partial, expected));
         }
 
-        var downloader = new HttpModFileDownloader(client, _options, _limits.Download);
+        var downloader = new HttpModFileDownloader(client, _options, _limits);
 
-        using var download = await downloader.OpenAsync(url.AbsoluteUri, null, cancellationToken);
+        using var download = await downloader.OpenAsync(url.AbsoluteUri, null, TransferPriority.Foreground, cancellationToken);
 
         var total = download.Length ?? probedLength;
 

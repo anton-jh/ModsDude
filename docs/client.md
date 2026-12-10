@@ -49,13 +49,14 @@ A repo has sections (Overview, Admin, Members, Mods, Savegames, Archive) and a l
 and Savegames are left out when the adapter doesn't support them. A profile is a mod list, so only a game
 with mods has profiles (`HasProfiles`, derived from `CanSupportMods`). Without them, the repo page has no
 profile list, the Overview no profile count or members' profiles, and the Archive no archived profiles.
-Connect game and the game page are sub-pages of Overview. A profile has tabs: Overview, Mods (the editor, or a read-only list for guests)
-and History.
+Connect game and the game page are sub-pages of Overview. Settings has the same header and sidebar
+as a repo, with two pages: General and Storage (see [Sync](sync.md#store-usage)). A profile has tabs:
+Overview, Mods (the editor, or a read-only list for guests) and History.
 
 - `NavigationManager` builds pages lazily when they are selected. Sub-pages use `Parent` and `GoBack`.
 - A form page with unsaved changes takes a navigation lock (`INavigationLockService`). Leaving it asks
-  whether to discard the changes. Settings, repo Admin, Members, Connect game, the game page's folders,
-  Manage profile and Create repo work this way.
+  whether to discard the changes. Settings General and Storage, repo Admin, Members, Connect game, the
+  game page's folders, Manage profile and Create repo work this way.
 - Entries the user's level doesn't allow are **disabled with a tooltip, not hidden**
   (`MenuItemViewModel.Restrict`).
 - Home lists every game: the games the user's repos are about, plus any game connected on this machine
@@ -98,12 +99,12 @@ lighter than the one under it:
 | Layer | What is on it |
 |---|---|
 | Window | Title bar and rail |
-| Shell | A repo's header and sidebar, a sheet with a rounded top-left corner |
+| Shell | A repo's or Settings' header and sidebar, a sheet with a rounded top-left corner |
 | Content | The page, a pane with a rounded top-left corner and a shadow to the left |
 | Card | The groups on a page |
 
 Lists, search fields and fact lists are inset wells sunk into a card or a page. A page's actions sit in
-a footer strip along its foot. Pages without a sidebar (Home, Settings, Account, Archive, Join or create)
+a footer strip along its foot. Pages without a sidebar (Home, Account, Archive, Join or create)
 lay their pane straight on the window.
 
 - `Palette.xaml` holds every colour, brush and corner radius. XAML uses its brushes or the Fluent theme's.
@@ -158,7 +159,7 @@ combines:
 | --- | --- |
 | `NoticeBuilder` | Drift, locked mods, savegames, unreachable games and repos, content store corruption |
 | `ConnectionRetry` | Sign-in retries |
-| `BackgroundProblemSource` | Background failures (image upload, image display, rows) |
+| `BackgroundProblemSource` | Background failures (image upload, image display, rows, downloading ahead) |
 | `UpdateNotice`, `UpdateAnnouncementNotice` | An update ready, the server about to move on |
 | `UnsupportedRepoNotice` | A repo this build can't open |
 | `FriendActivityRules` | Friend activity |
@@ -175,7 +176,8 @@ The column shows up to six cards, with the rest behind "N more":
   (`NoticeTemplates.xaml`). Collapsed, it becomes a rail (`NoticeRail`): an edge in the worst
   severity's colour and the same counts, rotated.
 - Background failures that would otherwise be swallowed are counted, one notice per kind. Dismissing
-  them gives a 10-minute cooldown, shared by all of them.
+  them gives a 10-minute cooldown, shared by all of them. Downloading ahead sets its count outright
+  (`SetCount`): the files waiting to be tried again, so the notice goes once they succeed.
 
 **Modals** stack. Enter presses the dialog's own command.
 
@@ -194,6 +196,10 @@ Cancel button on screen starts belonging to another task, it ignores clicks for 
 double-click doesn't cancel the wrong task. Rows may also show their own progress.
 
 ### Running in the background
+
+Downloading ahead (see [Sync](sync.md#downloading-ahead)) runs whether the window is shown or not. Its
+tasks in the progress strip come from `DownloadAheadReporter`, which starts and stops the service. A metered
+connection is read from Windows (`WindowsNetworkCostMonitor`) and pauses it.
 
 Closing the window hides it to the tray when the close-to-tray setting is on (the default) and the tray
 icon exists; a hidden window with no icon would be unreachable. In the tray:
@@ -299,7 +305,8 @@ Server errors are matched by problem type, never by status code.
 Local state is one file, `state.json`, holding `LocalState`. It is machine-wide: it survives switching
 user, and only the friend-activity marker is kept per user. It holds:
 
-- `Settings` (`ClientSettings`): content stores and limits, image cache size, transfer speed limits,
+- `Settings` (`ClientSettings`): content stores and limits, image cache size, transfer speed limits
+  (download, upload and download ahead), downloading ahead on or off,
   close-to-tray, notification switches;
 - the games, keyed by `GameIdentity`, with name, local settings, active profile, pinned revision and
   recorded targets;

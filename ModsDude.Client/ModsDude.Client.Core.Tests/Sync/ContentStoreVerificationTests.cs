@@ -1,6 +1,6 @@
-using ModsDude.Client.Core.GameAdapters;
-using ModsDude.Client.Core.Concurrency;
 using Microsoft.Extensions.Logging.Abstractions;
+using ModsDude.Client.Core.Concurrency;
+using ModsDude.Client.Core.GameAdapters;
 using ModsDude.Client.Core.Import;
 using ModsDude.Client.Core.Sync;
 using System.Security.Cryptography;
@@ -143,7 +143,7 @@ public class ContentStoreVerificationTests
         // Exactly one entry was reached, and dropping it stuck. A stopped pass is a partial pass,
         // not an undone one - which is what lets the settings page offer Stop without a caveat.
         Assert.Single(progress.Reports);
-        Assert.Equal(2, store.Enumerate().Count);
+        Assert.Equal(2, store.Enumerate(null, CancellationToken.None).Count);
     }
 
     /// <summary>
@@ -178,7 +178,7 @@ public class ContentStoreVerificationTests
         var maintenance = new ContentStoreMaintenance(
             new FakeStoreProvider(store),
             new FakeModFolders(new GameModFolder(_target, modFolder)),
-            manifests,
+            new StorePins(new FakeModFolders(new GameModFolder(_target, modFolder)), new FakeStoreProvider(store), manifests, NullLogger<StorePins>.Instance),
             new ResourceLeases(),
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
@@ -211,7 +211,7 @@ public class ContentStoreVerificationTests
         var maintenance = new ContentStoreMaintenance(
             new FakeStoreProvider(store),
             new FakeModFolders(new GameModFolder(_target, modFolder)),
-            manifests,
+            new StorePins(new FakeModFolders(new GameModFolder(_target, modFolder)), new FakeStoreProvider(store), manifests, NullLogger<StorePins>.Instance),
             new ResourceLeases(),
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),

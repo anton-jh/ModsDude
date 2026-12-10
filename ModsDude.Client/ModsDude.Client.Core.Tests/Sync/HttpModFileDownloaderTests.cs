@@ -221,7 +221,7 @@ public class HttpModFileDownloaderTests
 
             using (var download = await Open(storage))
             {
-                await store.IngestAsync(download.Content, hash, new SynchronousProgress(reported.Add), CancellationToken.None);
+                await store.IngestAsync(download.Content, hash, new SynchronousProgress<long>(reported.Add), CancellationToken.None);
             }
 
             Assert.Equal(storage.Blob, await File.ReadAllBytesAsync(store.GetBlobPath(hash)));
@@ -262,7 +262,7 @@ public class HttpModFileDownloaderTests
         };
         var reported = new ConcurrentQueue<long>();
 
-        using var download = await Open(storage, options, new SynchronousProgress(reported.Enqueue));
+        using var download = await Open(storage, options, new SynchronousProgress<long>(reported.Enqueue));
 
         // Nothing read yet, and still the bar moves: the window is filling behind the reader.
         var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
@@ -287,12 +287,13 @@ public class HttpModFileDownloaderTests
     {
         var options = Options() with { ChunkSize = 256 * 1024 };
         var storage = new FakeBlobStorage(Bytes(2 * 1024 * 1024));
-        var limiter = new TransferRateLimiter(TimeProvider.System) { BytesPerSecond = 2 * 1024 * 1024 };
-        var downloader = new HttpModFileDownloader(new HttpClient(storage), options, limiter);
+        var limits = new TransferLimits(TimeProvider.System);
+        limits.Download.BytesPerSecond = 2 * 1024 * 1024;
+        var downloader = new HttpModFileDownloader(new HttpClient(storage), options, limits);
 
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
 
-        using (var download = await downloader.OpenAsync("https://storage.example/blob?sas", null, CancellationToken.None))
+        using (var download = await downloader.OpenAsync("https://storage.example/blob?sas", null, TransferPriority.Foreground, CancellationToken.None))
         {
             Assert.Equal(storage.Blob, await ReadAll(download));
         }
@@ -301,7 +302,7 @@ public class HttpModFileDownloaderTests
         Assert.InRange(stopwatch.Elapsed.TotalSeconds, 0.6, 3);
 
         // 2 MB/s keeps eight connections at 256 KB/s each, and the opening request is outside them.
-        Assert.InRange(storage.MaxConcurrent, 1, limiter.ConnectionCap + 1);
+        Assert.InRange(storage.MaxConcurrent, 1, limits.Download.ConnectionCap + 1);
     }
 
 
@@ -317,9 +318,9 @@ public class HttpModFileDownloaderTests
 
     private static Task<ModFileDownload> Open(FakeBlobStorage storage, RangedDownloadOptions? options = null, IProgress<long>? bytesReceived = null)
     {
-        var downloader = new HttpModFileDownloader(new HttpClient(storage), options ?? Options(), new TransferRateLimiter(TimeProvider.System));
+        var downloader = new HttpModFileDownloader(new HttpClient(storage), options ?? Options(), new TransferLimits(TimeProvider.System));
 
-        return downloader.OpenAsync("https://storage.example/blob?sas", bytesReceived, CancellationToken.None);
+        return downloader.OpenAsync("https://storage.example/blob?sas", bytesReceived, TransferPriority.Foreground, CancellationToken.None);
     }
 
     private static async Task<byte[]> ReadAll(ModFileDownload download)
@@ -338,11 +339,6 @@ public class HttpModFileDownloaderTests
         return bytes;
     }
 
-
-    private sealed class SynchronousProgress(Action<long> report) : IProgress<long>
-    {
-        public void Report(long value) => report(value);
-    }
 
     private enum Fault { None, ServerError, Truncate, Stall }
 

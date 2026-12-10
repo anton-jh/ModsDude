@@ -328,15 +328,15 @@ public static class ProfileRevisionExtensions
     /// result is proportional to what is actually used rather than to the size of the catalog.
     /// </para>
     /// <para>
-    /// <b>Two counts, because they answer two questions.</b> <see cref="ModVersionUsage.CurrentProfileCount"/>
-    /// is the profiles whose <em>newest</em> revision pins the version - what people are running now.
+    /// <b>Head profiles, then a count of the rest.</b> <see cref="ModVersionUsage.HeadProfileIds"/>
+    /// are the profiles, live or archived, whose <em>newest</em> revision pins the version, in id order.
     /// <see cref="ModVersionUsage.PastProfileCount"/> is the profiles with an <em>older</em> revision
     /// that pins it, whether or not the newest still does, so a profile that has held a version all
-    /// along is in both. Neither is a count of revisions: a profile that pinned a version in ten
-    /// older revisions counts once.
+    /// along is in both. Neither counts revisions: a profile that pinned a version in ten older
+    /// revisions counts once.
     /// </para>
     /// <para>
-    /// A version is unused when both are zero, and only then. A version an older revision holds is a
+    /// A version is unused when both are empty, and only then. A version an older revision holds is a
     /// version the foreign key will not let go of, so reporting it as unused would offer a delete that
     /// is certain to be refused.
     /// </para>
@@ -361,7 +361,7 @@ public static class ProfileRevisionExtensions
             .SqlQuery<ModUsageRow>($"""
                 SELECT pin."ModId",
                        pin."ModVersionId",
-                       (COUNT(DISTINCT pin."ProfileId") FILTER (WHERE pin."RevisionNumber" = profile."HeadRevision"))::int AS "CurrentProfileCount",
+                       COALESCE(array_agg(DISTINCT pin."ProfileId" ORDER BY pin."ProfileId") FILTER (WHERE pin."RevisionNumber" = profile."HeadRevision"), ARRAY[]::uuid[]) AS "HeadProfileIds",
                        (COUNT(DISTINCT pin."ProfileId") FILTER (WHERE pin."RevisionNumber" <> profile."HeadRevision"))::int AS "PastProfileCount"
                 FROM "ProfileModPin" AS pin
                 JOIN "Profiles" AS profile ON profile."RepoId" = pin."RepoId" AND profile."Id" = pin."ProfileId"
@@ -374,7 +374,7 @@ public static class ProfileRevisionExtensions
             .ToListAsync(cancellationToken);
 
         return KeysetPage<ModVersionUsage>.From(
-            [.. rows.Select(x => new ModVersionUsage(new ModId(x.ModId), new ModVersionId(x.ModVersionId), x.CurrentProfileCount, x.PastProfileCount))],
+            [.. rows.Select(x => new ModVersionUsage(new ModId(x.ModId), new ModVersionId(x.ModVersionId), [.. x.HeadProfileIds.Select(id => new ProfileId(id))], x.PastProfileCount))],
             limit);
     }
 
@@ -383,7 +383,7 @@ public static class ProfileRevisionExtensions
     {
         public string ModId { get; set; } = "";
         public string ModVersionId { get; set; } = "";
-        public int CurrentProfileCount { get; set; }
+        public Guid[] HeadProfileIds { get; set; } = [];
         public int PastProfileCount { get; set; }
     }
 }
@@ -422,11 +422,10 @@ public record ProfileRevisionRow(
 
 
 /// <summary>
-/// One registered version and how many of its repo's profiles pin it, in their newest revision and in an
-/// older one. Counts rather than the profiles themselves: the row is read for a whole catalog at once,
-/// and what the Mods page needs of it is the numbers, and whether both are zero.
+/// One registered version, the profiles whose newest revision pins it, and how many profiles pin it in
+/// an older revision.
 /// </summary>
-public record ModVersionUsage(ModId ModId, ModVersionId VersionId, int CurrentProfileCount, int PastProfileCount);
+public record ModVersionUsage(ModId ModId, ModVersionId VersionId, IReadOnlyList<ProfileId> HeadProfileIds, int PastProfileCount);
 
 
 /// <summary>One revision that pins a mod, and which version of it.</summary>

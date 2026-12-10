@@ -12,7 +12,7 @@ public class ContentStoreTidierTests
     public async Task A_failed_sweep_is_logged_and_the_next_request_sweeps_again()
     {
         var failure = new InvalidOperationException("broken store");
-        var maintenance = new FakeMaintenance((call, _) => call == 1 ? throw failure : Task.FromResult(0L));
+        var maintenance = new FakeContentStoreMaintenance((call, _) => call == 1 ? throw failure : Task.FromResult(0L));
         var logger = new RecordingLogger<ContentStoreTidier>();
         using var tidier = new ContentStoreTidier(maintenance, logger);
 
@@ -34,7 +34,7 @@ public class ContentStoreTidierTests
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         CancellationToken seen = default;
-        var maintenance = new FakeMaintenance(async (_, cancellationToken) =>
+        var maintenance = new FakeContentStoreMaintenance(async (_, cancellationToken) =>
         {
             seen = cancellationToken;
             started.SetResult();
@@ -61,7 +61,7 @@ public class ContentStoreTidierTests
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var maintenance = new FakeMaintenance(async (call, _) =>
+        var maintenance = new FakeContentStoreMaintenance(async (call, _) =>
         {
             if (call == 1)
             {
@@ -89,7 +89,7 @@ public class ContentStoreTidierTests
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var maintenance = new FakeMaintenance(async (_, _) =>
+        var maintenance = new FakeContentStoreMaintenance(async (_, _) =>
         {
             // Ignores the token, so the run finishes normally after the dispose.
             started.TrySetResult();
@@ -114,7 +114,7 @@ public class ContentStoreTidierTests
     [Fact]
     public async Task A_request_after_dispose_does_nothing()
     {
-        var maintenance = new FakeMaintenance((_, _) => Task.FromResult(0L));
+        var maintenance = new FakeContentStoreMaintenance((_, _) => Task.FromResult(0L));
         var tidier = new ContentStoreTidier(maintenance, new RecordingLogger<ContentStoreTidier>());
 
         tidier.Dispose();
@@ -122,34 +122,5 @@ public class ContentStoreTidierTests
         await tidier.Current.WaitAsync(_timeout);
 
         Assert.Equal(0, maintenance.Calls);
-    }
-
-
-    private sealed class FakeMaintenance(Func<int, CancellationToken, Task<long>> sweep) : IContentStoreMaintenance
-    {
-        private int _calls;
-
-        public int Calls => Volatile.Read(ref _calls);
-
-        public Task<long> SweepAllAsync(CancellationToken cancellationToken)
-            => sweep(Interlocked.Increment(ref _calls), cancellationToken);
-
-        public IReadOnlyList<ContentStore> GetStores() => throw new NotSupportedException();
-
-        public Task<ContentStoreClearResult> ReclaimAsync(ContentStore store, CancellationToken cancellationToken, Action? onWaiting = null)
-            => throw new NotSupportedException();
-
-        public Task<long?> RecycleQuarantineAsync(ContentStore store, CancellationToken cancellationToken, Action? onWaiting = null)
-            => throw new NotSupportedException();
-
-        public Task MoveAsync(ContentStore store, string destination, Action commit, IProgress<ContentStoreMoveProgress>? progress, CancellationToken cancellationToken, Action? onWaiting = null)
-            => throw new NotSupportedException();
-
-        public Task<StoreVerificationReport> VerifyAsync(
-            ContentStore store,
-            IProgress<ContentStoreVerificationProgress>? progress,
-            CancellationToken cancellationToken,
-            Action? onWaiting = null)
-            => throw new NotSupportedException();
     }
 }

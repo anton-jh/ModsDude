@@ -13,7 +13,8 @@ public enum TransferDirection
 
 
 /// <summary>
-/// The user's speed limits, one per direction, shared by every transfer in the process.
+/// The user's speed limits, one per direction, shared by every transfer in the process, and a third
+/// that background downloads pay into on top of the download limit.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -32,9 +33,11 @@ public sealed class TransferLimits
     {
         Download = new TransferRateLimiter(time);
         Upload = new TransferRateLimiter(time);
+        Background = new TransferRateLimiter(time);
 
         Download.Changed += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
         Upload.Changed += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
+        Background.Changed += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
     }
 
 
@@ -43,6 +46,9 @@ public sealed class TransferLimits
 
     public TransferRateLimiter Download { get; }
     public TransferRateLimiter Upload { get; }
+
+    /// <summary>Downloads nobody is waiting for: downloading ahead. See <see cref="TransferPriority"/>.</summary>
+    public TransferRateLimiter Background { get; }
 
 
     public static TransferLimits From(TransferLimitSettings settings, TimeProvider time)
@@ -57,7 +63,15 @@ public sealed class TransferLimits
     {
         Download.BytesPerSecond = settings.DownloadBytesPerSecond;
         Upload.BytesPerSecond = settings.UploadBytesPerSecond;
+        Background.BytesPerSecond = settings.BackgroundDownloadBytesPerSecond;
     }
+
+    /// <summary>
+    /// What a download at <paramref name="priority"/> pays into: the download limit alone, or the
+    /// background limit on top of it while <paramref name="priority"/> says nobody is waiting.
+    /// </summary>
+    public ITransferThrottle ForDownload(TransferPriority priority)
+        => priority.CanBeBackground ? new PriorityThrottle(Download, Background, priority) : Download;
 
     /// <summary>The limit on <paramref name="direction"/> in bytes per second, or null for none.</summary>
     public long? Get(TransferDirection direction) => direction switch
@@ -87,7 +101,7 @@ public sealed class TransferLimits
 /// so a limited download opens only as many connections as can each be kept reasonably busy.
 /// </para>
 /// </remarks>
-public sealed class TransferRateLimiter
+public sealed class TransferRateLimiter : ITransferThrottle
 {
     /// <summary>What each connection should be able to move under a limit, at the least.</summary>
     private const long _bytesPerSecondPerConnection = 256 * 1024;

@@ -218,7 +218,7 @@ public class ModSyncServiceTests
         var result = await fixture.ExecuteAsync(await fixture.PlanAsync());
 
         Assert.True(result.Completed);
-        Assert.True(Assert.Single(fixture.OtherStore.Enumerate()).LastUsedUtc > longAgo);
+        Assert.True(Assert.Single(fixture.OtherStore.Enumerate(null, CancellationToken.None)).LastUsedUtc > longAgo);
     }
 
     [Fact]

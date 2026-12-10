@@ -12,10 +12,9 @@ namespace ModsDude.Client.Core.Sync;
 /// <summary>Carries out a <see cref="ModSyncPlan"/>.</summary>
 internal sealed class ModSyncExecutor(
     ModFetcher fetcher,
-    IContentStoreProvider storeProvider,
     ISyncManifestStore manifestStore,
     IRecycleBin recycleBin,
-    IModFolders modFolders,
+    IStorePins storePins,
     ISavegamePlayAttribution playAttribution,
     IResourceLeases leases,
     IGameFileEditor fileEditor,
@@ -25,6 +24,10 @@ internal sealed class ModSyncExecutor(
     ILogger logger)
 {
     public event Action<string>? ModFolderChanged;
+
+
+    /// <summary>What fills the stores, for a fetch that is not part of an apply.</summary>
+    public ModFetcher Fetcher => fetcher;
 
 
     /// <remarks>
@@ -681,43 +684,24 @@ internal sealed class ModSyncExecutor(
     }
 
     /// <summary>
-    /// Everything an active profile needs on a disk this store serves: this sync's own set, plus what
-    /// every other folder's manifest says it is running.
+    /// What the sweep must keep: this apply's own hashes, plus what <see cref="IStorePins"/> says the
+    /// store's other folders run and downloading ahead has reserved.
     /// </summary>
     /// <remarks>
     /// <b>The skip is this target, not this game.</b> A game's other targets are other folders
     /// running their own installed sets, and skipping the whole game would evict what the dedicated
-    /// server is holding the moment the MP client is synced - a re-download on the next apply of a
-    /// folder nobody touched. Only the folder being synced right now is covered by the plan's own
-    /// hashes above.
+    /// server is holding the moment the MP client is synced. This folder's own manifest is the old
+    /// one; the plan's hashes stand in for it.
     /// </remarks>
     private IReadOnlySet<string> GetPinnedHashes(ModSyncPlan plan)
     {
-        var pinned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pinned = new HashSet<string>(storePins.GetPinned(plan.ServingStore, except: plan.TargetRef), StringComparer.OrdinalIgnoreCase);
 
         // What this apply removed too, so a file deleted because the store holds its bytes is not
         // then evicted by the same apply.
         foreach (var hash in plan.Items.SelectMany(x => new[] { x.DesiredHash, x.InstalledHash }).OfType<string>())
         {
             pinned.Add(hash);
-        }
-
-        foreach (var folder in modFolders.GetAll())
-        {
-            if (folder.Target == plan.TargetRef)
-            {
-                continue;
-            }
-
-            if (FileSystemHelper.ArePathsEqual(storeProvider.GetStoreServing(folder.ModFolder).RootPath, plan.ServingStore.RootPath) is false)
-            {
-                continue;
-            }
-
-            foreach (var entry in manifestStore.TryRead(folder.Target)?.Entries ?? [])
-            {
-                pinned.Add(entry.ContentHash);
-            }
         }
 
         return pinned;

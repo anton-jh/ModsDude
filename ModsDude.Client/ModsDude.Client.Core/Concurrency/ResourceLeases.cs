@@ -94,6 +94,28 @@ public interface IResourceLeases
     Task<IResourceLease> AcquireSharedAsync(IEnumerable<string> keys, string holder, CancellationToken cancellationToken);
 
     /// <summary>
+    /// <see cref="AcquireSharedAsync"/> for work that can stop and pick up again later. Whoever then
+    /// waits for an exclusive claim on one of the keys calls <paramref name="yield"/>, rather than
+    /// waiting for the work to finish.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// For downloading ahead, which can run for an hour and must never hold up store maintenance.
+    /// <paramref name="yield"/> only asks; the holder still releases the lease itself, and asks for it
+    /// again behind the exclusive claim. A claim that only tries
+    /// (<see cref="TryAcquireExclusive(string, string)"/>) asks nobody to yield: it is skipped anyway.
+    /// </para>
+    /// <para>
+    /// Nothing is at stake while such a claim is held, so <see cref="DescribeAll"/> leaves it out.
+    /// </para>
+    /// </remarks>
+    /// <param name="yield">
+    /// Called from whichever thread queued the exclusive claim, outside any lock. Must not throw, and may
+    /// be called just after the lease was released.
+    /// </param>
+    Task<IResourceLease> AcquireYieldableSharedAsync(IEnumerable<string> keys, string holder, Action yield, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Claims <paramref name="key"/> to the exclusion of everything, waiting however long that takes.
     /// </summary>
     /// <remarks>
@@ -110,8 +132,8 @@ public interface IResourceLeases
     bool IsHeld(string key);
 
     /// <summary>
-    /// Everything currently held, named. For the one question the shell asks: is now a bad moment to
-    /// close the window.
+    /// Everything currently held, named, except yieldable claims. For the one question the shell asks:
+    /// is now a bad moment to close the window.
     /// </summary>
     IReadOnlyList<string> DescribeAll();
 
@@ -160,7 +182,7 @@ public sealed class ResourceLeases : IResourceLeases
 
             foreach (var key in ordered)
             {
-                Enter(Resolve(key), exclusive: true, holder);
+                Enter(Resolve(key), exclusive: true, holder, yielder: null);
             }
         }
 
@@ -174,7 +196,16 @@ public sealed class ResourceLeases : IResourceLeases
         string holder,
         CancellationToken cancellationToken)
     {
-        return await AcquireAsync(keys, exclusive: false, holder, cancellationToken);
+        return await AcquireAsync(keys, exclusive: false, holder, yielder: null, cancellationToken);
+    }
+
+    public async Task<IResourceLease> AcquireYieldableSharedAsync(
+        IEnumerable<string> keys,
+        string holder,
+        Action yield,
+        CancellationToken cancellationToken)
+    {
+        return await AcquireAsync(keys, exclusive: false, holder, new Yielder(holder, yield), cancellationToken);
     }
 
     public async Task<IResourceLease> AcquireExclusiveAsync(
@@ -182,14 +213,16 @@ public sealed class ResourceLeases : IResourceLeases
         string holder,
         CancellationToken cancellationToken)
     {
-        return await AcquireAsync([key], exclusive: true, holder, cancellationToken);
+        return await AcquireAsync([key], exclusive: true, holder, yielder: null, cancellationToken);
     }
 
     public string? DescribeHolder(string key)
     {
         lock (_gate)
         {
-            return _resources.TryGetValue(key, out var resource) ? resource.Holders.FirstOrDefault() : null;
+            return _resources.TryGetValue(key, out var resource)
+                ? resource.Holders.FirstOrDefault() ?? resource.Yielders.FirstOrDefault()?.Holder
+                : null;
         }
     }
 
@@ -241,6 +274,7 @@ public sealed class ResourceLeases : IResourceLeases
         IEnumerable<string> keys,
         bool exclusive,
         string holder,
+        Yielder? yielder,
         CancellationToken cancellationToken)
     {
         var ordered = Order(keys);
@@ -256,7 +290,7 @@ public sealed class ResourceLeases : IResourceLeases
         {
             foreach (var key in ordered)
             {
-                await AcquireOneAsync(key, exclusive, holder, cancellationToken);
+                await AcquireOneAsync(key, exclusive, holder, yielder, cancellationToken);
 
                 acquired.Add(key);
             }
@@ -265,7 +299,7 @@ public sealed class ResourceLeases : IResourceLeases
         {
             foreach (var key in acquired)
             {
-                Release(key, exclusive, holder);
+                Release(key, exclusive, holder, yielder);
             }
 
             throw;
@@ -273,12 +307,13 @@ public sealed class ResourceLeases : IResourceLeases
 
         Raise();
 
-        return Composite(ordered, exclusive, holder);
+        return Composite(ordered, exclusive, holder, yielder);
     }
 
-    private Task AcquireOneAsync(string key, bool exclusive, string holder, CancellationToken cancellationToken)
+    private Task AcquireOneAsync(string key, bool exclusive, string holder, Yielder? yielder, CancellationToken cancellationToken)
     {
         Waiter waiter;
+        List<Yielder> toYield;
 
         lock (_gate)
         {
@@ -286,7 +321,7 @@ public sealed class ResourceLeases : IResourceLeases
 
             if (CanEnterNow(resource, exclusive))
             {
-                Enter(resource, exclusive, holder);
+                Enter(resource, exclusive, holder, yielder);
 
                 return Task.CompletedTask;
             }
@@ -297,9 +332,18 @@ public sealed class ResourceLeases : IResourceLeases
             waiter = new Waiter(
                 exclusive,
                 holder,
+                yielder,
                 new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
 
             waiter.Node = resource.Waiters.AddLast(waiter);
+
+            toYield = exclusive ? [.. resource.Yielders] : [];
+        }
+
+        // Outside the lock: a yield cancels work, and cancellation runs that work's callbacks.
+        foreach (var held in toYield)
+        {
+            held.Yield();
         }
 
         return WaitAsync(waiter, cancellationToken);
@@ -338,7 +382,7 @@ public sealed class ResourceLeases : IResourceLeases
         await waiter.Completion.Task;
     }
 
-    private void Release(string key, bool exclusive, string holder)
+    private void Release(string key, bool exclusive, string holder, Yielder? yielder)
     {
         List<TaskCompletionSource> granted = [];
         TaskCompletionSource? idle = null;
@@ -359,7 +403,14 @@ public sealed class ResourceLeases : IResourceLeases
                 resource.Shared = Math.Max(0, resource.Shared - 1);
             }
 
-            resource.Holders.Remove(holder);
+            if (yielder is null)
+            {
+                resource.Holders.Remove(holder);
+            }
+            else
+            {
+                resource.Yielders.Remove(yielder);
+            }
 
             Pump(resource, granted);
 
@@ -408,7 +459,7 @@ public sealed class ResourceLeases : IResourceLeases
             resource.Waiters.RemoveFirst();
             waiter.Node = null;
 
-            Enter(resource, waiter.IsExclusive, waiter.Holder);
+            Enter(resource, waiter.IsExclusive, waiter.Holder, waiter.Yielder);
 
             granted.Add(waiter.Completion);
         }
@@ -434,7 +485,7 @@ public sealed class ResourceLeases : IResourceLeases
         return resource.Waiters.Count == 0 && CanEnter(resource, exclusive);
     }
 
-    private static void Enter(Resource resource, bool exclusive, string holder)
+    private static void Enter(Resource resource, bool exclusive, string holder, Yielder? yielder)
     {
         if (exclusive)
         {
@@ -445,7 +496,14 @@ public sealed class ResourceLeases : IResourceLeases
             resource.Shared++;
         }
 
-        resource.Holders.Add(holder);
+        if (yielder is null)
+        {
+            resource.Holders.Add(holder);
+        }
+        else
+        {
+            resource.Yielders.Add(yielder);
+        }
     }
 
     /// <summary>
@@ -473,11 +531,11 @@ public sealed class ResourceLeases : IResourceLeases
         return resource;
     }
 
-    private IResourceLease Composite(IReadOnlyList<string> keys, bool exclusive, string holder)
+    private IResourceLease Composite(IReadOnlyList<string> keys, bool exclusive, string holder, Yielder? yielder = null)
     {
         return keys.Count == 1
-            ? new Lease(this, keys[0], exclusive, holder)
-            : new CompositeLease([.. keys.Select(x => new Lease(this, x, exclusive, holder))], exclusive);
+            ? new Lease(this, keys[0], exclusive, holder, yielder)
+            : new CompositeLease([.. keys.Select(x => new Lease(this, x, exclusive, holder, yielder))], exclusive);
     }
 
     private static IResourceLease Empty(string holder)
@@ -499,19 +557,31 @@ public sealed class ResourceLeases : IResourceLeases
 
         /// <summary>
         /// Every current holder's sentence, in the order they arrived - so the first one is the one
-        /// worth naming to somebody who has just been refused.
+        /// worth naming to somebody who has just been refused. Yieldable claims are in
+        /// <see cref="Yielders"/> instead.
         /// </summary>
         public List<string> Holders { get; } = [];
+
+        /// <summary>The yieldable claims, by identity: two of them may share a sentence.</summary>
+        public List<Yielder> Yielders { get; } = [];
 
         public LinkedList<Waiter> Waiters { get; } = new();
 
         public bool IsHeld => Exclusive || Shared > 0;
     }
 
-    private sealed class Waiter(bool isExclusive, string holder, TaskCompletionSource completion)
+    /// <summary>One yieldable claim: who holds it, and how to ask it to let go.</summary>
+    private sealed class Yielder(string holder, Action yield)
+    {
+        public string Holder { get; } = holder;
+        public Action Yield { get; } = yield;
+    }
+
+    private sealed class Waiter(bool isExclusive, string holder, Yielder? yielder, TaskCompletionSource completion)
     {
         public bool IsExclusive { get; } = isExclusive;
         public string Holder { get; } = holder;
+        public Yielder? Yielder { get; } = yielder;
         public TaskCompletionSource Completion { get; } = completion;
 
         /// <summary>
@@ -521,7 +591,7 @@ public sealed class ResourceLeases : IResourceLeases
         public LinkedListNode<Waiter>? Node { get; set; }
     }
 
-    private sealed class Lease(ResourceLeases owner, string key, bool exclusive, string holder) : IResourceLease
+    private sealed class Lease(ResourceLeases owner, string key, bool exclusive, string holder, Yielder? yielder) : IResourceLease
     {
         private int _released;
 
@@ -540,7 +610,7 @@ public sealed class ResourceLeases : IResourceLeases
                 return;
             }
 
-            owner.Release(key, exclusive, holder);
+            owner.Release(key, exclusive, holder, yielder);
         }
     }
 
