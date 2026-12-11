@@ -14,8 +14,7 @@ namespace ModsDude.Server.Api.Endpoints.Mods;
 
 /// <summary>
 /// Removing a mod outright, which the per-version delete cannot express because it refuses the last
-/// remaining version. This is also what makes <c>DELETE repo/{repoId}</c> reachable: it refuses a
-/// repo that still has mods, and until now there was no way to empty one.
+/// remaining version. Also what empties a repo, which <c>DELETE repo/{repoId}</c> requires.
 /// </summary>
 public class DeleteModV1Endpoint : IEndpoint
 {

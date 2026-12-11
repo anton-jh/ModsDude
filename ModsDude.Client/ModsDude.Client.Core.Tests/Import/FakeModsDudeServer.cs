@@ -297,6 +297,24 @@ internal sealed class FakeModsDudeServer : IFilesClient, IModsClient
     public Task DeleteModV1Async(Guid repoId, string modId, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
 
+    public Task SetModsHiddenV1Async(Guid repoId, SetModsHiddenRequest request, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_lock)
+        {
+            foreach (var version in request.Versions)
+            {
+                if (Registered(new ModVersionIdentity(ModKey.From(version.ModId), ModVersionKey.From(version.VersionId))) is ModDto dto)
+                {
+                    dto.Hidden = request.Hidden;
+                }
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task DeleteModVersionV1Async(Guid repoId, string modId, string versionId, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
 
@@ -368,6 +386,7 @@ internal sealed class FakeModsDudeServer : IFilesClient, IModsClient
                 ContentHash = contentHash,
                 Locked = false,
                 Attributes = [],
+                Dependencies = [],
                 Images = [],
                 Created = DateTimeOffset.UtcNow,
                 Updated = DateTimeOffset.UtcNow

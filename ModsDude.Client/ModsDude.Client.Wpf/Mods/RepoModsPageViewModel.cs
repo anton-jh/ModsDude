@@ -11,6 +11,7 @@ using ModsDude.Client.Wpf.Shell.BackgroundTasks;
 using ModsDude.Client.Wpf.Shell.Modals;
 using ModsDude.Client.Wpf.Shell.Navigation;
 using ModsDude.Client.Wpf.Shell.Sidebar;
+using ModsDude.Client.Wpf.Shell.Toasts;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
@@ -20,15 +21,13 @@ namespace ModsDude.Client.Wpf.Mods;
 
 /// <summary>
 /// The repo's mods: what it holds, searchable, and the few things that can be done to a version that
-/// is already registered - reorder a mod's versions, delete a version, delete a mod, and delete a
-/// picked set of unused versions in one go.
+/// is already registered - reorder a mod's versions, hide or delete a version or a whole mod, and
+/// delete a picked set of unused versions in one go.
 /// </summary>
 /// <remarks>
-/// <b>Nothing is imported here.</b> Import and Manage were once one page that showed what the sources
-/// held beside what the repo held, and the move between them was the point of it. Importing now
-/// happens where a mod is chosen for a profile - the profile's mod list editor registers whatever its
-/// draft pins that the repo does not yet hold, as part of the save - so this page has no left list, no
-/// sources and no disk scan: it reads the repo and nothing else.
+/// <b>Nothing is imported here.</b> The profile's mod list editor registers whatever its draft pins
+/// that the repo does not yet hold, as part of the save, so this page has no sources and no disk scan:
+/// it reads the repo and nothing else.
 /// </remarks>
 public partial class RepoModsPageViewModel : PageViewModel, IDisposable
 {
@@ -40,9 +39,16 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
     private readonly IShellNavigationService _shellNavigation;
     private readonly IModsClient _modsClient;
     private readonly IBackgroundTaskReporter _backgroundTasks;
+    private readonly IToastService _toasts;
+
+    /// <summary>What the server accepts in one request to hide or show versions.</summary>
+    private const int _maximumHiddenPerRequest = 500;
 
     private readonly CancellationTokenSource _cancellation = new();
     private readonly ModRowActions _rowActions;
+
+    /// <summary>The toast that can undo the last hide or unhide. Taken down once another change or leaving the page makes it stale.</summary>
+    private IToast? _undoToast;
 
     /// <summary>What the repo holds, rebuilt from the catalog.</summary>
     private IReadOnlyList<ModListItemViewModel> _registered = [];
@@ -56,7 +62,8 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
         IErrorReporter errorReporter,
         IShellNavigationService shellNavigation,
         IModsClient modsClient,
-        IBackgroundTaskReporter backgroundTasks)
+        IBackgroundTaskReporter backgroundTasks,
+        IToastService toasts)
     {
         _repo = repo;
         _itemFactory = itemFactory;
@@ -65,6 +72,7 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
         _shellNavigation = shellNavigation;
         _modsClient = modsClient;
         _backgroundTasks = backgroundTasks;
+        _toasts = toasts;
 
         // The page owns the catalog and disposes it. No source is ever switched on, so it reads the
         // repo and touches no disk.
@@ -79,7 +87,12 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
             : "Guests cannot change mods";
 
         _rowActions = new ModRowActions(
-            ReorderVersionsCommand, DeleteVersionCommand, DeleteModCommand, ModifyRestriction);
+            ReorderVersionsCommand,
+            DeleteVersionCommand,
+            DeleteModCommand,
+            ToggleVersionHiddenCommand,
+            ToggleModHiddenCommand,
+            ModifyRestriction);
 
         // Enter and a double click do nothing: deleting is the only thing a selection is for here,
         // and it is not something a stray keypress should start.
@@ -96,8 +109,8 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
 
     /// <summary>
     /// Whether this user may write to the repo's mods. The page itself is open to a guest - browsing
-    /// the catalog, searching it and filtering it are all theirs - and only reordering and deleting
-    /// are refused.
+    /// the catalog, searching it and filtering it are all theirs - and only reordering, hiding and
+    /// deleting are refused.
     /// </summary>
     public bool CanModify { get; }
 
@@ -116,9 +129,12 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
     [NotifyCanExecuteChangedFor(nameof(DeleteVersionCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteModCommand))]
     [NotifyCanExecuteChangedFor(nameof(ReorderVersionsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleVersionHiddenCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleModHiddenCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UndoHiddenCommand))]
     private bool _isDeleting;
 
-    /// <summary>The repo's mods, filtered by the search and the unused toggle.</summary>
+    /// <summary>The repo's mods, filtered by the search and the unused and hidden toggles.</summary>
     [ObservableProperty]
     private ICollectionView? _repoView;
 
@@ -140,6 +156,10 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
     /// </summary>
     [ObservableProperty]
     private bool _unusedOnly;
+
+    /// <summary>Whether hidden versions are listed too. They are left out otherwise.</summary>
+    [ObservableProperty]
+    private bool _showHidden;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RepoCountText))]
@@ -236,10 +256,15 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
         }
         catch (ApiException<CustomProblemDetails> exception) when (exception.Result.Type is ProblemType.ModInUse)
         {
-            await ShowPinsAsync(
+            var hide = await ShowPinsAsync(
                 $"Version '{row.Version}' of '{row.Name}'",
                 ct => _modsClient.GetModVersionPinsV1Async(_repo.Id, row.Id, row.Version, ct),
                 $"A profile uses version '{row.Version}' of '{row.Name}'. Remove it from that profile first.");
+
+            if (hide && row.IsHidden is false)
+            {
+                await SetHiddenAsync(new HiddenChange([row.Mod], Hidden: true, $"version '{row.Version}' of '{row.Name}'"));
+            }
 
             return;
         }
@@ -287,16 +312,106 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
         }
         catch (ApiException<CustomProblemDetails> exception) when (exception.Result.Type is ProblemType.ModInUse)
         {
-            await ShowPinsAsync(
+            var hide = await ShowPinsAsync(
                 $"'{row.Name}'",
                 ct => _modsClient.GetModPinsV1Async(_repo.Id, row.Id, ct),
                 $"A profile uses '{row.Name}'. Remove it from that profile first.");
+
+            if (hide && row.IsModHidden is false)
+            {
+                await SetHiddenAsync(new HiddenChange(VersionsOf(row), Hidden: true, $"'{row.Name}'"));
+            }
 
             return;
         }
 
         await ReloadAfterServerChangeAsync();
     }
+
+    [RelayCommand(CanExecute = nameof(CanModifyNow))]
+    private async Task ToggleVersionHidden(ModListItemViewModel? row)
+    {
+        if (row is null)
+        {
+            return;
+        }
+
+        await SetHiddenAsync(new HiddenChange([row.Mod], row.IsHidden is false, $"version '{row.Version}' of '{row.Name}'"));
+    }
+
+    /// <summary>Hides every version of the row's mod, or shows them all again where every one is hidden.</summary>
+    [RelayCommand(CanExecute = nameof(CanModifyNow))]
+    private async Task ToggleModHidden(ModListItemViewModel? row)
+    {
+        if (row is null)
+        {
+            return;
+        }
+
+        var hidden = row.IsModHidden is false;
+        var versions = VersionsOf(row).Where(x => x.IsHidden != hidden).ToList();
+
+        await SetHiddenAsync(new HiddenChange(versions, hidden, $"'{row.Name}'"));
+    }
+
+    /// <summary>A change to which versions are hidden, and how a toast names it.</summary>
+    public sealed record HiddenChange(IReadOnlyList<CatalogModVersion> Versions, bool Hidden, string What);
+
+    /// <summary>
+    /// Hides or shows versions for everyone in the repo, then reloads and says so in a toast that can
+    /// undo it. The request sets a state, so repeating it is harmless.
+    /// </summary>
+    private async Task SetHiddenAsync(HiddenChange change)
+    {
+        if (change.Versions.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (var chunk in change.Versions.Chunk(_maximumHiddenPerRequest))
+            {
+                await _modsClient.SetModsHiddenV1Async(
+                    _repo.Id,
+                    new SetModsHiddenRequest
+                    {
+                        Versions = [.. chunk.Select(x => new ModVersionRefDto { ModId = x.ModId.Value, VersionId = x.VersionId.Value })],
+                        Hidden = change.Hidden
+                    },
+                    _cancellation.Token);
+            }
+        }
+        catch (OperationCanceledException) when (_cancellation.IsCancellationRequested)
+        {
+            // The page is gone. The next visit reads the repo afresh.
+            return;
+        }
+        catch (Exception exception)
+        {
+            await _errorReporter.ShowAsync(exception, change.Hidden ? "hiding mod versions" : "unhiding mod versions");
+            await ReloadAfterServerChangeAsync();
+
+            return;
+        }
+
+        await ReloadAfterServerChangeAsync();
+
+        var undo = change with { Hidden = change.Hidden is false };
+
+        _undoToast?.Dismiss();
+        _undoToast = _toasts.Show(
+            change.Hidden ? $"Hid {change.What}" : $"Unhid {change.What}",
+            ToastSeverity.Info,
+            new ToastAction("Undo", () => UndoHiddenCommand.Execute(undo)));
+    }
+
+    [RelayCommand(CanExecute = nameof(CanModifyNow))]
+    private Task UndoHidden(HiddenChange change) => SetHiddenAsync(change);
+
+    /// <summary>Every version the page holds of the row's mod.</summary>
+    private List<CatalogModVersion> VersionsOf(ModListItemViewModel row)
+        => [.. _registered.Where(x => x.Mod.ModId == row.Mod.ModId).Select(x => x.Mod)];
 
     /// <summary>
     /// Deletes the picked versions, one call each - except where every version of a mod is picked,
@@ -313,7 +428,7 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
     private async Task DeleteSelected()
     {
         // Only what the user can see goes: a version picked under an earlier search is not part of this one.
-        Selection.DeselectHidden();
+        Selection.DeselectNotShown();
 
         var picked = Selection.Picked().OfType<ModListItemViewModel>().ToList();
 
@@ -342,7 +457,7 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
 
         IsDeleting = true;
 
-        var refused = new List<string>();
+        var refused = new List<DeleteStep>();
         Exception? failure = null;
 
         using var stop = new CancellationTokenSource();
@@ -371,7 +486,7 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
                 catch (ApiException<CustomProblemDetails> exception)
                     when (exception.Result.Type is ProblemType.ModInUse or ProblemType.CannotDeleteOnlyModVersion)
                 {
-                    refused.Add(step.WholeMod ? step.Row.Name : $"{step.Row.Name} {step.Row.Version}");
+                    refused.Add(step);
                 }
 
                 done += step.Versions;
@@ -409,8 +524,42 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
         }
         else if (refused.Count > 0)
         {
-            await ShowRefusal("Some were not deleted",
-                "Now in use:\n" + string.Join("\n", refused));
+            await OfferToHideRefusedAsync(refused);
+        }
+    }
+
+    /// <summary>
+    /// Names what a batch delete had to keep, and offers to hide it instead. Hiding is what somebody
+    /// tidying the list was after, and in-use versions can never be deleted from here.
+    /// </summary>
+    private async Task OfferToHideRefusedAsync(IReadOnlyList<DeleteStep> refused)
+    {
+        var names = refused
+            .Select(x => x.WholeMod ? x.Row.Name : $"{x.Row.Name} {x.Row.Version}")
+            .Order(StringComparer.CurrentCultureIgnoreCase);
+
+        var offer = new ConfirmationModalViewModel(
+            "Some were not deleted",
+            "Now in use:\n" + string.Join("\n", names),
+            IconKind.Warning,
+            "Hide them",
+            "Close");
+
+        await _modalService.Show(offer);
+
+        if (offer.Result is false)
+        {
+            return;
+        }
+
+        var versions = refused
+            .SelectMany(x => x.WholeMod ? VersionsOf(x.Row) : [x.Row.Mod])
+            .Where(x => x.IsHidden is false)
+            .ToList();
+
+        if (versions.Count > 0)
+        {
+            await SetHiddenAsync(new HiddenChange(versions, Hidden: true, Versions(versions.Count)));
         }
     }
 
@@ -421,7 +570,7 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
     private void ClearSelection() => Selection.ClearSelection();
 
     [RelayCommand]
-    private void DeselectHidden() => Selection.DeselectHidden();
+    private void DeselectNotShown() => Selection.DeselectNotShown();
 
     private bool CanDeleteSelected() => CanModifyNow && Selection.HasSelection;
 
@@ -485,8 +634,11 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
     /// read fails or comes back empty - a race with somebody else's edit. Being told less is better
     /// than being told nothing after a delete that visibly did not happen.
     /// </para>
+    /// <para>
+    /// Either way the user is offered to hide it instead. Returns whether they took that.
+    /// </para>
     /// </remarks>
-    private async Task ShowPinsAsync(
+    private async Task<bool> ShowPinsAsync(
         string what,
         Func<CancellationToken, Task<ModPinsDto>> fetch,
         string fallback)
@@ -504,12 +656,18 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
 
         if (pins is null || pins.Profiles.Any() is false)
         {
-            await ShowRefusal("Still in use", fallback);
+            var refusal = new ConfirmationModalViewModel("Still in use", fallback, IconKind.Warning, "Hide", "Close");
 
-            return;
+            await _modalService.Show(refusal);
+
+            return refusal.Result;
         }
 
-        await _modalService.Show(new ModPinsModalViewModel(what, pins, GoToRevisionAsync));
+        var modal = new ModPinsModalViewModel(what, pins, GoToRevisionAsync);
+
+        await _modalService.Show(modal);
+
+        return modal.HideChosen;
     }
 
     private Task<bool> GoToRevisionAsync(Guid profileId, int revision)
@@ -536,6 +694,7 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
         // so letting it be collected costs nothing.
         _cancellation.Cancel();
 
+        _undoToast?.Dismiss();
         _catalog.Dispose();
     }
 
@@ -602,6 +761,16 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
             .ThenBy(x => x.SequenceNumber ?? int.MaxValue)
             .Select(CreateRow)];
 
+        foreach (var mod in _registered.GroupBy(x => x.Mod.ModId))
+        {
+            var allHidden = mod.All(x => x.IsHidden);
+
+            foreach (var row in mod)
+            {
+                row.IsModHidden = allHidden;
+            }
+        }
+
         // Rebuilt rather than refreshed, because the list behind it is replaced wholesale - adding a
         // couple of thousand rows to a bound observable collection one at a time is a couple of
         // thousand layout passes.
@@ -619,7 +788,7 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
         IsLoading = false;
     }
 
-    /// <summary>The whole repo in a phrase: how many mods, and how many bytes they add up to.</summary>
+    /// <summary>The whole repo in a phrase: how many mods, how many bytes they add up to, and how many versions are hidden.</summary>
     private static IReadOnlyList<string> DescribeRepo(IReadOnlyList<ModListItemViewModel> rows)
     {
         if (rows.Count == 0)
@@ -630,12 +799,14 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
         var mods = rows.Select(x => x.Mod.ModId).Distinct().Count();
         // Every row here is registered, and a registered version always has a size.
         var bytes = rows.Sum(x => x.Mod.SizeBytes.GetValueOrDefault());
+        var hidden = rows.Count(x => x.IsHidden);
 
         return
         [
-            rows.Count == 1 ? "1 version" : $"{rows.Count:N0} versions",
+            Versions(rows.Count),
             mods == 1 ? "1 mod" : $"{mods:N0} mods",
-            $"{ByteSize.Describe(bytes)} total"
+            $"{ByteSize.Describe(bytes)} total",
+            .. hidden > 0 ? [$"{hidden:N0} hidden"] : Array.Empty<string>()
         ];
     }
 
@@ -643,8 +814,9 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
     {
         var item = _itemFactory.Create(_repo.Id, version);
 
-        // A registered version has nothing to say about presence, and there is no draft to pick from.
-        item.Status = ModDisplayStatus.None;
+        // A registered version has nothing to say about presence, and there is no draft to pick from:
+        // the one status here is whether it is hidden.
+        item.Status = version.IsHidden ? ModDisplayStatus.Hidden : ModDisplayStatus.None;
         item.IsSelectable = CanModify;
         item.IsPickable = CanPick(item);
         item.PickRestriction = CanModify && item.IsPickable is false ? "In use. Cannot be deleted." : null;
@@ -666,7 +838,9 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
     }
 
     private bool Passes(ModListItemViewModel row)
-        => row.Matches(_searchQuery) && (UnusedOnly is false || row.Mod.IsUnused);
+        => row.Matches(_searchQuery)
+            && (UnusedOnly is false || row.Mod.IsUnused)
+            && (ShowHidden || row.IsHidden is false);
 
     private static string Describe(int visible, int total)
     {
@@ -683,6 +857,9 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
     }
 
     partial void OnUnusedOnlyChanged(bool value)
+        => RefreshList();
+
+    partial void OnShowHiddenChanged(bool value)
         => RefreshList();
 
     private void RefreshList()

@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
-using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Persistence.DbContexts;
 using Npgsql;
 
@@ -76,12 +75,21 @@ public class ModVersionDependenciesMigrationTests : IAsyncLifetime
             await dbContext.GetService<IMigrator>().MigrateAsync(_target);
         }
 
+        // Read with SQL rather than through the model, which carries columns later migrations add.
         using var reading = CreateDbContext();
-        var version = await reading.ModVersions.SingleAsync(x => x.RepoId == new RepoId(_repoId));
+        var revision = await reading.Database
+            .SqlQuery<int>($"""SELECT "MetadataRevision" AS "Value" FROM "ModVersions" WHERE "RepoId" = {_repoId}""")
+            .SingleAsync();
+        var attributes = await reading.Database
+            .SqlQuery<string>($"""SELECT "Key" || '=' || "Value" AS "Value" FROM "ModAttribute" WHERE "ModVersionRepoId" = {_repoId}""")
+            .ToListAsync();
+        var dependencies = await reading.Database
+            .SqlQuery<int>($"""SELECT count(*)::int AS "Value" FROM "ModDependency" WHERE "ModVersionRepoId" = {_repoId}""")
+            .SingleAsync();
 
-        Assert.Equal(1, version.MetadataRevision);
-        Assert.Equal([("type", "vehicle")], version.Attributes.Select(x => (x.Key, x.Value)));
-        Assert.Empty(version.Dependencies);
+        Assert.Equal(1, revision);
+        Assert.Equal(["type=vehicle"], attributes);
+        Assert.Equal(0, dependencies);
     }
 
 

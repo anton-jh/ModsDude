@@ -42,7 +42,8 @@ public sealed class SavegameModSource
     /// <summary>
     /// Every version of each listed mod that the repo holds, a remote source offers or the save's mod
     /// folder has, and the one to pick by default: the version the save recorded, else the one in its
-    /// mod folder, else none, which leaves the editor's own default.
+    /// mod folder, else none, which leaves the editor's own default. Hidden versions are never offered,
+    /// and a mod with only hidden versions is left out altogether rather than reported as not found.
     /// </summary>
     public SavegameModMatches Match(ProfileEditorCatalog catalog)
     {
@@ -51,11 +52,15 @@ public sealed class SavegameModSource
 
         foreach (var mod in Mods)
         {
-            var candidates = catalog.Index.GetValueOrDefault(mod.ModId)?.Order.Where(IsCandidate).ToList() ?? [];
+            var versions = catalog.Index.GetValueOrDefault(mod.ModId)?.Order ?? [];
+            var candidates = versions.Where(IsCandidate).ToList();
 
             if (candidates.Count == 0)
             {
-                notFound.Add(mod);
+                if (versions.Any(x => x.IsHidden) is false)
+                {
+                    notFound.Add(mod);
+                }
 
                 continue;
             }
@@ -85,12 +90,12 @@ public sealed class SavegameModSource
             .ThenBy(x => x.Location, StringComparer.Ordinal)
             .ToList();
 
-        return new SavegameSourceSummary(Mods.Count, byLocation, matches.NotFound.Count);
+        return new SavegameSourceSummary(matches.Found.Count + matches.NotFound.Count, byLocation, matches.NotFound.Count);
     }
 
 
     private bool IsCandidate(CatalogModVersion version)
-        => version.IsOnServer || version.Download is not null || IsInModFolder(version);
+        => version.IsHidden is false && (version.IsOnServer || version.Download is not null || IsInModFolder(version));
 
     private bool IsInModFolder(CatalogModVersion version) => version.FoundIn.Any(x => x.Source.Id == ModFolder);
 }
@@ -106,6 +111,7 @@ public sealed record SavegameModMatches(IReadOnlyList<SavegameModMatch> Found, I
 public sealed record SavegameModMatch(ModKey ModId, IReadOnlyList<ModVersionKey> Versions, ModVersionKey? Preferred);
 
 
+/// <param name="Listed">The mods the save lists, less those the repo has hidden.</param>
 /// <param name="ByLocation">Most first, then by name.</param>
 public sealed record SavegameSourceSummary(int Listed, IReadOnlyList<SavegameModLocationCount> ByLocation, int NotFound);
 

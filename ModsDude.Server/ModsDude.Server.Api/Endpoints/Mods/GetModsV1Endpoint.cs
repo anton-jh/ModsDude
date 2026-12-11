@@ -61,6 +61,4 @@ public class GetModsV1Endpoint : IEndpoint
         IReadOnlyList<ModVersionRefDto> Deleted,
         long Sequence,
         bool HasMore);
-
-    public record ModVersionRefDto(string ModId, string VersionId);
 }

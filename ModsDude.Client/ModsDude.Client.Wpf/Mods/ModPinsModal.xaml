@@ -111,12 +111,17 @@
             <Border Style="{StaticResource ModalFooter}"
                     Grid.Row="2"
                     Margin="0 16 0 0">
-                <Button Margin="24"
-                        MinWidth="120"
-                        HorizontalAlignment="Right"
-                        Style="{DynamicResource AccentButtonStyle}"
-                        Content="OK"
-                        Command="{Binding CloseCommand}" />
+                <StackPanel Margin="24" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button MinWidth="120"
+                            Margin="0 0 8 0"
+                            Content="Hide"
+                            ToolTip="Hide from the Mods page and profile editors for everyone in the repo"
+                            Command="{Binding HideCommand}" />
+                    <Button MinWidth="120"
+                            Style="{DynamicResource AccentButtonStyle}"
+                            Content="OK"
+                            Command="{Binding CloseCommand}" />
+                </StackPanel>
             </Border>
         </Grid>
     </shared:Surface>

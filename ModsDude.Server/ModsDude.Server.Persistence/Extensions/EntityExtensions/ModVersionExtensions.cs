@@ -34,6 +34,38 @@ public static class ModVersionExtensions
     }
 
     /// <summary>
+    /// The named versions the repo holds, tracked, sorted by mod and version. Names it does not hold are left out.
+    /// </summary>
+    /// <remarks>
+    /// Read with the same two <c>IN</c> lists as <see cref="GetExistingKeysAsync"/>, and narrowed to the
+    /// exact pairs here.
+    /// </remarks>
+    public static async Task<List<ModVersion>> GetVersionsAsync(
+        this DbSet<ModVersion> dbSet,
+        RepoId repoId,
+        IReadOnlyCollection<(ModId ModId, ModVersionId VersionId)> keys,
+        CancellationToken cancellationToken)
+    {
+        if (keys.Count == 0)
+        {
+            return [];
+        }
+
+        var modIds = keys.Select(x => x.ModId).Distinct().ToList();
+        var versionIds = keys.Select(x => x.VersionId).Distinct().ToList();
+        var wanted = keys.ToHashSet();
+
+        var rows = await dbSet
+            .Where(x => x.RepoId == repoId && modIds.Contains(x.ModId) && versionIds.Contains(x.Id))
+            .ToListAsync(cancellationToken);
+
+        return [.. rows
+            .Where(x => wanted.Contains((x.ModId, x.Id)))
+            .OrderBy(x => x.ModId.Value, StringComparer.Ordinal)
+            .ThenBy(x => x.Id.Value, StringComparer.Ordinal)];
+    }
+
+    /// <summary>
     /// Which of the named <c>(ModId, VersionId)</c> pairs the repo holds, read as keys only.
     /// </summary>
     /// <remarks>

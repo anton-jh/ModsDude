@@ -43,7 +43,7 @@
                        Text="{Binding StatisticsText}"
                        Visibility="{Binding HasStatistics, Converter={StaticResource BoolToVisibilityConverter}}" />
 
-            <Grid Grid.Row="3" Margin="0 0 0 12" ColumnDefinitions="* auto auto">
+            <Grid Grid.Row="3" Margin="0 0 0 12" ColumnDefinitions="* auto auto auto">
 
                 <!-- No clear button of its own. The Fluent theme's TextBox template draws one, and a
                      second hand-rolled one sat exactly on top of it. -->
@@ -81,7 +81,14 @@
                               ToolTip="Not used by any revision of this repo's profiles"
                               IsChecked="{Binding UnusedOnly, Mode=TwoWay}" />
 
-                <TextBlock Grid.Column="2"
+                <ToggleButton Grid.Column="2"
+                              Margin="12 0 0 0"
+                              Padding="10 5"
+                              Content="Show hidden"
+                              ToolTip="Versions hidden for everyone in the repo"
+                              IsChecked="{Binding ShowHidden, Mode=TwoWay}" />
+
+                <TextBlock Grid.Column="3"
                            Margin="12 0 0 0"
                            VerticalAlignment="Center"
                            Text="{Binding RepoCountText}"
@@ -186,15 +193,15 @@
                                Margin="8 0 0 0"
                                VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis"
-                               Text="{Binding Selection.HiddenText}"
+                               Text="{Binding Selection.NotShownText}"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Visibility="{Binding Selection.HasHidden, Converter={StaticResource BoolToVisibilityConverter}}" />
+                               Visibility="{Binding Selection.HasNotShown, Converter={StaticResource BoolToVisibilityConverter}}" />
 
                     <Button Grid.Column="2"
                             Margin="8 0 0 0"
-                            Content="{Binding Selection.DeselectHiddenText}"
-                            Command="{Binding DeselectHiddenCommand}"
-                            Visibility="{Binding Selection.HasHidden, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            Content="{Binding Selection.DeselectNotShownText}"
+                            Command="{Binding DeselectNotShownCommand}"
+                            Visibility="{Binding Selection.HasNotShown, Converter={StaticResource BoolToVisibilityConverter}}" />
 
                     <Button Grid.Column="3"
                             Margin="8 0 0 0"

@@ -6,8 +6,8 @@ using System.Collections.ObjectModel;
 namespace ModsDude.Client.Wpf.Mods;
 
 /// <summary>
-/// Why a mod could not be deleted, in terms of the profiles and revisions that are holding it - and
-/// with a way to go and look at each one.
+/// Why a mod could not be deleted, in terms of the profiles and revisions that are holding it - with
+/// a way to go and look at each one, and to hide it instead.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -73,8 +73,19 @@ public partial class ModPinsModalViewModel : ModalViewModel
     public string TruncationNote => "More not shown. Prune these to see the rest.";
 
 
+    /// <summary>The user chose to hide it instead. Read once the modal has closed.</summary>
+    public bool HideChosen { get; private set; }
+
+
     [RelayCommand]
     private void Close() => Done = true;
+
+    [RelayCommand]
+    private void Hide()
+    {
+        HideChosen = true;
+        Done = true;
+    }
 
 
     public override bool IsDismissable => true;

@@ -26,6 +26,8 @@ internal static class EditorFixtures
             Registered = registered ?? new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddDays(sequence)
         };
 
+    public static CatalogModVersion Hidden(this CatalogModVersion version) => version with { IsHidden = true };
+
     public static CatalogModVersion Local(string modId, string version, ModSource? source = null)
         => new(Mod(modId), V(version), modId, "", IsLocal: true, IsOnServer: false, Locked: false)
         {

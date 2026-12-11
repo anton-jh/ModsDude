@@ -189,6 +189,9 @@ internal sealed class FakeSyncServer : IProfileModPinsClient, IModsClient, IFile
 
     public Task DeleteModV1Async(Guid repoId, string modId, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
+
+    public Task SetModsHiddenV1Async(Guid repoId, SetModsHiddenRequest request, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
     public Task DeleteModVersionV1Async(Guid repoId, string modId, string versionId, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
     public Task<ModDto> RegisterModV1Async(Guid repoId, RegisterModRequest request, CancellationToken cancellationToken = default)

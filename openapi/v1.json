@@ -846,6 +846,9 @@
           "fileName": {
             "type": "string"
           },
+          "hidden": {
+            "type": "boolean"
+          },
           "images": {
             "items": {
               "$ref": "#/components/schemas/ModImageReferenceDto"
@@ -2194,6 +2197,21 @@
           "images": {
             "items": {
               "$ref": "#/components/schemas/ModImageReferenceDto"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "SetModsHiddenRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "hidden": {
+            "type": "boolean"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ModVersionRefDto"
             },
             "type": "array"
           }
@@ -4743,6 +4761,98 @@
                 }
               }
             },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomProblemDetails"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "ModsDude": []
+          }
+        ],
+        "tags": [
+          "Mods"
+        ]
+      }
+    },
+    "/api/v1/repos/{repoId}/mods/hidden": {
+      "put": {
+        "operationId": "SetModsHiddenV1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repoId",
+            "required": true,
+            "schema": {
+              "format": "guid",
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetModsHiddenRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-name": "request",
+          "x-position": 2
+        },
+        "responses": {
+          "200": {
             "description": ""
           },
           "400": {

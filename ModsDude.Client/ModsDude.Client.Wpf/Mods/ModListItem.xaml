@@ -378,6 +378,18 @@
                                                 ToolTip="{Binding Actions.Restriction}" ToolTipService.ShowOnDisabled="True"
                                                 Command="{Binding Actions.ReorderVersions}"
                                                 CommandParameter="{Binding}" />
+                                        <Button Content="{Binding HideVersionText}"
+                                                HorizontalContentAlignment="Left"
+                                                Style="{DynamicResource SubtleMenuButton}"
+                                                ToolTip="{Binding Actions.Restriction}" ToolTipService.ShowOnDisabled="True"
+                                                Command="{Binding Actions.ToggleVersionHidden}"
+                                                CommandParameter="{Binding}" />
+                                        <Button Content="{Binding HideModText}"
+                                                HorizontalContentAlignment="Left"
+                                                Style="{DynamicResource SubtleMenuButton}"
+                                                ToolTip="{Binding Actions.Restriction}" ToolTipService.ShowOnDisabled="True"
+                                                Command="{Binding Actions.ToggleModHidden}"
+                                                CommandParameter="{Binding}" />
                                         <Button Content="Delete version"
                                                 HorizontalContentAlignment="Left"
                                                 Style="{DynamicResource SubtleMenuButton}"

@@ -4,6 +4,7 @@ using ModsDude.Server.Domain.Repos;
 using ModsDude.Server.Domain.Users;
 using ModsDude.Server.Persistence.Changes;
 using ModsDude.Server.Persistence.DbContexts;
+using ModsDude.Server.Persistence.Extensions.EntityExtensions;
 using Npgsql;
 
 namespace ModsDude.Server.Persistence.Tests;
@@ -194,6 +195,50 @@ public class ModChangesTests(DatabaseFixture fixture)
             .SingleAsync(CancellationToken.None);
         Assert.Equal(1, attributeRows);
         Assert.Equal(1, dependencyRows);
+    }
+
+    [Fact]
+    public async Task Hiding_a_version_is_a_change_and_is_stored()
+    {
+        var repoId = await GivenRepo();
+        await Register(repoId, ("a_mod", "1.0.0"), ("a_mod", "2.0.0"));
+        var first = await Read(repoId, after: 0);
+
+        await Change(repoId, "a_mod", "1.0.0", x => x.SetHidden(true, _now));
+
+        var changed = Assert.Single((await Read(repoId, first.Sequence)).Versions);
+        Assert.Equal(("a_mod", "1.0.0"), (changed.ModId.Value, changed.Id.Value));
+        Assert.True(changed.Hidden);
+    }
+
+    [Fact]
+    public async Task Hiding_a_hidden_version_again_is_no_change()
+    {
+        var repoId = await GivenRepo();
+        await Register(repoId, ("a_mod", "1.0.0"));
+        await Change(repoId, "a_mod", "1.0.0", x => x.SetHidden(true, _now));
+        var first = await Read(repoId, after: 0);
+
+        await Change(repoId, "a_mod", "1.0.0", x => x.SetHidden(true, _now.AddDays(1)));
+
+        Assert.Empty((await Read(repoId, first.Sequence)).Versions);
+    }
+
+    [Fact]
+    public async Task Reading_named_versions_returns_exactly_the_pairs_named()
+    {
+        var repoId = await GivenRepo();
+        await Register(repoId, ("a_mod", "1.0.0"), ("a_mod", "2.0.0"), ("b_mod", "1.0.0"), ("b_mod", "2.0.0"));
+
+        using var dbContext = fixture.CreateDbContext();
+
+        // Both mod ids and both version ids are named, so the two IN lists over-select every row.
+        var versions = await dbContext.ModVersions.GetVersionsAsync(
+            repoId,
+            [(new ModId("b_mod"), new ModVersionId("1.0.0")), (new ModId("a_mod"), new ModVersionId("2.0.0")), (new ModId("c_mod"), new ModVersionId("1.0.0"))],
+            CancellationToken.None);
+
+        Assert.Equal([("a_mod", "2.0.0"), ("b_mod", "1.0.0")], Ids(versions));
     }
 
     [Fact]

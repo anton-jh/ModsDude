@@ -54,6 +54,12 @@ public class ModVersion
     /// </summary>
     public required bool Locked { get; set; }
 
+    /// <summary>
+    /// Left out of the repo's mod list and of every profile editor's offers, for everyone in the repo.
+    /// A profile that pins it keeps it. Set through <see cref="SetHidden"/>.
+    /// </summary>
+    public bool Hidden { get; private set; }
+
     /// <summary>What the adapter tagged the mod with, for search and display. Set through <see cref="SetMetadata"/>.</summary>
     public IReadOnlyList<ModAttribute> Attributes => _attributes;
 
@@ -181,6 +187,18 @@ public class ModVersion
         _dependencies.AddRange(dependencies.Select(x => new ModDependency(x)));
 
         MetadataRevision = revision;
+        Updated = timestamp;
+    }
+
+    /// <summary>Sets the state rather than toggling it, so a repeat gives the same result and changes nothing.</summary>
+    public void SetHidden(bool hidden, DateTimeOffset timestamp)
+    {
+        if (Hidden == hidden)
+        {
+            return;
+        }
+
+        Hidden = hidden;
         Updated = timestamp;
     }
 }

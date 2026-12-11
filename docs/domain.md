@@ -83,6 +83,8 @@ There is no `Mod` row. A `ModVersion`, keyed `(RepoId, ModId, VersionId)`, is on
 - Dependencies: the ids of the mods it needs, as the adapter read them. They only drive warnings.
 - `MetadataRevision`: which revision of the adapter's metadata logic produced the attributes and
   dependencies. 0 means no adapter has reported them, which empty sets alone can't say.
+- `Hidden`: hidden for everyone in the repo (see [Mods](mods.md#hiding-mods)). Set through `SetHidden`,
+  which sets a state: a repeat changes nothing, not even `Updated`.
 
 A version holds at most 32 attributes, each with a key of 1 to 32 characters and a value of at most 32,
 and at most 128 dependencies, distinct and never its own mod. `SetMetadata` replaces both sets and ignores

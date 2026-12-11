@@ -76,6 +76,24 @@ public sealed class ModCatalogTests : IDisposable
     }
 
 
+    [Fact]
+    public async Task A_hidden_version_reads_as_hidden_and_its_siblings_do_not()
+    {
+        _server.Seed(Keys.Mod("m"), "1.0", "2.0");
+        await _server.SetModsHiddenV1Async(_server.RepoId, new SetModsHiddenRequest
+        {
+            Versions = [new ModVersionRefDto { ModId = "m", VersionId = "1.0" }],
+            Hidden = true
+        });
+
+        var snapshot = await _catalog.GetAsync(CancellationToken.None);
+
+        Assert.Equal([("1.0", true), ("2.0", false)], snapshot.Versions
+            .OrderBy(x => x.SequenceNumber)
+            .Select(x => (x.VersionId.Value, x.IsHidden)));
+    }
+
+
     public void Dispose()
     {
         _catalog.Dispose();

@@ -15,6 +15,7 @@ profiles' pins on top (`ProfileEditorState`). A row records:
 - the attributes, dependencies, images, content hash, size and sequence number;
 - usage (how many profiles pin it);
 - deletion schedule;
+- whether it is hidden;
 - a remote download offer, if any;
 - a likely-copy flag.
 
@@ -224,8 +225,8 @@ opt-in modal (all boxes unchecked) updates chosen locked mods.
 ### Updates and the ignore list
 
 A pinned mod has an update when a newer version exists (in the repo, in a folder being read, or online)
-and the mod is not locked, not ignored, and the newer version isn't dismissed. Versions the comparer couldn't place are never
-counted as updates. The profile's ignore list holds **ignored mods** and **dismissed versions**; it has
+and the mod is not locked, not ignored, and the newer version isn't dismissed or hidden. Versions the
+comparer couldn't place are never counted as updates. The profile's ignore list holds **ignored mods** and **dismissed versions**; it has
 its own concurrency token and is saved with the profile.
 
 ### The mod list editor
@@ -280,7 +281,28 @@ rows point into it by position (`HeadProfiles`), so a page of thousands of rows 
 The repo's Mods page lists every registered version, with usage and deletion schedule. Members can delete
 one or many. A mod's only version can't be deleted on its own; deleting every version deletes the mod.
 A single delete refused because revisions pin the version opens a list of those revisions. A bulk delete
-lists what it had to keep.
+lists what it had to keep. Both offer to hide what was kept instead (see below).
+
+### Hiding mods
+
+A version or a whole mod that can't or shouldn't be deleted can be hidden instead. Hiding is a flag on
+the version (`ModVersion.Hidden`), so it holds for everyone in the repo and reaches other clients through
+the change poll.
+
+- **Who:** members and above, from a row's menu: Hide version, Hide mod and their Unhide counterparts.
+  Hide mod hides every version the page holds; a version registered later starts out visible.
+- **Request:** `PUT repos/{repoId}/mods/hidden` with the versions (at most 500) and the state. It sets the
+  state rather than toggling, so a repeat is harmless; versions deleted meanwhile are skipped.
+- **Mods page:** hidden versions are left out until **Show hidden** is on, then carry a "Hidden" chip. The
+  statistics line counts them. Hiding or unhiding shows a toast with Undo.
+- **Refused deletes:** the "Still in use" modal and the bulk delete's list of what was kept offer Hide.
+- **Profile editor:** a hidden version is never offered: not on the left list, in a selector, as an
+  update, from another profile's chip or from a savegame chip. A savegame-listed mod whose versions are
+  all hidden is left out, not shown as not found, and isn't counted as listed. A version the draft or the
+  saved revision pins stays on the right with its version. `ProfileEditorCatalog` keeps hidden versions
+  known but not visible, so pins still resolve and ordering still sees them.
+- **Unaffected:** applying, sync and retention. Copying another profile's list copies its pins as they
+  are, hidden ones included.
 
 ## Decisions
 
@@ -322,6 +344,11 @@ the work renditions exist to avoid. Server images are immutable, so they cross t
 
 **Update all skips locked mods instead of prompting.** A question already settled turns into noise when
 asked on every save. Locked updates have their own opt-in path.
+
+**Hiding is repo-wide and per version.** The Mods page is the repo's shared view, so tidying it tidies
+it for everyone. Per version, because a refused delete is often one old version held by history while
+the current one is in use. The flag sets a state, so concurrent hides need no concurrency token: both
+ask for the same outcome, and the last answer is what everyone sees.
 
 **Saving is a service, not a page.** Pages can be closed mid-save. The service owns the lease, progress
 and modals, so the save finishes and reports either way.
