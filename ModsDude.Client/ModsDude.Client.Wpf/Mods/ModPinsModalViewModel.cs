@@ -36,9 +36,11 @@ public partial class ModPinsModalViewModel : ModalViewModel
     public ModPinsModalViewModel(
         string what,
         ModPinsDto pins,
-        Func<Guid, int, Task<bool>> goToRevision)
+        Func<Guid, int, Task<bool>> goToRevision,
+        bool canHide)
     {
         What = what;
+        CanHide = canHide;
         Truncated = pins.Truncated;
 
         Profiles = [.. pins.Profiles.Select(x => new ProfilePinsViewModel(x, OnGoTo))];
@@ -72,6 +74,9 @@ public partial class ModPinsModalViewModel : ModalViewModel
 
     public string TruncationNote => "More not shown. Prune these to see the rest.";
 
+
+    /// <summary>Whether hiding is offered: not where it is already hidden.</summary>
+    public bool CanHide { get; }
 
     /// <summary>The user chose to hide it instead. Read once the modal has closed.</summary>
     public bool HideChosen { get; private set; }

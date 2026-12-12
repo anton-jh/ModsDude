@@ -259,9 +259,10 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
             var hide = await ShowPinsAsync(
                 $"Version '{row.Version}' of '{row.Name}'",
                 ct => _modsClient.GetModVersionPinsV1Async(_repo.Id, row.Id, row.Version, ct),
-                $"A profile uses version '{row.Version}' of '{row.Name}'. Remove it from that profile first.");
+                $"A profile uses version '{row.Version}' of '{row.Name}'. Remove it from that profile first.",
+                canHide: row.IsHidden is false);
 
-            if (hide && row.IsHidden is false)
+            if (hide)
             {
                 await SetHiddenAsync(new HiddenChange([row.Mod], Hidden: true, $"version '{row.Version}' of '{row.Name}'"));
             }
@@ -315,11 +316,12 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
             var hide = await ShowPinsAsync(
                 $"'{row.Name}'",
                 ct => _modsClient.GetModPinsV1Async(_repo.Id, row.Id, ct),
-                $"A profile uses '{row.Name}'. Remove it from that profile first.");
+                $"A profile uses '{row.Name}'. Remove it from that profile first.",
+                canHide: row.IsModHidden is false);
 
-            if (hide && row.IsModHidden is false)
+            if (hide)
             {
-                await SetHiddenAsync(new HiddenChange(VersionsOf(row), Hidden: true, $"'{row.Name}'"));
+                await SetHiddenAsync(new HiddenChange([.. VersionsOf(row).Where(x => x.IsHidden is false)], Hidden: true, $"'{row.Name}'"));
             }
 
             return;
@@ -529,37 +531,36 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
     }
 
     /// <summary>
-    /// Names what a batch delete had to keep, and offers to hide it instead. Hiding is what somebody
-    /// tidying the list was after, and in-use versions can never be deleted from here.
+    /// Names what a batch delete had to keep, and offers to hide what of it is not hidden yet. Hiding
+    /// is what somebody tidying the list was after, and in-use versions can never be deleted from here.
     /// </summary>
     private async Task OfferToHideRefusedAsync(IReadOnlyList<DeleteStep> refused)
     {
         var names = refused
             .Select(x => x.WholeMod ? x.Row.Name : $"{x.Row.Name} {x.Row.Version}")
             .Order(StringComparer.CurrentCultureIgnoreCase);
+        var title = "Some were not deleted";
+        var message = "Now in use:\n" + string.Join("\n", names);
 
-        var offer = new ConfirmationModalViewModel(
-            "Some were not deleted",
-            "Now in use:\n" + string.Join("\n", names),
-            IconKind.Warning,
-            "Hide them",
-            "Close");
-
-        await _modalService.Show(offer);
-
-        if (offer.Result is false)
-        {
-            return;
-        }
-
-        var versions = refused
+        var unhidden = refused
             .SelectMany(x => x.WholeMod ? VersionsOf(x.Row) : [x.Row.Mod])
             .Where(x => x.IsHidden is false)
             .ToList();
 
-        if (versions.Count > 0)
+        if (unhidden.Count == 0)
         {
-            await SetHiddenAsync(new HiddenChange(versions, Hidden: true, Versions(versions.Count)));
+            await ShowRefusal(title, message);
+
+            return;
+        }
+
+        var offer = new ConfirmationModalViewModel(title, message, IconKind.Warning, "Hide them", "Close");
+
+        await _modalService.Show(offer);
+
+        if (offer.Result)
+        {
+            await SetHiddenAsync(new HiddenChange(unhidden, Hidden: true, Versions(unhidden.Count)));
         }
     }
 
@@ -635,13 +636,15 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
     /// than being told nothing after a delete that visibly did not happen.
     /// </para>
     /// <para>
-    /// Either way the user is offered to hide it instead. Returns whether they took that.
+    /// Either way the user is offered to hide it instead, where <paramref name="canHide"/>. Returns
+    /// whether they took that.
     /// </para>
     /// </remarks>
     private async Task<bool> ShowPinsAsync(
         string what,
         Func<CancellationToken, Task<ModPinsDto>> fetch,
-        string fallback)
+        string fallback,
+        bool canHide)
     {
         ModPinsDto? pins = null;
 
@@ -656,14 +659,16 @@ public partial class RepoModsPageViewModel : PageViewModel, IDisposable
 
         if (pins is null || pins.Profiles.Any() is false)
         {
-            var refusal = new ConfirmationModalViewModel("Still in use", fallback, IconKind.Warning, "Hide", "Close");
+            var refusal = canHide
+                ? new ConfirmationModalViewModel("Still in use", fallback, IconKind.Warning, "Hide", "Close")
+                : ConfirmationModalViewModel.Refusal("Still in use", fallback);
 
             await _modalService.Show(refusal);
 
-            return refusal.Result;
+            return canHide && refusal.Result;
         }
 
-        var modal = new ModPinsModalViewModel(what, pins, GoToRevisionAsync);
+        var modal = new ModPinsModalViewModel(what, pins, GoToRevisionAsync, canHide);
 
         await _modalService.Show(modal);
 

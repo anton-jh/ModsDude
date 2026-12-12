@@ -47,6 +47,19 @@ public class ProfileEditorHiddenTests
     }
 
     [Fact]
+    public void A_hidden_version_added_to_the_draft_is_shown_as_pinned()
+    {
+        var draft = Draft().ReplacePins([Pin("m", "1.0")]);
+
+        var state = Compute(Inputs(draft, Registered("m", "1.0", 0).Hidden(), Registered("m", "2.0", 1)));
+
+        var row = state.Row("m");
+        Assert.Equal(V("1.0"), row.Version.VersionId);
+        Assert.Equal(ProfileModTouch.Added, row.Touch);
+        Assert.Empty(state.Available);
+    }
+
+    [Fact]
     public void A_newer_hidden_version_is_not_an_update()
     {
         var state = Compute(Inputs(Draft(Pin("m", "1.0")), Registered("m", "1.0", 0), Registered("m", "2.0", 1).Hidden()));

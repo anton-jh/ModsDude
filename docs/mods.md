@@ -295,14 +295,15 @@ the change poll.
   state rather than toggling, so a repeat is harmless; versions deleted meanwhile are skipped.
 - **Mods page:** hidden versions are left out until **Show hidden** is on, then carry a "Hidden" chip. The
   statistics line counts them. Hiding or unhiding shows a toast with Undo.
-- **Refused deletes:** the "Still in use" modal and the bulk delete's list of what was kept offer Hide.
+- **Refused deletes:** the "Still in use" modal and the bulk delete's list of what was kept offer Hide,
+  unless everything refused is already hidden.
 - **Profile editor:** a hidden version is never offered: not on the left list, in a selector, as an
   update, from another profile's chip or from a savegame chip. A savegame-listed mod whose versions are
   all hidden is left out, not shown as not found, and isn't counted as listed. A version the draft or the
   saved revision pins stays on the right with its version. `ProfileEditorCatalog` keeps hidden versions
   known but not visible, so pins still resolve and ordering still sees them.
 - **Unaffected:** applying, sync and retention. Copying another profile's list copies its pins as they
-  are, hidden ones included.
+  are, hidden ones included, and they show on the right like any pin.
 
 ## Decisions
 

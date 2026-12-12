@@ -116,7 +116,8 @@
                             Margin="0 0 8 0"
                             Content="Hide"
                             ToolTip="Hide from the Mods page and profile editors for everyone in the repo"
-                            Command="{Binding HideCommand}" />
+                            Command="{Binding HideCommand}"
+                            Visibility="{Binding CanHide, Converter={StaticResource BoolToVisibilityConverter}}" />
                     <Button MinWidth="120"
                             Style="{DynamicResource AccentButtonStyle}"
                             Content="OK"
