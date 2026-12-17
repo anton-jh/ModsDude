@@ -28,6 +28,23 @@ public class DownloadAheadServiceTests
     }
 
     [Fact]
+    public async Task Only_what_the_mod_folder_lacks_is_downloaded()
+    {
+        using var fixture = new DownloadAheadFixture();
+        fixture.PutInFolder("map", "map-1");
+        fixture.Server.Pin(2, "map", "map-1");
+        fixture.Server.Pin(2, "tractor", "tractor-1");
+
+        fixture.Service.Start();
+        fixture.MoveHead(2);
+
+        await fixture.SettleAsync(() => fixture.Holds("tractor-1") && fixture.Service.Progress.Count == 0);
+
+        Assert.Equal([fixture.Link("tractor", "tractor-1")], fixture.Downloader.Opened.Select(x => x.Link));
+        Assert.False(fixture.Holds("map-1"));
+    }
+
+    [Fact]
     public async Task Nothing_is_downloaded_for_a_folder_already_on_head()
     {
         using var fixture = new DownloadAheadFixture();

@@ -67,6 +67,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<GameProcesses.IGameRunningGuard, GameProcesses.GameRunningGuard>();
         services.AddSingleton<Disks.IDiskSpace, Disks.DiskSpace>();
         services.AddSingleton<Disks.IDiskSpaceGuard, Disks.DiskSpaceGuard>();
+        services.AddSingleton<IModFolderDuplicates, ModFolderDuplicates>();
         services.AddSingleton<IContentStoreMaintenance, ContentStoreMaintenance>();
         services.AddSingleton<IContentStoreTidier, ContentStoreTidier>();
 

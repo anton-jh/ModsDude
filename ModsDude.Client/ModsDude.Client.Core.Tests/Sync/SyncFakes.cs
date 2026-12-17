@@ -512,6 +512,22 @@ internal static class SyncTestContent
 }
 
 
+internal sealed class FakeDriftCandidates(params DriftCandidate[] candidates) : IDriftCandidateSource
+{
+    public IReadOnlyList<DriftCandidate> GetDriftCandidates() => candidates;
+}
+
+
+/// <summary>Mod folders with nothing in them twice, for maintenance tests about the store alone.</summary>
+internal sealed class NoDuplicates : IModFolderDuplicates
+{
+    public IReadOnlyList<ModFolderDuplicate> Find(ContentStore store, IReadOnlyList<ContentStoreEntry> entries) => [];
+
+    public Task<DuplicateLinkResult> LinkAsync(ContentStore store, IReadOnlyList<ModFolderDuplicate> duplicates, Action finished, CancellationToken cancellationToken)
+        => Task.FromResult(new DuplicateLinkResult(0, 0, 0, []));
+}
+
+
 internal sealed class FakeModTargetAdapters(Func<ModTargetRef, ResolvedModTarget?> find) : IModTargetAdapters
 {
     public ResolvedModTarget? Find(ModTargetRef target) => find(target);

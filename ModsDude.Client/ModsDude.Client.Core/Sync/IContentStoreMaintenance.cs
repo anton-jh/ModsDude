@@ -1,5 +1,16 @@
 namespace ModsDude.Client.Core.Sync;
 
+/// <summary>What freeing space gave back: blobs deleted, and mod-folder copies replaced with links.</summary>
+public sealed record StoreFreeResult(ContentStoreFreeResult Deleted, DuplicateLinkResult Linked)
+{
+    public long BytesFreed => Deleted.BytesFreed + Linked.BytesFreed;
+
+    public int Failed => Deleted.Failed + Linked.Failed;
+}
+
+public sealed record StoreFreeProgress(int Files, int TotalFiles);
+
+
 public interface IContentStoreMaintenance
 {
     /// <summary>
@@ -21,16 +32,17 @@ public interface IContentStoreMaintenance
 
     /// <summary>
     /// Deletes the blobs <paramref name="select"/> picks from a fresh listing taken under the store's
-    /// exclusive lease, then the store's temporary files.
+    /// exclusive lease, then the store's temporary files, and replaces mod-folder copies of the blobs that
+    /// stay with links (<see cref="IModFolderDuplicates"/>).
     /// </summary>
     /// <remarks>
     /// The selection runs inside the lease, so no apply can link or fetch a blob between the listing and
     /// the deletes. Waits for the lease, since someone asked; <paramref name="onWaiting"/> says so.
     /// </remarks>
-    Task<ContentStoreFreeResult> FreeAsync(
+    Task<StoreFreeResult> FreeAsync(
         ContentStore store,
         Func<IReadOnlyList<ContentStoreEntry>, IReadOnlyCollection<ContentStoreEntry>> select,
-        IProgress<int>? deleted,
+        IProgress<StoreFreeProgress>? progress,
         CancellationToken cancellationToken,
         Action? onWaiting = null);
 

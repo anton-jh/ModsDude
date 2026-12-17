@@ -218,8 +218,7 @@ public static class ModSyncPlanner
         {
             if (recorded.TryGetValue(Path.GetFileName(have.Path), out var entry) &&
                 entry.ContentSuspect is false &&
-                entry.Size == have.Size &&
-                entry.ModifiedUtc == have.ModifiedUtc)
+                entry.Describes(have.Size, have.ModifiedUtc))
             {
                 hashes[have.Path] = entry.ContentHash;
             }

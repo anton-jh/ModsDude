@@ -194,7 +194,7 @@ public class ModSyncManagedFileTests
     }
 
     [Fact]
-    public async Task Planning_is_refused_while_the_game_is_running()
+    public async Task Planning_a_change_is_refused_while_the_game_is_running()
     {
         using var fixture = Fixture();
         fixture.Server.Pin("fs25_a", "1.0.0", Mod("1.0.0", "a"));

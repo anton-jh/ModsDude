@@ -15,12 +15,13 @@ public interface IStoreUsageService
 
     /// <summary>
     /// Deletes the store's own blobs that no live profile or applied mod folder needs, and its temporary
-    /// files. The repos are read first, the blobs listed again under the store's exclusive lease.
+    /// files, and replaces mod-folder copies of the rest with links. The repos are read first, the blobs
+    /// listed again under the store's exclusive lease.
     /// </summary>
     /// <exception cref="Exceptions.UserFriendlyException">Offline.</exception>
-    Task<ContentStoreFreeResult> FreeUnusedAsync(
+    Task<StoreFreeResult> FreeUnusedAsync(
         ContentStore store,
-        IProgress<int>? deleted,
+        IProgress<StoreFreeProgress>? progress,
         CancellationToken cancellationToken,
         Action? onWaiting = null);
 }

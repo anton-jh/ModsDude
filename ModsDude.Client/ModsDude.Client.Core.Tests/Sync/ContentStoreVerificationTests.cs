@@ -182,6 +182,7 @@ public class ContentStoreVerificationTests
             new ResourceLeases(),
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
+            new NoDuplicates(),
             new TestSessionWork(),
             NullLogger<ContentStoreMaintenance>.Instance);
 
@@ -215,6 +216,7 @@ public class ContentStoreVerificationTests
             new ResourceLeases(),
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
+            new NoDuplicates(),
             new TestSessionWork(),
             NullLogger<ContentStoreMaintenance>.Instance);
 

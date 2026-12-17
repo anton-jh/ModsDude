@@ -27,6 +27,7 @@ internal sealed class DownloadAheadPlanner(
 
     private static readonly TimeSpan _unfitFor = TimeSpan.FromMinutes(15);
 
+    private readonly DownloadAheadFilesInPlace _filesInPlace = new(logger);
     private readonly Lock _lock = new();
     private readonly Dictionary<DownloadAheadKey, IReadOnlyList<DesiredMod>> _desired = [];
     private readonly Dictionary<string, (long NeededBytes, DateTimeOffset Until)> _unfit = new(StringComparer.OrdinalIgnoreCase);
@@ -63,7 +64,7 @@ internal sealed class DownloadAheadPlanner(
         IReadOnlySet<(string, string)> running,
         CancellationToken cancellationToken)
     {
-        var withMods = new List<(DownloadAheadTarget, IReadOnlyList<DesiredMod>)>();
+        var needs = new List<DownloadAheadNeed>();
         var readFailed = false;
 
         foreach (var target in targets)
@@ -73,17 +74,20 @@ internal sealed class DownloadAheadPlanner(
                 continue;
             }
 
-            if (await TryGetDesiredAsync(target.Key, cancellationToken) is { } mods)
-            {
-                withMods.Add((target, mods));
-            }
-            else
+            if (await TryGetDesiredAsync(target.Key, cancellationToken) is not { } mods)
             {
                 readFailed = true;
+
+                continue;
+            }
+
+            if (await Task.Run(() => TryFindInPlaceAsync(target, mods, cancellationToken), cancellationToken) is { } inPlace)
+            {
+                needs.Add(new DownloadAheadNeed(target, mods, inPlace));
             }
         }
 
-        var plan = DownloadAheadPlan.Compute(withMods, storeProvider.GetStoreServing, notFound);
+        var plan = DownloadAheadPlan.Compute(needs, storeProvider.GetStoreServing, notFound);
 
         return (await Task.Run(() => DropWhatDoesNotFit(plan, running, cancellationToken), cancellationToken), readFailed);
     }
@@ -102,9 +106,9 @@ internal sealed class DownloadAheadPlanner(
     {
         try
         {
-            foreach (var folder in target.ModFolders)
+            foreach (var folder in target.Folders)
             {
-                storeProvider.GetStoreServing(folder).EnsureUsable();
+                storeProvider.GetStoreServing(folder.Path).EnsureUsable();
             }
 
             return true;
@@ -116,6 +120,35 @@ internal sealed class DownloadAheadPlanner(
                 target.Key.Revision, target.Key.ProfileId);
 
             return false;
+        }
+    }
+
+    /// <returns>By mod folder, or null where one can't be listed: an apply would refuse it too.</returns>
+    private async Task<IReadOnlyDictionary<string, IReadOnlySet<string>>?> TryFindInPlaceAsync(
+        DownloadAheadTarget target,
+        IReadOnlyList<DesiredMod> mods,
+        CancellationToken cancellationToken)
+    {
+        var inPlace = new Dictionary<string, IReadOnlySet<string>>(StringComparer.OrdinalIgnoreCase);
+
+        try
+        {
+            foreach (var folder in target.Folders)
+            {
+                var store = storeProvider.GetStoreServing(folder.Path);
+                var missing = mods.Where(x => store.Contains(x.ContentHash) is false).ToList();
+
+                inPlace[folder.Path] = await _filesInPlace.FindAsync(folder, missing, cancellationToken);
+            }
+
+            return inPlace;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            logger.LogInformation(exception, "Not downloading revision {Revision} of profile {Profile} ahead: a mod folder can't be read.",
+                target.Key.Revision, target.Key.ProfileId);
+
+            return null;
         }
     }
 

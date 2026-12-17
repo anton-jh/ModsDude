@@ -133,4 +133,8 @@ public sealed record SyncManifestEntry(
     /// hashed again before anything is decided from it, and drift reports it as changed.
     /// </summary>
     public bool ContentSuspect { get; init; }
+
+
+    /// <summary>Whether a file of this size and time is still the one this entry recorded.</summary>
+    public bool Describes(long size, DateTimeOffset modifiedUtc) => Size == size && ModifiedUtc == modifiedUtc;
 }

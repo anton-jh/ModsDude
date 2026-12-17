@@ -1,4 +1,5 @@
 using ModsDude.Client.Core.GameProcesses;
+using ModsDude.Client.Core.Helpers;
 using ModsDude.Client.Core.Sync;
 
 namespace ModsDude.Client.Core.Tests.Sync;
@@ -26,6 +27,37 @@ public class ModSyncSafetyTests
         Assert.Equal(["fs25_mine.zip"], fixture.FolderContents());
         Assert.Empty(fixture.RecycleBin.Recycled);
         Assert.Null(fixture.Manifests.TryRead(fixture.Target));
+    }
+
+    [Fact]
+    public async Task A_folder_that_already_matches_is_recorded_while_the_game_is_running()
+    {
+        using var fixture = new SyncFixture();
+        fixture.Server.Pin("fs25_a", "1.0.0", Mod("1.0.0", "a"));
+        fixture.Install("fs25_a.zip", Mod("1.0.0", "a"));
+        fixture.Guard.Running = true;
+
+        var plan = await fixture.PlanAsync();
+
+        Assert.False(plan.HasWork);
+
+        await fixture.Service.RecordAlreadyMatchedAsync(plan);
+
+        Assert.Equal(DriftStatus.InSync, (await fixture.CheckDriftAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Leftovers_of_an_interrupted_apply_are_not_touched_while_the_game_is_running()
+    {
+        using var fixture = new SyncFixture();
+        fixture.Server.Pin("fs25_a", "1.0.0", Mod("1.0.0", "a"));
+        fixture.Install("fs25_a.zip", Mod("1.0.0", "a"));
+        fixture.Install($"half{FileSystemHelper.StagingExtension}", "half a copy");
+        fixture.Guard.Running = true;
+
+        await Assert.ThrowsAsync<GameRunningException>(() => fixture.PlanAsync());
+
+        Assert.Equal(["fs25_a.zip", $"half{FileSystemHelper.StagingExtension}"], fixture.FolderContents());
     }
 
     [Fact]

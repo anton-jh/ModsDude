@@ -27,6 +27,7 @@ internal sealed class DownloadAheadFixture : IDisposable
     {
         Store = new ContentStore("C:\\", _root.CreateSubdirectory("store"), storeLimit);
         Manifests = new SyncManifestStore(_root.CreateSubdirectory("manifests"));
+        _root.CreateSubdirectory("mods");
         Downloader = new HoldingDownloader(Server);
 
         var provider = new FakeStoreProvider(Store);
@@ -98,6 +99,9 @@ internal sealed class DownloadAheadFixture : IDisposable
 
         Facts.Raise();
     }
+
+    /// <summary>A file in the mod folder that no apply put there, as an in-game install leaves one.</summary>
+    public string PutInFolder(string modId, string content) => _root.WriteFile(Path.Combine("mods", $"{modId}.zip"), content);
 
     /// <summary>The profile gets a new head, as the change poll would report it.</summary>
     public void MoveHead(int revision)

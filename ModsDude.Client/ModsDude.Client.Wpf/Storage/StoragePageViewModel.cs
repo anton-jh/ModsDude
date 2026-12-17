@@ -201,14 +201,21 @@ public sealed partial class StoragePageViewModel : PageViewModel, IDisposable
             .Select(DescribeLoss)
             .ToList();
 
+        if (report.Duplicates.Count > 0)
+        {
+            lines.Add($"Duplicated in mod folders · {Files(report.Duplicates.Count, "file")} · {ByteSize.Describe(report.DuplicateBytes)} · linked to the store");
+        }
+
         if (report.Scan.TemporaryBytes > 0)
         {
             lines.Add($"Temporary files · {ByteSize.Describe(report.Scan.TemporaryBytes)}");
         }
 
         var confirmation = new ConfirmLossModalViewModel(
-            $"Free {ByteSize.Describe(report.UnusedBytes + report.Scan.TemporaryBytes)} on {row.VolumeRoot}?",
-            "These files are deleted from the store. Files in a repo download again when needed.",
+            $"Free {ByteSize.Describe(report.FreeableBytes + report.Scan.TemporaryBytes)} on {row.VolumeRoot}?",
+            report.UnusedBytes > 0
+                ? "Unused files are deleted from the store. Files in a repo download again when needed."
+                : "Every mod stays installed.",
             lines,
             "Free space",
             "Cancel");
@@ -223,8 +230,7 @@ public sealed partial class StoragePageViewModel : PageViewModel, IDisposable
         using var cancellation = new CancellationTokenSource();
         using var task = _backgroundTasks.Begin($"Freeing space on {row.VolumeRoot}", cancel: cancellation.Cancel);
 
-        var total = report.Unused.Count;
-        var progress = new Progress<int>(deleted => task.Report(null, deleted, total, $"{deleted} of {total} files"));
+        var progress = new Progress<StoreFreeProgress>(x => task.Report(null, x.Files, x.TotalFiles, $"{x.Files} of {x.TotalFiles} files"));
 
         var result = await RunAsync(
             row,
@@ -237,11 +243,18 @@ public sealed partial class StoragePageViewModel : PageViewModel, IDisposable
             return;
         }
 
-        var freed = $"Freed {ByteSize.Describe(result.BytesFreed)} on {row.VolumeRoot}";
+        var sentences = new List<string> { $"Freed {ByteSize.Describe(result.BytesFreed)} on {row.VolumeRoot}" };
+
+        if (result.Failed > 0)
+        {
+            sentences.Add($"Skipped {Files(result.Failed, "file")} that could not be changed");
+        }
+
+        sentences.AddRange(result.Linked.Refusals.Select(x => x.TrimEnd('.')));
 
         _toasts.Show(
-            result.Failed > 0 ? $"{freed}. {Files(result.Failed, "file")} in use {(result.Failed == 1 ? "was" : "were")} not removed." : freed,
-            result.Failed > 0 ? ToastSeverity.Warning : ToastSeverity.Info);
+            sentences.Count == 1 ? sentences[0] : string.Join(". ", sentences) + ".",
+            sentences.Count == 1 ? ToastSeverity.Info : ToastSeverity.Warning);
     }
 
     /// <summary>Reads every file in a store and drops the ones that are no longer what their name says.</summary>

@@ -20,7 +20,7 @@ public class DownloadAheadPlanTests : IDisposable
         var store = new ContentStore("C:\\", _root.CreateSubdirectory("store"), maxSizeBytes: 1L << 30);
         await store.IngestAsync(new MemoryStream(SyncTestContent.Bytes("held")), SyncTestContent.HashOf("held"), null, CancellationToken.None);
 
-        var plan = DownloadAheadPlan.Compute([(Target(), [Mod("a", "held"), Mod("b", "missing")])], _ => store, new HashSet<(DownloadAheadKey, string)>());
+        var plan = DownloadAheadPlan.Compute([Need([Mod("a", "held"), Mod("b", "missing")])], _ => store, new HashSet<(DownloadAheadKey, string)>());
 
         var item = Assert.Single(plan.Items);
         Assert.Equal(SyncTestContent.HashOf("missing"), item.Fetch.Hash);
@@ -37,7 +37,7 @@ public class DownloadAheadPlanTests : IDisposable
         var other = _key with { ProfileId = Guid.NewGuid() };
 
         var plan = DownloadAheadPlan.Compute(
-            [(Target(), [Mod("a", "shared")]), (Target(other), [Mod("a", "shared")])],
+            [Need([Mod("a", "shared")]), Need([Mod("a", "shared")], other)],
             _ => store,
             new HashSet<(DownloadAheadKey, string)>());
 
@@ -50,9 +50,22 @@ public class DownloadAheadPlanTests : IDisposable
         var store = new ContentStore("C:\\", _root.CreateSubdirectory("store"), maxSizeBytes: 1L << 30);
         var lost = new HashSet<(DownloadAheadKey, string)> { (_key, SyncTestContent.HashOf("lost")) };
 
-        var plan = DownloadAheadPlan.Compute([(Target(), [Mod("a", "lost")])], _ => store, lost);
+        var plan = DownloadAheadPlan.Compute([Need([Mod("a", "lost")])], _ => store, lost);
 
         Assert.Empty(plan.Items);
+    }
+
+    [Fact]
+    public void A_blob_is_needed_until_every_folder_the_store_serves_holds_the_file()
+    {
+        var store = new ContentStore("C:\\", _root.CreateSubdirectory("store"), maxSizeBytes: 1L << 30);
+
+        var plan = DownloadAheadPlan.Compute(
+            [Need([Mod("a", "both"), Mod("b", "one")], null, ("C:\\client", ["both", "one"]), ("C:\\server", ["both"]))],
+            _ => store,
+            new HashSet<(DownloadAheadKey, string)>());
+
+        Assert.Equal(SyncTestContent.HashOf("one"), Assert.Single(plan.Items).Fetch.Hash);
     }
 
     [Fact]
@@ -66,8 +79,24 @@ public class DownloadAheadPlanTests : IDisposable
     }
 
 
-    private static DownloadAheadTarget Target(DownloadAheadKey? key = null)
-        => new(Keys.Game(), key ?? _key, ["C:\\games\\mods"]);
+    private static DownloadAheadNeed Need(IReadOnlyList<DesiredMod> mods, DownloadAheadKey? key = null)
+        => Need(mods, key, ("C:\\games\\mods", []));
+
+    private static DownloadAheadNeed Need(IReadOnlyList<DesiredMod> mods, DownloadAheadKey? key, params (string Path, string[] InPlace)[] folders)
+        => new(
+            new DownloadAheadTarget(Keys.Game(), key ?? _key, [.. folders.Select(x => new DownloadAheadFolder(x.Path, Applied(x.Path)))]),
+            mods,
+            folders.ToDictionary(x => x.Path, x => (IReadOnlySet<string>)x.InPlace.Select(SyncTestContent.HashOf).ToHashSet()));
+
+    private static SyncManifest Applied(string folder) => new()
+    {
+        Target = Keys.Target(),
+        RepoId = _key.RepoId,
+        ProfileId = _key.ProfileId,
+        SyncedAt = DateTimeOffset.UnixEpoch,
+        ModFolder = folder,
+        Entries = []
+    };
 
     private static DesiredMod Mod(string id, string content)
         => new(Keys.Mod(id), Keys.V("1"), SyncTestContent.HashOf(content), Locked: false) { SizeBytes = SyncTestContent.Bytes(content).Length };

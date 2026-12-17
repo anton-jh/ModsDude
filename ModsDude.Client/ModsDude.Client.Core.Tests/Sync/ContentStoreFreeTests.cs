@@ -83,7 +83,7 @@ public class ContentStoreFreeTests
             maintenance.FreeAsync(store, entries => entries, null, CancellationToken.None),
             maintenance.FreeAsync(store, entries => entries, null, CancellationToken.None));
 
-        Assert.Equal(2, results.Sum(x => x.EntriesDeleted));
+        Assert.Equal(2, results.Sum(x => x.Deleted.EntriesDeleted));
         Assert.Empty(store.Enumerate(null, CancellationToken.None));
     }
 
@@ -108,6 +108,7 @@ public class ContentStoreFreeTests
         leases,
         new FakeRecycleBin(),
         new FakeStoreIntegrity(),
+        new NoDuplicates(),
         new TestSessionWork(),
         NullLogger<ContentStoreMaintenance>.Instance);
 

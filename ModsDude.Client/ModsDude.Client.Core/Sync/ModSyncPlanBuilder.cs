@@ -39,8 +39,6 @@ internal sealed class ModSyncPlanBuilder(
         var target = request.Target;
         var modFolder = target.Path;
 
-        runningGuard.EnsureNotRunning(request.Game, request.GameName);
-
         if (Directory.Exists(modFolder) is false)
         {
             throw new UserFriendlyException(
@@ -55,7 +53,7 @@ internal sealed class ModSyncPlanBuilder(
         // Both before the folder and its manifest are read. A crash's leftovers go back to what they
         // were before that apply, and a blob the game rewrote through its hardlink is dropped and its
         // entry marked suspect, so the plan replaces that file rather than linking the same bad blob.
-        await Task.Run(() => ModFolderRecovery.Recover(modFolder, recycleBin, logger), cancellationToken);
+        await Task.Run(() => RecoverLeftovers(request, modFolder), cancellationToken);
         await storeIntegrity.CheckAsync(request.TargetRef, cancellationToken);
 
         IReadOnlyList<DesiredMod> desired = [];
@@ -146,7 +144,15 @@ internal sealed class ModSyncPlanBuilder(
             var items = await ModSyncPlanner.PlanAsync(
                 desired, layout, installed.Mods, registered, manifest, null, cancellationToken, progress);
 
-            return BuildPlan(request, revision, installed.UnmanagedFiles, UnlinkWhereNotAllowed(target, items), layout);
+            var plan = BuildPlan(request, revision, installed.UnmanagedFiles, UnlinkWhereNotAllowed(target, items), layout);
+
+            // Only a plan that changes the folder: one that finds it already right just records that.
+            if (plan.HasWork)
+            {
+                runningGuard.EnsureNotRunning(request.Game, request.GameName);
+            }
+
+            return plan;
         }
         finally
         {
@@ -167,6 +173,18 @@ internal sealed class ModSyncPlanBuilder(
                 }
             }
         }
+    }
+
+    /// <exception cref="GameRunningException">There is something to recover and the game is running.</exception>
+    private void RecoverLeftovers(ModSyncRequest request, string modFolder)
+    {
+        if (ModFolderRecovery.HasLeftovers(modFolder) is false)
+        {
+            return;
+        }
+
+        runningGuard.EnsureNotRunning(request.Game, request.GameName);
+        ModFolderRecovery.Recover(modFolder, recycleBin, logger);
     }
 
     /// <summary>The adapter's layout for the desired set, checked before anything relies on it.</summary>
@@ -446,8 +464,7 @@ internal sealed class ModSyncPlanBuilder(
             var info = new FileInfo(file);
 
             if (recorded.TryGetValue(info.Name, out var entry) is false ||
-                entry.Size != info.Length ||
-                entry.ModifiedUtc != info.LastWriteTimeUtc)
+                entry.Describes(info.Length, info.LastWriteTimeUtc) is false)
             {
                 continue;
             }
@@ -555,8 +572,7 @@ internal sealed class ModSyncPlanBuilder(
             }
 
             if (recorded.TryGetValue(Path.GetFileName(mod.Path), out var entry) is false ||
-                entry.Size != mod.Size ||
-                entry.ModifiedUtc != mod.ModifiedUtc ||
+                entry.Describes(mod.Size, mod.ModifiedUtc) is false ||
                 ModContentHasher.Matches(entry.ContentHash, want.ContentHash) is false)
             {
                 return true;
@@ -636,12 +652,7 @@ internal sealed class ModSyncPlanBuilder(
     /// </remarks>
     private ModMaterialization DecideMaterialization(ModTarget target, ContentStore servingStore)
     {
-        var sameVolume = string.Equals(
-            FileSystemHelper.NormalizeVolumeRoot(target.Path),
-            FileSystemHelper.NormalizeVolumeRoot(servingStore.RootPath),
-            StringComparison.OrdinalIgnoreCase);
-
-        if (sameVolume is false || target.SupportsHardlinks is false)
+        if (FileSystemHelper.AreOnSameVolume(target.Path, servingStore.RootPath) is false || target.SupportsHardlinks is false)
         {
             return new ModMaterialization(MaterializationMethod.Copy, FellBackToCopy: false);
         }

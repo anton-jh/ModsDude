@@ -10,8 +10,16 @@ internal sealed record DownloadAheadItem(ContentStore Store, Guid RepoId, ModFet
 }
 
 
-/// <param name="Items">What the stores are missing, sorted by store then hash.</param>
-/// <param name="Reserved">Every hash the targets need, held or missing, by store root.</param>
+/// <summary>A target, the mods its revision pins, and which of them its folders already hold.</summary>
+/// <param name="InPlace">By mod folder path: the hashes an apply would find there and keep.</param>
+internal sealed record DownloadAheadNeed(
+    DownloadAheadTarget Target,
+    IReadOnlyList<DesiredMod> Mods,
+    IReadOnlyDictionary<string, IReadOnlySet<string>> InPlace);
+
+
+/// <param name="Items">What an apply would have to download, sorted by store then hash.</param>
+/// <param name="Reserved">Every hash the targets need, held, in place or missing, by store root.</param>
 internal sealed record DownloadAheadPlan(
     IReadOnlyList<DownloadAheadItem> Items,
     IReadOnlyDictionary<string, IReadOnlySet<string>> Reserved)
@@ -21,25 +29,28 @@ internal sealed record DownloadAheadPlan(
     /// <summary>
     /// Which blobs the targets need in which stores. Pure apart from asking the stores what they hold.
     /// </summary>
+    /// <remarks>
+    /// A blob the store lacks is still not an item where every folder it would serve holds the file.
+    /// </remarks>
     /// <param name="notFound">Blobs the server said it doesn't have, per revision; the apply reports those.</param>
     public static DownloadAheadPlan Compute(
-        IReadOnlyList<(DownloadAheadTarget Target, IReadOnlyList<DesiredMod> Mods)> targets,
+        IReadOnlyList<DownloadAheadNeed> needs,
         Func<string, ContentStore> storeServing,
         IReadOnlySet<(DownloadAheadKey Key, string Hash)> notFound)
     {
         var reserved = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var items = new Dictionary<(string, string), (DownloadAheadItem Item, HashSet<DownloadAheadKey> Keys)>();
 
-        foreach (var (target, mods) in targets)
+        foreach (var (target, mods, inPlace) in needs)
         {
-            var stores = target.ModFolders
-                .Select(storeServing)
-                .DistinctBy(x => FileSystemHelper.NormalizePathForComparison(x.RootPath))
-                .ToList();
+            var served = target.Folders
+                .Select(x => (Store: storeServing(x.Path), InPlace: inPlace[x.Path]))
+                .GroupBy(x => FileSystemHelper.NormalizePathForComparison(x.Store.RootPath));
 
-            foreach (var store in stores)
+            foreach (var folders in served)
             {
-                var root = FileSystemHelper.NormalizePathForComparison(store.RootPath);
+                var root = folders.Key;
+                var store = folders.First().Store;
 
                 if (reserved.TryGetValue(root, out var hashes) is false)
                 {
@@ -50,7 +61,9 @@ internal sealed record DownloadAheadPlan(
                 {
                     hashes.Add(mod.ContentHash);
 
-                    if (notFound.Contains((target.Key, mod.ContentHash.ToLowerInvariant())) || store.Contains(mod.ContentHash))
+                    if (notFound.Contains((target.Key, mod.ContentHash.ToLowerInvariant()))
+                        || store.Contains(mod.ContentHash)
+                        || folders.All(x => x.InPlace.Contains(mod.ContentHash)))
                     {
                         continue;
                     }
