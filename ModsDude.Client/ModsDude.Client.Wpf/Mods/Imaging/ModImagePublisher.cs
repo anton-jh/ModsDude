@@ -43,7 +43,16 @@ public class ModImagePublisher(
     {
         try
         {
-            var generated = await GenerateAsync(mod, cancellationToken);
+            var images = ModImageLimits.FitImages(mod.Icon, mod.Images);
+
+            if (images.Count < mod.Images.Count)
+            {
+                logger.LogInformation(
+                    "{ModId} {VersionId} ships {Count} images; only the first {Kept} are published.",
+                    modId.Value, versionId.Value, mod.Images.Count, images.Count);
+            }
+
+            var generated = await GenerateAsync(mod.Icon, images, cancellationToken);
 
             if (generated.Count == 0)
             {
@@ -96,6 +105,17 @@ public class ModImagePublisher(
 
             return references;
         }
+        catch (ApiException<CustomProblemDetails> exception)
+        {
+            logger.LogError(
+                exception,
+                "The server refused the imagery of {ModId} {VersionId} in repo {RepoId} ({ProblemType}: {Detail}); the version will render without imagery.",
+                modId.Value, versionId.Value, repoId, exception.Result.Type, exception.Result.Detail);
+
+            problems.Report(BackgroundProblem.ImageUpload);
+
+            return [];
+        }
         catch (Exception exception)
         {
             // Imagery is decoration. An import of 2,000 mods must not fail - or worse, half-fail -
@@ -114,16 +134,17 @@ public class ModImagePublisher(
     }
 
 
-    private async Task<IReadOnlyList<GeneratedModImage>> GenerateAsync(LocalMod mod, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<GeneratedModImage>> GenerateAsync(
+        ModImage? modIcon, IReadOnlyList<ModImage> images, CancellationToken cancellationToken)
     {
         var sources = new List<(ModImage Image, ModImageKind Kind, int Index)>();
 
-        if (mod.Icon is ModImage icon)
+        if (modIcon is ModImage icon)
         {
             sources.Add((icon, ModImageKind.Icon, 0));
         }
 
-        sources.AddRange(mod.Images.Select((x, i) => (x, ModImageKind.StoreImage, i)));
+        sources.AddRange(images.Select((x, i) => (x, ModImageKind.StoreImage, i)));
 
         var generated = await Task.WhenAll(sources.Select(x => TryGenerateAsync(x.Image, x.Kind, x.Index, cancellationToken)));
 

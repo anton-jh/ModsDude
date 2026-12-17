@@ -32,13 +32,6 @@ public class SetModVersionImagesV1Endpoint : IEndpoint
     }
 
 
-    /// <summary>
-    /// Far beyond any real gallery, because each reference costs a call to storage. A safety net
-    /// rather than a working limit.
-    /// </summary>
-    private const int _maximumImages = 100;
-
-
     public record SetModVersionImagesRequest(IEnumerable<ModImageReferenceDto> Images);
 
 
@@ -64,9 +57,9 @@ public class SetModVersionImagesV1Endpoint : IEndpoint
 
         var requested = request.Images.ToList();
 
-        if (requested.Count > _maximumImages)
+        if (requested.Count > ModVersion.MaximumImages)
         {
-            return TypedResults.BadRequest(Problems.BatchTooLarge(requested.Count, _maximumImages));
+            return TypedResults.BadRequest(Problems.BatchTooLarge(requested.Count, ModVersion.MaximumImages));
         }
 
         if (requested.Select(x => x.Hash).FirstOrDefault(x => !Sha256Hex.IsValid(x)) is string invalid)

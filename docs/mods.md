@@ -168,6 +168,8 @@ repos.
 - The server verifies hash and format on upload. The client verifies the hash again on read, because the
   image cache is shared and permanent.
 - Setting a version's images replaces the whole set, so retries and backfills can't half-apply.
+- A version holds at most 1,000 image references, two per image. The client publishes the icon and the
+  first images that fit, and the server refuses a larger set.
 - Whoever holds a file whose images are missing on the server fills them in opportunistically.
 - The client caches images on disk (512 MB by default) and decodes them lazily, with a throttle.
 

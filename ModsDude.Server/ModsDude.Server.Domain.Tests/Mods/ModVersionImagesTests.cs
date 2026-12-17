@@ -115,8 +115,28 @@ public class ModVersionImagesTests
         var version = Version();
         version.SetImages([Store(0, "kept.webp")], _later);
 
-        Assert.Throws<InvalidOperationException>(() => version.SetImages(
+        Assert.Throws<DomainValidationException>(() => version.SetImages(
             [Icon(fileName: "a.webp"), Icon(fileName: "b.webp")], _later));
+        Assert.Equal(["kept.webp"], version.Images.Select(x => x.FileName));
+    }
+
+    [Fact]
+    public void A_set_of_exactly_the_maximum_is_accepted()
+    {
+        var version = Version();
+
+        version.SetImages(Gallery(ModVersion.MaximumImages), _later);
+
+        Assert.Equal(ModVersion.MaximumImages, version.Images.Count);
+    }
+
+    [Fact]
+    public void A_set_over_the_maximum_throws_and_leaves_the_images_alone()
+    {
+        var version = Version();
+        version.SetImages([Store(0, "kept.webp")], _later);
+
+        Assert.Throws<DomainValidationException>(() => version.SetImages(Gallery(ModVersion.MaximumImages + 1), _later));
         Assert.Equal(["kept.webp"], version.Images.Select(x => x.FileName));
     }
 
@@ -142,6 +162,9 @@ public class ModVersionImagesTests
         Created = _registered,
         Updated = _registered
     };
+
+    private static List<ModImageReference> Gallery(int count)
+        => [.. Enumerable.Range(0, count).Select(x => Store(x, $"{x}.webp"))];
 
     private static ModImageReference Icon(
         ModImageRendition rendition = ModImageRendition.Thumbnail, string fileName = "icon.webp", int position = 0)
