@@ -189,6 +189,9 @@ internal sealed class FakeSyncServer : IProfileModPinsClient, IModsClient, IFile
 
     public Task DeleteModV1Async(Guid repoId, string modId, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
+
+    public Task SetModsHiddenV1Async(Guid repoId, SetModsHiddenRequest request, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
     public Task DeleteModVersionV1Async(Guid repoId, string modId, string versionId, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
     public Task<ModDto> RegisterModV1Async(Guid repoId, RegisterModRequest request, CancellationToken cancellationToken = default)
@@ -506,6 +509,22 @@ internal static class SyncTestContent
     public static byte[] Bytes(string content) => Encoding.UTF8.GetBytes(content);
 
     public static string HashOf(string content) => ModContentHasher.Format(SHA256.HashData(Bytes(content)));
+}
+
+
+internal sealed class FakeDriftCandidates(params DriftCandidate[] candidates) : IDriftCandidateSource
+{
+    public IReadOnlyList<DriftCandidate> GetDriftCandidates() => candidates;
+}
+
+
+/// <summary>Mod folders with nothing in them twice, for maintenance tests about the store alone.</summary>
+internal sealed class NoDuplicates : IModFolderDuplicates
+{
+    public IReadOnlyList<ModFolderDuplicate> Find(ContentStore store, IReadOnlyList<ContentStoreEntry> entries) => [];
+
+    public Task<DuplicateLinkResult> LinkAsync(ContentStore store, IReadOnlyList<ModFolderDuplicate> duplicates, Action finished, CancellationToken cancellationToken)
+        => Task.FromResult(new DuplicateLinkResult(0, 0, 0, []));
 }
 
 

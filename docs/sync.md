@@ -77,21 +77,34 @@ Settings → Storage holds the store settings and shows, per store, where its sp
 
 - A head profile the snapshot doesn't know counts as live.
 - Every claim on a blob is listed with it, not only the winning one.
+- **Duplicates** (`ModFolderDuplicates`) are mods on disk twice: a file in a mod folder the store serves,
+  still as its manifest recorded it, and an unshared blob with the same hash. They come from files that
+  already matched when the folder was applied: the apply keeps those instead of linking them. Only targets
+  that allow hardlinks, on the store's volume, count.
 - The page also shows what the next sweep would drop, temporary files and rescued files.
 - A store is measured when the page opens, and again a second after a blob lands in or leaves it, a
   mod folder is applied, or profiles change.
 
 **Free unused space** deletes the store's own blobs in the archived, older, unpinned and not-in-repos
-buckets, and the temporary files. It needs the server.
+buckets, and the temporary files. It also replaces duplicates with hardlinks to the store. It needs the
+server.
 
 1. Read the repos again.
 2. Take the store's exclusive lease, waiting for applies (`ContentStoreMaintenance.FreeAsync`).
 3. List the blobs again and recompute the buckets inside the lease.
 4. Delete one blob at a time, reading its link count again right before; a shared one is skipped.
+5. Link the duplicates, folder by folder, under the folder's lease (`ContentStore.ReplaceWithLinkAsync`):
+   1. hash the file and the blob; unless both match, the file is left alone;
+   2. check the game isn't running and the file hasn't changed;
+   3. give the blob the file's modification time, so the manifest still describes the file;
+   4. link the blob beside the file, then move the link over it.
+
+A folder that is busy, or whose game is running, keeps its duplicates, and the toast says why.
 
 The confirmation lists each bucket's files and bytes, and says when files can't be downloaded again.
-Cancelling between files leaves a valid store, and running it again converges. A file that won't
-delete is counted and logged. A profile saved between steps 1 and 2 can cost one download, never data.
+Cancelling between files leaves a valid store and mod folder, and running it again converges. A file that
+can't be deleted or linked is counted and logged. A profile saved between steps 1 and 2 can cost one
+download, never data.
 
 The page also offers **Verify store** (below) and moving the store's **rescued files** to the Recycle
 Bin.
@@ -116,13 +129,15 @@ these steps, all before touching disk:
 
 1. Take leases on the mod folders.
 2. Refuse if a held savegame forbids this apply (see [Savegames](savegames.md#holding-a-save)).
-3. Refuse if the game is running (`GameRunningGuard`, from the adapter's `ProcessNames`).
-4. Recover crash leftovers in the folder (`ModFolderRecovery`): staging copies and half-done renames.
-5. Check the store's integrity for that folder.
-6. Build the plan (`ModSyncPlanBuilder`, `ModSyncPlanner`):
+3. Recover crash leftovers in the folder (`ModFolderRecovery`): staging copies and half-done renames.
+   Refuse if there are any and the game is running.
+4. Check the store's integrity for that folder.
+5. Build the plan (`ModSyncPlanBuilder`, `ModSyncPlanner`):
    - read the folder, using the manifest so only changed files are opened;
    - ask the adapter for the layout;
    - classify every file.
+6. Refuse if the plan changes anything and the game is running (`GameRunningGuard`, from the adapter's
+   `ProcessNames`). A folder that already matches is recorded in the manifest, game running or not.
 7. Check free disk space per volume, keeping a 1 GB reserve (`DiskSpaceGuard`).
 8. Confirm:
    - The plan is shown for confirmation when the caller asks for it and there is work to do.
@@ -275,11 +290,16 @@ so the apply that follows only links files. It writes nothing but the stores.
 - **One loop** wakes on the profile poll, game and binding changes, applies, settings, connection and
   network changes. It waits 2 seconds for the burst to end, then reconciles:
   1. compute the targets and read each revision's pins (once per revision);
-  2. list what each serving store is missing (`DownloadAheadPlan`);
+  2. list what an apply would have to download (`DownloadAheadPlan`): what a serving store is missing and
+     some folder it serves doesn't already hold (`DownloadAheadFilesInPlace`);
   3. drop a store whose missing bytes don't fit inside its limit after a sweep, or would leave less than
      5 GB free on the disk. That answer is kept for 15 minutes, or until what the store needs changes;
   4. reserve every blob the targets need in `StorePins`;
   5. cancel blobs no longer wanted and start new ones, two at a time.
+- **A file is in a folder already** when the manifest still describes it, by size and time. Of the other
+  files, such as a mod installed in the game, only those the size of a missing mod are hashed, once until
+  they change. In a shared folder only files the manifest describes count. A file that can't be read is
+  downloaded; a folder that can't be listed skips the target.
 - **A revision that moves mid-download** keeps the blobs both revisions share. Blobs of the old revision
   stay in the store as ordinary least-recently-used entries.
 - **Speed:** a blob nobody else waits for pays into the download-ahead limit as well as the download limit
@@ -324,6 +344,10 @@ hash and verifying every write. One lookup by mod ID or one unverified write wou
 is a fact of the file system, so the link count decides which column its bytes are in. The manifests and
 repos only say what needs it, and when they disagree with the link count (a shared blob no manifest
 names) the page says so instead of guessing.
+
+**Duplicates are linked, not deleted from the store.** Deleting the blob would free as much, but the link
+also keeps the pinned bytes when an in-game update replaces the file, and leaves no second copy to come
+back.
 
 **Free unused space recomputes inside the lease.** The page's numbers are a snapshot; the delete acts only
 on a listing taken while no apply can link or fetch a blob.
@@ -371,4 +395,5 @@ its store lease to maintenance, its speed to an apply that joins it, and its pla
 limit. Whatever it skips, the apply still downloads.
 
 **Never touch a running game.** A game holding its files open can corrupt them or its own state.
-Checking at plan time and again just before writing catches a game started in between.
+Checking at plan time and again just before writing catches a game started in between. Recording that a
+folder already matches touches no file of the game's, so it is allowed.

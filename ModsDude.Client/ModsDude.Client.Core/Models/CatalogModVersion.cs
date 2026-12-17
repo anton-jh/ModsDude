@@ -54,7 +54,8 @@ public record CatalogModVersion(
             SequenceNumber = dto.SequenceNumber,
             Registered = dto.Created,
             DeletionScheduledFor = dto.DeletionScheduledFor,
-            DeletionReason = dto.DeletionReason
+            DeletionReason = dto.DeletionReason,
+            IsHidden = dto.Hidden
         };
     }
 
@@ -180,6 +181,12 @@ public record CatalogModVersion(
 
     /// <summary>Why <see cref="DeletionScheduledFor"/> was set.</summary>
     public DeletionReason? DeletionReason { get; init; }
+
+    /// <summary>
+    /// Hidden by a member for everyone in the repo: left out of the repo's mod list unless asked for, and
+    /// never offered by the profile editor. A profile that pins it keeps it.
+    /// </summary>
+    public bool IsHidden { get; init; }
 
     /// <summary>
     /// How many of the repo's profiles pin this version, in their newest revision and in an older one.

@@ -101,7 +101,7 @@
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="{Binding NeededWidth}" />
-                                                        <ColumnDefinition Width="{Binding UnusedWidth}" />
+                                                        <ColumnDefinition Width="{Binding FreeableWidth}" />
                                                         <ColumnDefinition Width="{Binding RoomWidth}" />
                                                     </Grid.ColumnDefinitions>
                                                     <Border Grid.Column="0" Background="{DynamicResource AccentBrush}" />

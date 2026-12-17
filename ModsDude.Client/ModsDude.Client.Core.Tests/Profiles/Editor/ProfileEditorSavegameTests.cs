@@ -120,6 +120,49 @@ public class ProfileEditorSavegameTests
     }
 
     [Fact]
+    public void A_hidden_version_is_never_offered_for_a_save_even_when_the_save_recorded_it()
+    {
+        var state = Compute(SaveOnly(
+            Draft(),
+            Save(("m", "1.0")),
+            [Registered("m", "1.0", 0).Hidden(), Registered("m", "2.0", 1)],
+            [InFolder("m", "1.0")]));
+
+        var row = Assert.Single(state.Available);
+        Assert.Equal(V("2.0"), row.Version.VersionId);
+        Assert.Equal(Vs("2.0"), row.Options.Select(x => x.Version.VersionId));
+    }
+
+    [Fact]
+    public void A_listed_mod_with_only_hidden_versions_is_neither_found_nor_not_found()
+    {
+        var save = Save(("hidden", "1.0"), ("found", "1.0"), ("gone", "1.0"));
+        var catalog = Snapshot([Registered("hidden", "1.0", 0).Hidden(), Registered("found", "1.0", 0)], []);
+
+        var matches = save.Match(catalog);
+        var summary = save.Summarize(catalog);
+
+        Assert.Equal([Mod("found")], matches.Found.Select(x => x.ModId));
+        Assert.Equal([Mod("gone")], matches.NotFound.Select(x => x.ModId));
+        Assert.Equal(2, summary.Listed);
+        Assert.Equal(1, summary.NotFound);
+    }
+
+    [Fact]
+    public void A_profile_sources_pin_of_a_hidden_version_is_not_offered()
+    {
+        var other = new ProfileModSource(
+            Guid.NewGuid(),
+            new ModSource(ModSourceId.ForProfile(Guid.NewGuid()), "Other", "", ModSourceKind.Profile),
+            [Pin("hidden", "1.0"), Pin("shown", "1.0")]);
+
+        var state = Compute(Inputs(Draft(), Registered("hidden", "1.0", 0).Hidden(), Registered("shown", "1.0", 0))
+            with { IncludeRegistered = false, ProfileSources = [other] });
+
+        Assert.Equal(["shown"], state.Available.Shown());
+    }
+
+    [Fact]
     public void A_row_from_a_profile_source_says_which_profile_lists_it_and_where_its_file_is()
     {
         var other = new ProfileModSource(

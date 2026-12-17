@@ -93,7 +93,7 @@ public sealed partial class StoreViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanFreeUnused))]
     [NotifyPropertyChangedFor(nameof(FreeUnusedLabel))]
     [NotifyPropertyChangedFor(nameof(NeededWidth))]
-    [NotifyPropertyChangedFor(nameof(UnusedWidth))]
+    [NotifyPropertyChangedFor(nameof(FreeableWidth))]
     [NotifyPropertyChangedFor(nameof(RoomWidth))]
     private StoreUsageReport? _report;
 
@@ -119,17 +119,17 @@ public sealed partial class StoreViewModel : ObservableObject, IDisposable
 
     public bool HasQuarantine => Report?.Scan.QuarantineBytes > 0;
 
-    public bool CanFreeUnused => IsBusy is false && Report is { IsAttributed: true } report && (report.UnusedBytes > 0 || report.Scan.TemporaryBytes > 0);
+    public bool CanFreeUnused => IsBusy is false && Report is { IsAttributed: true } report && (report.FreeableBytes > 0 || report.Scan.TemporaryBytes > 0);
 
-    public string FreeUnusedLabel => Report is { UnusedBytes: > 0 } report
-        ? $"Free {ByteSize.Describe(report.UnusedBytes)}"
+    public string FreeUnusedLabel => Report is { FreeableBytes: > 0 } report
+        ? $"Free {ByteSize.Describe(report.FreeableBytes)}"
         : "Free unused space";
 
-    // The bar: what is needed, what is unused, and the room left under the limit, as shares of
+    // The bar: what is needed, what can be freed, and the room left under the limit, as shares of
     // whichever is larger of the limit and what the store alone holds.
-    public GridLength NeededWidth => Share(Report is { } report ? report.Scan.OwnBytes - report.UnusedBytes : 0);
+    public GridLength NeededWidth => Share(Report is { } report ? report.Scan.OwnBytes - report.FreeableBytes : 0);
 
-    public GridLength UnusedWidth => Share(Report?.UnusedBytes ?? 0);
+    public GridLength FreeableWidth => Share(Report?.FreeableBytes ?? 0);
 
     public GridLength RoomWidth => Share(Report is { } report ? Math.Max(0, report.MaxSizeBytes - report.Scan.OwnBytes) : 1);
 
@@ -252,6 +252,11 @@ public sealed partial class StoreViewModel : ObservableObject, IDisposable
         if (report.IsAttributed)
         {
             yield return new NoticeFact("Unused", ByteSize.Describe(report.UnusedBytes));
+        }
+
+        if (report.DuplicateBytes > 0)
+        {
+            yield return new NoticeFact("Duplicated in mod folders", ByteSize.Describe(report.DuplicateBytes));
         }
 
         yield return new NoticeFact(

@@ -29,6 +29,7 @@ public sealed class ContentStoreMaintenance(
     IResourceLeases leases,
     IRecycleBin recycleBin,
     IStoreIntegrityService storeIntegrity,
+    IModFolderDuplicates duplicates,
     ISessionWork session,
     ILogger<ContentStoreMaintenance> logger) : IContentStoreMaintenance
 {
@@ -103,19 +104,39 @@ public sealed class ContentStoreMaintenance(
         }
     }
 
-    public async Task<ContentStoreFreeResult> FreeAsync(
+    public async Task<StoreFreeResult> FreeAsync(
         ContentStore store,
         Func<IReadOnlyList<ContentStoreEntry>, IReadOnlyCollection<ContentStoreEntry>> select,
-        IProgress<int>? deleted,
+        IProgress<StoreFreeProgress>? progress,
         CancellationToken cancellationToken,
         Action? onWaiting = null)
     {
         using var stop = LinkToSession(cancellationToken);
         using var lease = await Claim(store, "Freeing space in", onWaiting, stop.Token);
 
-        return await Task.Run(
-            () => store.Free(select(store.Enumerate(null, stop.Token)), deleted, stop.Token),
-            stop.Token);
+        return await Task.Run(() => FreeCoreAsync(store, select, progress, stop.Token), stop.Token);
+    }
+
+    private async Task<StoreFreeResult> FreeCoreAsync(
+        ContentStore store,
+        Func<IReadOnlyList<ContentStoreEntry>, IReadOnlyCollection<ContentStoreEntry>> select,
+        IProgress<StoreFreeProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var entries = store.Enumerate(null, cancellationToken);
+        var unused = select(entries);
+        var deleting = unused.Select(x => x.Hash).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var copies = duplicates.Find(store, [.. entries.Where(x => deleting.Contains(x.Hash) is false)]);
+
+        var total = unused.Count + copies.Count;
+        var done = 0;
+
+        void Finished() => progress?.Report(new StoreFreeProgress(Interlocked.Increment(ref done), total));
+
+        var deleted = store.Free(unused, Finished, cancellationToken);
+        var linked = await duplicates.LinkAsync(store, copies, Finished, cancellationToken);
+
+        return new StoreFreeResult(deleted, linked);
     }
 
     public async Task<long?> RecycleQuarantineAsync(

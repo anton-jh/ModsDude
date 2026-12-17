@@ -10,6 +10,12 @@ public class ModVersion
     public const int MaximumAttributes = 32;
     public const int MaximumDependencies = 128;
 
+    /// <summary>
+    /// Counted in references, so an image stored in two renditions counts twice. Far beyond any real
+    /// gallery: the largest one measured comes to 470.
+    /// </summary>
+    public const int MaximumImages = 1000;
+
     private readonly List<ModAttribute> _attributes = [];
     private readonly List<ModDependency> _dependencies = [];
     private readonly List<ModImageReference> _images = [];
@@ -54,6 +60,12 @@ public class ModVersion
     /// </summary>
     public required bool Locked { get; set; }
 
+    /// <summary>
+    /// Left out of the repo's mod list and of every profile editor's offers, for everyone in the repo.
+    /// A profile that pins it keeps it. Set through <see cref="SetHidden"/>.
+    /// </summary>
+    public bool Hidden { get; private set; }
+
     /// <summary>What the adapter tagged the mod with, for search and display. Set through <see cref="SetMetadata"/>.</summary>
     public IReadOnlyList<ModAttribute> Attributes => _attributes;
 
@@ -87,11 +99,11 @@ public class ModVersion
 
 
     /// <summary>
-    /// Whether a set of references describes a coherent gallery: one icon at most per rendition, and
-    /// no two images of a kind claiming the same rendition at the same position. A version's imagery
-    /// is arrived at by several independent uploaders — the importer, and any client that
-    /// opportunistically backfills — so the ordering is only meaningful if it cannot be
-    /// self-contradictory.
+    /// Whether a set of references describes a coherent gallery: at most <see cref="MaximumImages"/>,
+    /// one icon at most per rendition, and no two images of a kind claiming the same rendition at the
+    /// same position. A version's imagery is arrived at by several independent uploaders — the importer,
+    /// and any client that opportunistically backfills — so the ordering is only meaningful if it cannot
+    /// be self-contradictory.
     /// </summary>
     /// <remarks>
     /// Per rendition rather than outright, because an icon is stored as a thumbnail and a full like
@@ -100,7 +112,8 @@ public class ModVersion
     /// </remarks>
     public static bool CheckImagesAreValid(IReadOnlyCollection<ModImageReference> images)
     {
-        return images.Where(x => x.Kind == ModImageKind.Icon).GroupBy(x => x.Rendition).All(x => x.Count() <= 1)
+        return images.Count <= MaximumImages
+            && images.Where(x => x.Kind == ModImageKind.Icon).GroupBy(x => x.Rendition).All(x => x.Count() <= 1)
             && !images.GroupBy(x => (x.Kind, x.Rendition, x.Position)).Any(x => x.Count() > 1);
     }
 
@@ -114,7 +127,7 @@ public class ModVersion
     {
         if (!CheckImagesAreValid(images))
         {
-            throw new InvalidOperationException($"Cannot set images on version '{Id.Value}' of mod '{ModId.Value}'. The set has more than one icon of a rendition, or two images of a kind at the same rendition and position");
+            throw new DomainValidationException($"Cannot set images on version '{Id.Value}' of mod '{ModId.Value}'. The set has more than {MaximumImages} images, more than one icon of a rendition, or two images of a kind at the same rendition and position");
         }
 
         _images.Clear();
@@ -181,6 +194,18 @@ public class ModVersion
         _dependencies.AddRange(dependencies.Select(x => new ModDependency(x)));
 
         MetadataRevision = revision;
+        Updated = timestamp;
+    }
+
+    /// <summary>Sets the state rather than toggling it, so a repeat gives the same result and changes nothing.</summary>
+    public void SetHidden(bool hidden, DateTimeOffset timestamp)
+    {
+        if (Hidden == hidden)
+        {
+            return;
+        }
+
+        Hidden = hidden;
         Updated = timestamp;
     }
 }

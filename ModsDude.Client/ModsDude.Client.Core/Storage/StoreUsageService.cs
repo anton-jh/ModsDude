@@ -11,6 +11,7 @@ namespace ModsDude.Client.Core.Storage;
 public sealed class StoreUsageService(
     IContentStoreMaintenance maintenance,
     IStorePins storePins,
+    IModFolderDuplicates duplicates,
     IRepoStore repoStore,
     IProfileStore profileStore,
     IModStore modStore,
@@ -24,20 +25,25 @@ public sealed class StoreUsageService(
         CancellationToken cancellationToken)
     {
         var local = Task.Run(
-            () => (Scan: store.Scan(progress, cancellationToken), Applied: storePins.GetServedManifests(store)),
+            () =>
+            {
+                var scan = store.Scan(progress, cancellationToken);
+
+                return (Scan: scan, Applied: storePins.GetServedManifests(store), Duplicates: duplicates.Find(store, scan.Entries));
+            },
             cancellationToken);
         var repos = serverConnection.IsOnline ? ReadReposAsync(cancellationToken) : Task.FromResult<IReadOnlyList<RepoUsageSnapshot>?>(null);
 
         await Task.WhenAll(local, repos);
 
-        var (scan, applied) = await local;
+        var (scan, applied, copies) = await local;
 
-        return StoreUsageBreakdown.Compute(scan, store.MaxSizeBytes, applied, storePins.GetReserved(store), await repos);
+        return StoreUsageBreakdown.Compute(scan, store.MaxSizeBytes, applied, copies, storePins.GetReserved(store), await repos);
     }
 
-    public async Task<ContentStoreFreeResult> FreeUnusedAsync(
+    public async Task<StoreFreeResult> FreeUnusedAsync(
         ContentStore store,
-        IProgress<int>? deleted,
+        IProgress<StoreFreeProgress>? progress,
         CancellationToken cancellationToken,
         Action? onWaiting = null)
     {
@@ -56,11 +62,11 @@ public sealed class StoreUsageService(
             {
                 var scan = new ContentStoreScan(entries, 0, 0);
                 var report = StoreUsageBreakdown.Compute(
-                    scan, store.MaxSizeBytes, storePins.GetServedManifests(store), storePins.GetReserved(store), repos);
+                    scan, store.MaxSizeBytes, storePins.GetServedManifests(store), [], storePins.GetReserved(store), repos);
 
                 return [.. report.Unused.Select(x => x.Entry)];
             },
-            deleted,
+            progress,
             cancellationToken,
             onWaiting);
     }

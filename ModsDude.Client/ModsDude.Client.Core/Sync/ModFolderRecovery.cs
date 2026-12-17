@@ -20,23 +20,31 @@ internal static class ModFolderRecovery
     /// <summary>Where a file waits between the two steps of a rename to <paramref name="destination"/>.</summary>
     public static string GetRenamingPath(string destination) => destination + _renamingExtension;
 
+    /// <summary>Whether an apply killed part way left anything here for <see cref="Recover"/> to undo.</summary>
+    public static bool HasLeftovers(string modFolder)
+        => Directory.EnumerateFiles(modFolder).Any(x => IsStagingCopy(x) || IsRenaming(x));
+
     public static void Recover(string modFolder, IRecycleBin recycleBin, ILogger log)
     {
         foreach (var file in Directory.EnumerateFiles(modFolder).Order(StringComparer.Ordinal))
         {
-            if (file.EndsWith(FileSystemHelper.StagingExtension, StringComparison.OrdinalIgnoreCase))
+            if (IsStagingCopy(file))
             {
                 log.LogInformation("Deleting {File}, a copy an interrupted apply left behind.", file);
 
                 FileSystemHelper.TryDeleteFile(file, log);
             }
-            else if (file.EndsWith(_renamingExtension, StringComparison.OrdinalIgnoreCase))
+            else if (IsRenaming(file))
             {
                 RestoreRenaming(file, recycleBin, log);
             }
         }
     }
 
+
+    private static bool IsStagingCopy(string file) => file.EndsWith(FileSystemHelper.StagingExtension, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsRenaming(string file) => file.EndsWith(_renamingExtension, StringComparison.OrdinalIgnoreCase);
 
     private static void RestoreRenaming(string file, IRecycleBin recycleBin, ILogger log)
     {

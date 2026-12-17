@@ -130,7 +130,10 @@ public sealed record ProfileEditorState
 
         foreach (var pin in inputs.ProfileSources.SelectMany(x => x.Pins))
         {
-            Offer(pin.ModId, pin.VersionId);
+            if (inputs.Catalog.IsHidden(new ModVersionIdentity(pin.ModId, pin.VersionId)) is false)
+            {
+                Offer(pin.ModId, pin.VersionId);
+            }
         }
 
         foreach (var match in savegameMatches.SelectMany(x => x.Found))

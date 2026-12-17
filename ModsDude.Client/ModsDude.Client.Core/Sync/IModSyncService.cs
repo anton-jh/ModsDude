@@ -16,7 +16,7 @@ public interface IModSyncService
     /// Where to report which mod is being examined. Worth passing: on a folder whose files no longer
     /// match the manifest this reads and hashes every one of them.
     /// </param>
-    /// <exception cref="GameProcesses.GameRunningException">The game is running.</exception>
+    /// <exception cref="GameProcesses.GameRunningException">The game is running and the plan would change something.</exception>
     Task<ModSyncPlan> PlanAsync(ModSyncRequest request, CancellationToken cancellationToken, IProgress<ModSyncProgress>? progress = null);
 
     /// <summary>

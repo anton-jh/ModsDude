@@ -44,14 +44,14 @@ public static class DownloadAheadTargets
             }
 
             var behind = candidate.Targets
-                .Where(x => manifest(x.Target) is { } applied
-                    && applied.RepoId == active.RepoId
-                    && applied.ProfileId == active.ProfileId
-                    && applied.ProfileRevision is int revision
+                .Select(x => (x.ModFolder, Applied: manifest(x.Target)))
+                .Where(x => x.Applied is { ProfileRevision: int revision }
+                    && x.Applied.RepoId == active.RepoId
+                    && x.Applied.ProfileId == active.ProfileId
                     && revision != head)
-                .Select(x => x.ModFolder)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Order(StringComparer.OrdinalIgnoreCase)
+                .Select(x => new DownloadAheadFolder(x.ModFolder, x.Applied!))
+                .DistinctBy(x => x.Path, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(x => x.Path, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
             if (behind.Count > 0)

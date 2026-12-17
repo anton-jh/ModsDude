@@ -28,7 +28,10 @@ public enum ModDisplayStatus
     ImportsOnSave,
 
     /// <summary>A version the draft pins that a remote source offers: a save downloads and uploads it first.</summary>
-    DownloadsOnSave
+    DownloadsOnSave,
+
+    /// <summary>A version a member hid for everyone in the repo.</summary>
+    Hidden
 }
 
 public static class ModDisplayStatusExtensions

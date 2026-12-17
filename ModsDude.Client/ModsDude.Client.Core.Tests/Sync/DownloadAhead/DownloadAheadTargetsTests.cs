@@ -20,7 +20,7 @@ public class DownloadAheadTargetsTests
         var target = Assert.Single(Compute(head: 5, Applied(_client, revision: 4)));
 
         Assert.Equal(new DownloadAheadKey(_repoId, _profileId, 5), target.Key);
-        Assert.Equal(["C:\\games\\mods"], target.ModFolders);
+        Assert.Equal(["C:\\games\\mods"], target.Folders.Select(x => x.Path));
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public class DownloadAheadTargetsTests
     {
         var target = Assert.Single(Compute(head: 5, Applied(_client, revision: 4), Applied(_server, revision: 5)));
 
-        Assert.Equal(["C:\\games\\mods"], target.ModFolders);
+        Assert.Equal(["C:\\games\\mods"], target.Folders.Select(x => x.Path));
     }
 
     [Fact]

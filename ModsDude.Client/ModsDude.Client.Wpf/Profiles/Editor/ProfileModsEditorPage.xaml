@@ -670,16 +670,16 @@
                                     <Grid Grid.Row="2"
                                           Margin="0 8 0 0"
                                           ColumnDefinitions="* auto"
-                                          Visibility="{Binding AvailableSelection.HasHidden, Converter={StaticResource BoolToVisibilityConverter}}">
+                                          Visibility="{Binding AvailableSelection.HasNotShown, Converter={StaticResource BoolToVisibilityConverter}}">
                                         <TextBlock Grid.Column="0"
                                                    VerticalAlignment="Center"
                                                    TextWrapping="Wrap"
-                                                   Text="{Binding AvailableSelection.HiddenText}"
+                                                   Text="{Binding AvailableSelection.NotShownText}"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                         <Button Grid.Column="1"
                                                 Margin="8 0 0 0"
-                                                Content="{Binding AvailableSelection.DeselectHiddenText}"
-                                                Command="{Binding AvailableSelection.DeselectHiddenCommand}" />
+                                                Content="{Binding AvailableSelection.DeselectNotShownText}"
+                                                Command="{Binding AvailableSelection.DeselectNotShownCommand}" />
                                     </Grid>
                                 </Grid>
                             </Border>
@@ -1010,16 +1010,16 @@
                                     <Grid Grid.Row="2"
                                           Margin="0 8 0 0"
                                           ColumnDefinitions="* auto"
-                                          Visibility="{Binding PinnedSelection.HasHidden, Converter={StaticResource BoolToVisibilityConverter}}">
+                                          Visibility="{Binding PinnedSelection.HasNotShown, Converter={StaticResource BoolToVisibilityConverter}}">
                                         <TextBlock Grid.Column="0"
                                                    VerticalAlignment="Center"
                                                    TextWrapping="Wrap"
-                                                   Text="{Binding PinnedSelection.HiddenText}"
+                                                   Text="{Binding PinnedSelection.NotShownText}"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                         <Button Grid.Column="1"
                                                 Margin="8 0 0 0"
-                                                Content="{Binding PinnedSelection.DeselectHiddenText}"
-                                                Command="{Binding PinnedSelection.DeselectHiddenCommand}" />
+                                                Content="{Binding PinnedSelection.DeselectNotShownText}"
+                                                Command="{Binding PinnedSelection.DeselectNotShownCommand}" />
                                     </Grid>
                                 </Grid>
                             </Border>

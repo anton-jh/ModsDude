@@ -224,6 +224,79 @@ public sealed class ContentStore
     }
 
     /// <summary>
+    /// Replaces a mod-folder file with a hardlink to the blob holding the same bytes, so they are on
+    /// disk once.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Both files are hashed first: the replaced one may be deleted only because the store is proven to
+    /// hold its exact bytes. The link is made beside the file and moved over it, so the name always
+    /// holds a whole file.
+    /// </para>
+    /// <para>
+    /// The blob takes the file's modification time, which every name of a file shares. So the manifest
+    /// still describes the file, however far this got. Only for a blob no other folder shares, whose
+    /// manifest the change would upset; the caller holds the store's exclusive lease.
+    /// </para>
+    /// </remarks>
+    /// <param name="beforeReplacing">Called once both are verified; throwing leaves the file as it was.</param>
+    /// <exception cref="ContentVerificationException">The file or the blob holds something else.</exception>
+    /// <exception cref="IOException">The file changed meanwhile, is in use, or can't be linked.</exception>
+    public async Task ReplaceWithLinkAsync(string path, ContentStoreEntry blob, Action beforeReplacing, CancellationToken cancellationToken)
+    {
+        var before = new FileInfo(path);
+        var (size, modifiedUtc) = (before.Length, before.LastWriteTimeUtc);
+
+        foreach (var file in new[] { path, blob.Path })
+        {
+            var hash = await HashFileAsync(file, cancellationToken);
+
+            if (ModContentHasher.Matches(hash, blob.Hash) is false)
+            {
+                throw new ContentVerificationException(blob.Hash, hash);
+            }
+        }
+
+        beforeReplacing();
+
+        var now = new FileInfo(path);
+
+        if (now.Exists is false || now.Length != size || now.LastWriteTimeUtc != modifiedUtc)
+        {
+            throw new IOException($"'{path}' changed while it was being read, so it was left alone.");
+        }
+
+        if (IsUniquelyHeld(blob.Path) is false)
+        {
+            throw new IOException($"The store blob '{blob.Hash}' is shared by now, so '{path}' was left alone.");
+        }
+
+        var staging = Path.Combine(Path.GetDirectoryName(path)!, $"{Guid.NewGuid():N}{FileSystemHelper.StagingExtension}");
+
+        // A blob with no marker is ordered by its modification time, which is about to change.
+        SetLastUsed(blob.Hash, blob.LastUsedUtc);
+        File.SetLastWriteTimeUtc(blob.Path, modifiedUtc);
+
+        try
+        {
+            if (FileLinks.TryCreateHardLink(staging, blob.Path) is false)
+            {
+                throw new IOException($"'{path}' could not be linked to the store.");
+            }
+
+            File.Move(staging, path, overwrite: true);
+        }
+        catch
+        {
+            FileSystemHelper.TryDeleteFile(staging, Log);
+
+            throw;
+        }
+
+        Changes?.Notify(RootPath);
+    }
+
+    /// <summary>
     /// Copies a blob in from another disk's store, hashing it as it goes.
     /// </summary>
     /// <remarks>
@@ -351,7 +424,7 @@ public sealed class ContentStore
         }
     }
 
-    /// <summary>Carries an entry's place in the eviction order over from the store it was copied out of.</summary>
+    /// <summary>Writes down an entry's place in the eviction order, where its own file can't carry it.</summary>
     public void SetLastUsed(string hash, DateTime lastUsedUtc)
     {
         try
@@ -517,9 +590,10 @@ public sealed class ContentStore
     /// skipped, since deleting the store's name would free nothing. A blob that will not delete, such as
     /// one open in the game, is counted and skipped.
     /// </remarks>
+    /// <param name="finished">Called after each blob, whether or not it was deleted.</param>
     public ContentStoreFreeResult Free(
         IReadOnlyCollection<ContentStoreEntry> entries,
-        IProgress<int>? deleted,
+        Action? finished,
         CancellationToken cancellationToken)
     {
         if (IsMarked is false)
@@ -537,6 +611,8 @@ public sealed class ContentStore
 
             if (IsUniquelyHeld(entry.Path) is false)
             {
+                finished?.Invoke();
+
                 continue;
             }
 
@@ -546,7 +622,6 @@ public sealed class ContentStore
 
                 count++;
                 freed += entry.Length;
-                deleted?.Report(count);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -554,6 +629,8 @@ public sealed class ContentStore
 
                 failed++;
             }
+
+            finished?.Invoke();
         }
 
         freed += DeleteDirectory(Path.Combine(RootPath, _temporaryDirectory));

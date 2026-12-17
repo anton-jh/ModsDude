@@ -14,10 +14,10 @@ internal sealed class FakeContentStoreMaintenance(Func<int, CancellationToken, T
 
     public IReadOnlyList<ContentStore> GetStores() => throw new NotSupportedException();
 
-    public Task<ContentStoreFreeResult> FreeAsync(
+    public Task<StoreFreeResult> FreeAsync(
         ContentStore store,
         Func<IReadOnlyList<ContentStoreEntry>, IReadOnlyCollection<ContentStoreEntry>> select,
-        IProgress<int>? deleted,
+        IProgress<StoreFreeProgress>? progress,
         CancellationToken cancellationToken,
         Action? onWaiting = null)
         => throw new NotSupportedException();

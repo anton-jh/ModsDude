@@ -262,7 +262,7 @@ public class FarmingSimulatorBaseModAdapter(
     /// <summary>
     /// The pictures that show what the mod is. For a map that is the preview each map declares - the
     /// one the game's map selection shows. For anything else it is the store images, the ones the
-    /// in-game shop shows: anywhere from none of them (script mods) to a few dozen (vehicle packs).
+    /// in-game shop shows: anywhere from none of them (script mods) to a couple of hundred (building packs).
     /// </summary>
     /// <remarks>
     /// A map's store images are the wrong answer rather than a thin one. A map ships a store image for

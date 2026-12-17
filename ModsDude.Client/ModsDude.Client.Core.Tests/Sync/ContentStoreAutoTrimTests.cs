@@ -76,6 +76,7 @@ public class ContentStoreAutoTrimTests
             new ResourceLeases(),
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
+            new NoDuplicates(),
             new TestSessionWork(),
             NullLogger<ContentStoreMaintenance>.Instance);
 
@@ -99,6 +100,7 @@ public class ContentStoreAutoTrimTests
             new ResourceLeases(),
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
+            new NoDuplicates(),
             session,
             NullLogger<ContentStoreMaintenance>.Instance);
 
@@ -141,6 +143,7 @@ public class ContentStoreAutoTrimTests
             new ResourceLeases(),
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
+            new NoDuplicates(),
             new TestSessionWork(),
             NullLogger<ContentStoreMaintenance>.Instance);
 
@@ -175,6 +178,7 @@ public class ContentStoreAutoTrimTests
             leases,
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
+            new NoDuplicates(),
             new TestSessionWork(),
             NullLogger<ContentStoreMaintenance>.Instance);
 
@@ -200,6 +204,7 @@ public class ContentStoreAutoTrimTests
             leases,
             new FakeRecycleBin(),
             new FakeStoreIntegrity(),
+            new NoDuplicates(),
             new TestSessionWork(),
             NullLogger<ContentStoreMaintenance>.Instance);
 
@@ -258,6 +263,7 @@ public class ContentStoreAutoTrimTests
             new ResourceLeases(),
             recycleBin ?? new FakeRecycleBin(),
             new FakeStoreIntegrity(),
+            new NoDuplicates(),
             new TestSessionWork(),
             NullLogger<ContentStoreMaintenance>.Instance);
     }

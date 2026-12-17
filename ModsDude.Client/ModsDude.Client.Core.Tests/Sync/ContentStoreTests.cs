@@ -446,10 +446,11 @@ public class ContentStoreTests
 
         using var cancellation = new CancellationTokenSource();
         var entries = store.Enumerate(null, CancellationToken.None);
+        var deleted = 0;
 
         Assert.ThrowsAny<OperationCanceledException>(() => store.Free(
             entries,
-            new SynchronousProgress<int>(deleted => { if (deleted == 2) cancellation.Cancel(); }),
+            () => { if (++deleted == 2) cancellation.Cancel(); },
             cancellation.Token));
 
         Assert.Equal(3, store.Enumerate(null, CancellationToken.None).Count);

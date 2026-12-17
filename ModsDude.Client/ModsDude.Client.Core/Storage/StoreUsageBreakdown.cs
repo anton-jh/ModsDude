@@ -10,12 +10,14 @@ namespace ModsDude.Client.Core.Storage;
 public static class StoreUsageBreakdown
 {
     /// <param name="applied">The manifests of the mod folders this store serves.</param>
+    /// <param name="duplicates">The blobs a mod folder holds a separate copy of.</param>
     /// <param name="reserved">What downloading ahead has reserved, which the next sweep keeps too.</param>
     /// <param name="repos">Every repo the user is in, or null offline.</param>
     public static StoreUsageReport Compute(
         ContentStoreScan scan,
         long maxSizeBytes,
         IReadOnlyList<SyncManifest> applied,
+        IReadOnlyList<ModFolderDuplicate> duplicates,
         IReadOnlySet<string> reserved,
         IReadOnlyList<RepoUsageSnapshot>? repos)
     {
@@ -42,6 +44,7 @@ public static class StoreUsageBreakdown
             scan,
             maxSizeBytes,
             rows,
+            duplicates,
             EvictionPlan.Compute(scan.Entries, pinned, maxSizeBytes),
             repos is not null);
     }

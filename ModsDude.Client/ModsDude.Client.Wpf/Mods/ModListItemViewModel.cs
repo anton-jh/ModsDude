@@ -330,6 +330,17 @@ public partial class ModListItemViewModel : ObservableObject, ILazyLoadable, ISe
 
     public bool HasActions => Actions is not null;
 
+    public bool IsHidden => Mod.IsHidden;
+
+    /// <summary>Every version of this row's mod is hidden. Set by the page, which sees the siblings.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HideModText))]
+    private bool _isModHidden;
+
+    public string HideVersionText => IsHidden ? "Unhide version" : "Hide version";
+
+    public string HideModText => IsModHidden ? "Unhide mod" : "Hide mod";
+
     public string StatusText => Status switch
     {
         ModDisplayStatus.New => "New",
@@ -337,6 +348,7 @@ public partial class ModListItemViewModel : ObservableObject, ILazyLoadable, ISe
         ModDisplayStatus.AlreadyInRepo => "In repo",
         ModDisplayStatus.ImportsOnSave => "Imports on save",
         ModDisplayStatus.DownloadsOnSave => "Downloads on save",
+        ModDisplayStatus.Hidden => "Hidden",
         _ => string.Empty
     };
 
@@ -632,10 +644,12 @@ public sealed record ModRowActions(
     ICommand ReorderVersions,
     ICommand DeleteVersion,
     ICommand DeleteMod,
+    ICommand ToggleVersionHidden,
+    ICommand ToggleModHidden,
     string? Restriction = null)
 {
     /// <summary>
-    /// Why all three are refused, shown on the buttons themselves. Null where they are allowed - the
+    /// Why every action is refused, shown on the buttons themselves. Null where they are allowed - the
     /// commands are then enabled and there is nothing to explain.
     /// </summary>
     public bool HasRestriction => Restriction is not null;

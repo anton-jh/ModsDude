@@ -22,7 +22,7 @@ namespace ModsDude.Client.Wpf.Mods;
 /// <b>Shown and selected are different questions.</b> Everything here is counted twice: against the
 /// rows, and against what the view is showing of them. That is what lets the bar say "47 selected,
 /// 12 of them are not shown" rather than quietly acting on rows the user cannot see - and it is what
-/// <see cref="DeselectHidden"/> is for.
+/// <see cref="DeselectNotShown"/> is for.
 /// </para>
 /// </remarks>
 public sealed partial class ModListSelection : ObservableObject, IListSelection
@@ -84,10 +84,10 @@ public sealed partial class ModListSelection : ObservableObject, IListSelection
     private int _selectedCount;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasHidden))]
-    [NotifyPropertyChangedFor(nameof(HiddenText))]
-    [NotifyPropertyChangedFor(nameof(DeselectHiddenText))]
-    private int _hiddenCount;
+    [NotifyPropertyChangedFor(nameof(HasNotShown))]
+    [NotifyPropertyChangedFor(nameof(NotShownText))]
+    [NotifyPropertyChangedFor(nameof(DeselectNotShownText))]
+    private int _notShownCount;
 
 
     /// <summary>
@@ -121,7 +121,7 @@ public sealed partial class ModListSelection : ObservableObject, IListSelection
     }
 
     public bool HasSelection => SelectedCount > 0;
-    public bool HasHidden => HiddenCount > 0;
+    public bool HasNotShown => NotShownCount > 0;
 
     public string SelectedText => SelectedCount == 1 ? "1 selected" : $"{SelectedCount} selected";
 
@@ -134,11 +134,11 @@ public sealed partial class ModListSelection : ObservableObject, IListSelection
     /// picking a set across several searches is what the selection is for - and all the bar has to do
     /// is make sure the count on the button is never a surprise.
     /// </summary>
-    public string HiddenText => HiddenCount == 1
+    public string NotShownText => NotShownCount == 1
         ? "1 not shown"
-        : $"{HiddenCount} not shown";
+        : $"{NotShownCount} not shown";
 
-    public string DeselectHiddenText => HiddenCount == 1 ? "Deselect 1 hidden" : $"Deselect {HiddenCount} hidden";
+    public string DeselectNotShownText => NotShownCount == 1 ? "Deselect 1 not shown" : $"Deselect {NotShownCount} not shown";
 
 
     public void Click(object? item)
@@ -251,7 +251,7 @@ public sealed partial class ModListSelection : ObservableObject, IListSelection
     /// searches safe is being able to put down the ones no longer in hand.
     /// </summary>
     [RelayCommand]
-    public void DeselectHidden()
+    public void DeselectNotShown()
     {
         var shown = new HashSet<ISelectableRow>(Rows());
 
@@ -329,7 +329,7 @@ public sealed partial class ModListSelection : ObservableObject, IListSelection
         var total = _all().Count(x => x.IsSelected);
 
         SelectedCount = total;
-        HiddenCount = total - shownSelected;
+        NotShownCount = total - shownSelected;
 
         _syncing = true;
 

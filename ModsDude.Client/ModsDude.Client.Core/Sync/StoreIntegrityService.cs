@@ -126,7 +126,7 @@ public sealed class StoreIntegrityService(
             var installed = new FileInfo(Path.Combine(manifest.ModFolder, entry.FileName));
 
             if (installed.Exists is false ||
-                (installed.Length == entry.Size && installed.LastWriteTimeUtc == entry.ModifiedUtc) ||
+                entry.Describes(installed.Length, installed.LastWriteTimeUtc) ||
                 WasWrittenInPlace(store, installed.FullName, entry.ContentHash) is false)
             {
                 continue;

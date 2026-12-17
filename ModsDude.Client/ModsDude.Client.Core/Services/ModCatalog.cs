@@ -504,7 +504,6 @@ public sealed class ModCatalog : IDisposable
             var identity = GetIdentity(dto);
 
             versions.Add(Create(
-                identity,
                 dto,
                 local.GetValueOrDefault(identity),
                 occurrences.GetValueOrDefault(identity),
@@ -531,7 +530,6 @@ public sealed class ModCatalog : IDisposable
     }
 
     private static CatalogModVersion Create(
-        ModVersionIdentity identity,
         ModDto dto,
         LocalMod? local,
         List<ModOccurrence>? occurrences,
@@ -541,28 +539,13 @@ public sealed class ModCatalog : IDisposable
         // The registered record is the shared truth, so it wins over the archive: two members looking
         // at the same registered version read the same name, lock and imagery. The archive still
         // supplies its own images, which are what missing derivatives are generated from.
-        return new CatalogModVersion(
-            identity.ModId,
-            identity.VersionId,
-            dto.DisplayName,
-            dto.Description,
-            IsLocal: occurrences is { Count: > 0 },
-            IsOnServer: true,
-            Locked: dto.Locked)
+        return CatalogModVersion.FromRegistered(dto) with
         {
+            IsLocal = occurrences is { Count: > 0 },
             Author = local?.Author,
-            Attributes = CatalogModVersion.ReadAttributes(dto),
-            Dependencies = CatalogModVersion.ReadDependencies(dto),
             Icon = local?.Icon,
             Images = local?.Images ?? [],
-            ServerImages = [.. dto.Images.Select(ModImageReference.FromDto)],
             FoundIn = occurrences ?? [],
-            ContentHash = dto.ContentHash,
-            SizeBytes = dto.SizeBytes,
-            SequenceNumber = dto.SequenceNumber,
-            Registered = dto.Created,
-            DeletionScheduledFor = dto.DeletionScheduledFor,
-            DeletionReason = dto.DeletionReason,
             Usage = usage,
             LikelyCopyOf = likelyCopyOf
         };

@@ -194,6 +194,7 @@ public class ModStoreTests
         public Task<ModDto> RegisterModV1Async(Guid repoId, RegisterModRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<GetModUsageResponse> GetModUsageV1Async(Guid repoId, string? cursor = null, int? limit = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task DeleteModV1Async(Guid repoId, string modId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task SetModsHiddenV1Async(Guid repoId, SetModsHiddenRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<ModPinsDto> GetModPinsV1Async(Guid repoId, string modId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<GetModVersionsResponse> GetModVersionsV1Async(Guid repoId, string modId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task DeleteModVersionV1Async(Guid repoId, string modId, string versionId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
